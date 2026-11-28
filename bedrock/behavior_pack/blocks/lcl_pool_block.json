@@ -8,7 +8,7 @@
       }
     },
     "components": {
-      "minecraft:collision_box": [],
+      "minecraft:collision_box": false,
       "minecraft:selection_box": {
         "origin": [
           -8,
@@ -35,6 +35,7 @@
         }
       },
       "minecraft:display_name": "LCL Immersion Fluid",
+      "minecraft:light_dampening": 0,
       "minecraft:light_emission": 7
     }
   }

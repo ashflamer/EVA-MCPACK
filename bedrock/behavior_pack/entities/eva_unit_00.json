@@ -4,8 +4,7 @@
     "description": {
       "identifier": "ngtimpact:eva_unit_00",
       "is_spawnable": true,
-      "is_summonable": true,
-      "is_experimental": false
+      "is_summonable": true
     },
     "components": {
       "minecraft:type_family": {
@@ -24,7 +23,7 @@
         "height": 11.0
       },
       "minecraft:movement": {
-        "value": 0.32
+        "value": 0.36
       },
       "minecraft:physics": {
         "has_gravity": true,
@@ -37,6 +36,14 @@
       "minecraft:knockback_resistance": {
         "value": 0.9
       },
+      "minecraft:movement.basic": {},
+      "minecraft:jump.static": {},
+      "minecraft:navigation.walk": {
+        "can_path_over_water": true,
+        "avoid_damage_blocks": true
+      },
+      "minecraft:input_ground_controlled": {},
+      "minecraft:can_climb": {},
       "minecraft:rideable": {
         "seat_count": 1,
         "family_types": [

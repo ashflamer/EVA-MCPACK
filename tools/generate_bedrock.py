@@ -120,9 +120,9 @@ def main():
         terrain_textures[f"{ns}_{bid}"] = {"textures": f"textures/blocks/{bid}"}
         lang_lines.append(f"tile.{ns}:{bid}.name={bname}")
 
-        collision_arr = [] if passable else [{"origin": [-8, 0, -8], "size": [16, 16, 16]}]
+        collision_val = False if passable else [{"origin": [-8, 0, -8], "size": [16, 16, 16]}]
         components = {
-            "minecraft:collision_box": collision_arr,
+            "minecraft:collision_box": collision_val,
             "minecraft:selection_box": {"origin": [-8, 0, -8], "size": [16, 16, 16]},
             "minecraft:destructible_by_mining": {"seconds_to_destroy": 2.4 if bkind != "machine" else 3.5},
             "minecraft:destructible_by_explosion": {"explosion_resistance": blast},
@@ -135,6 +135,8 @@ def main():
             },
             "minecraft:display_name": bname
         }
+        if passable:
+            components["minecraft:light_dampening"] = 0
         if bkind == "machine" or bid in ("lcl_pool_block", "core_fragment_block", "geofront_grass"):
             components["minecraft:light_emission"] = 7
 
@@ -202,7 +204,7 @@ def main():
             "minecraft:display_name": {"value": iname}
         }
         if dmg > 1:
-            comps["minecraft:damage"] = {"value": min(dmg, 100)}
+            comps["minecraft:damage"] = min(dmg, 100)
             comps["minecraft:hand_equipped"] = True
         write_json(BP / "items" / f"{iid}.json", {
             "format_version": "1.26.60",
@@ -263,6 +265,7 @@ def main():
                 "description": {"identifier": f"{ns}:recipe_{out_id}"},
                 "tags": ["crafting_table"],
                 "ingredients": ingredients,
+                "unlock": [{"context": "AlwaysUnlocked"}],
                 "result": {"item": f"{ns}:{out_id}", "count": out_cnt}
             }
         })
@@ -297,22 +300,50 @@ def main():
 
     def register_entity(eid: str, display: str, hp: int, width: float, height: float, families: list, geo: str, tex: str, rideable: bool = False, anim_ctrl: str = None, anim_map: dict = None, loot_table: str = None):
         lang_lines.append(f"entity.{ns}:{eid}.name={display}")
+        is_flying = "flying" in families
+        is_angel = "angel" in families
+        is_npc = "nerv_npc" in families
         comps = {
             "minecraft:type_family": {"family": families},
             "minecraft:health": {"value": hp, "max": hp},
             "minecraft:collision_box": {"width": width, "height": height},
-            "minecraft:movement": {"value": 0.32},
-            "minecraft:physics": {"has_gravity": "flying" not in families, "has_collision": True},
+            "minecraft:movement": {"value": 0.36 if rideable else 0.28},
+            "minecraft:physics": {"has_gravity": not is_flying, "has_collision": True},
             "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
             "minecraft:knockback_resistance": {"value": 0.9}
         }
+        if is_flying:
+            comps["minecraft:movement.fly"] = {}
+            comps["minecraft:navigation.fly"] = {"can_path_over_water": True, "can_path_from_air": True}
+            comps["minecraft:behavior.float"] = {"priority": 0}
+        else:
+            comps["minecraft:movement.basic"] = {}
+            comps["minecraft:jump.static"] = {}
+            comps["minecraft:navigation.walk"] = {"can_path_over_water": True, "avoid_damage_blocks": True}
+
         if rideable:
+            comps["minecraft:input_ground_controlled"] = {}
+            comps["minecraft:can_climb"] = {}
             comps["minecraft:rideable"] = {
                 "seat_count": 1,
                 "family_types": ["player"],
                 "interact_text": "Board Entry Plug",
                 "seats": [{"position": [0.0, height * 0.72, 0.0]}]
             }
+        if is_angel:
+            comps["minecraft:attack"] = {"damage": 16}
+            comps["minecraft:behavior.nearest_attackable_target"] = {
+                "priority": 1,
+                "within_radius": 64.0,
+                "entity_types": [
+                    {"filters": {"test": "is_family", "subject": "other", "value": "eva"}, "max_dist": 64},
+                    {"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 64}
+                ]
+            }
+            comps["minecraft:behavior.melee_attack"] = {"priority": 2, "speed_multiplier": 1.15, "track_target": True}
+            comps["minecraft:behavior.random_stroll"] = {"priority": 4, "speed_multiplier": 0.8}
+        if is_npc:
+            comps["minecraft:behavior.look_at_player"] = {"priority": 1, "look_distance": 12.0}
         if loot_table:
             comps["minecraft:loot"] = {"table": loot_table}
 
@@ -322,8 +353,7 @@ def main():
                 "description": {
                     "identifier": f"{ns}:{eid}",
                     "is_spawnable": True,
-                    "is_summonable": True,
-                    "is_experimental": False
+                    "is_summonable": True
                 },
                 "components": comps
             }

@@ -33,6 +33,11 @@
         "item": "ngtimpact:nervsteel_ingot"
       }
     ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ],
     "result": {
       "item": "ngtimpact:positron_cannon_platform",
       "count": 1

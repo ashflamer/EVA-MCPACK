@@ -21,6 +21,11 @@
         "item": "ngtimpact:nervsteel_ingot"
       }
     ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ],
     "result": {
       "item": "ngtimpact:armor_plating_block",
       "count": 4

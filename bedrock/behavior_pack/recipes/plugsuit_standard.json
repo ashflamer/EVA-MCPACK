@@ -27,6 +27,11 @@
         "item": "ngtimpact:magi_circuit_fragment"
       }
     ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ],
     "result": {
       "item": "ngtimpact:plugsuit_standard",
       "count": 1

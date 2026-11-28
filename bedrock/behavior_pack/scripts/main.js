@@ -1,10 +1,21 @@
 /**
  * Neon Genesis: Third Impact — Bedrock Edition 26.60 Entry Point
  * Targets: @minecraft/server 2.11.0 & @minecraft/server-ui 2.3.0
- * Architecture: Single-threaded tick-budgeted scheduler (Aternos & Low-End safe).
+ * Features:
+ *  - Native 2.11.0 Custom Slash Commands (/ngtimpact:menu, /ngtimpact:config, /ngtimpact:status, /ngtimpact:cmd)
+ *  - Auto-provisioned NERV Operations Manual starter item (1-tap GUI hub for touch/controller/PC)
+ *  - Auto-equipped EVA Hotbar Skill Items on boarding
+ *  - Single-threaded tick-budgeted scheduler (Aternos & Low-End safe)
  */
 
-import { world, system } from "@minecraft/server";
+import {
+  world,
+  system,
+  ItemStack,
+  CommandPermissionLevel,
+  CustomCommandParamType,
+  CustomCommandStatus
+} from "@minecraft/server";
 import { SPEC } from "./data/specData.js";
 import {
   getWorldState,
@@ -14,7 +25,7 @@ import {
 } from "./systems/stateManager.js";
 import { tickDestructionQueue, registerRebuiltCityBlock, validateEvaCreationChamber } from "./systems/worldBuilder.js";
 import { tickPilotedEvaSecond, boardEva, handleEvaControlItem, runLclSyncCalibration } from "./systems/evaSystem.js";
-import { damageActiveAngel, neutralizeAngelAtField, getActiveEncounter } from "./systems/angelSystem.js";
+import { damageActiveAngel } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
   triggerSecondImpactTransition,
@@ -24,15 +35,127 @@ import {
 } from "./systems/storySystem.js";
 import { interactWithNpc, tryTriggerMonologue } from "./systems/npcSystem.js";
 import { beginInstrumentalitySequence, openInWorldClassifiedArchive } from "./systems/lclRealmSystem.js";
-import { handleDebugCommand } from "./systems/debugCommands.js";
+import { handleDebugCommand, openAccessibilityConfigUI, openNervOperationsHub } from "./systems/debugCommands.js";
 
 let tickCounter = 0;
+
+function giveItemSafe(player, itemId, amount = 1) {
+  try {
+    const inv = player.getComponent("minecraft:inventory");
+    if (inv && inv.container) {
+      inv.container.addItem(new ItemStack(itemId, amount));
+      return true;
+    }
+  } catch {
+    // Fallback via command if container API unavailable
+    try {
+      player.runCommand(`give @s ${itemId} ${amount}`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function grantEvaHotbarControls(player) {
+  const ctrls = [
+    "ngtimpact:eva_ctrl_at_field",
+    "ngtimpact:eva_ctrl_primary_strike",
+    "ngtimpact:eva_ctrl_weapon_cycle",
+    "ngtimpact:eva_ctrl_cable_toggle",
+    "ngtimpact:eva_ctrl_radio_panel",
+    "ngtimpact:eva_ctrl_eject"
+  ];
+  for (const id of ctrls) giveItemSafe(player, id, 1);
+}
+
+/**
+ * Registers native Bedrock 26.60 Custom Slash Commands via system.beforeEvents.startup
+ * (since world.beforeEvents.chatSend is not part of @minecraft/server 2.11.0 stable).
+ */
+function registerNativeCustomCommands() {
+  if (!system.beforeEvents || !system.beforeEvents.startup) return;
+  system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
+    if (!customCommandRegistry) return;
+
+    customCommandRegistry.registerCommand(
+      {
+        name: "ngtimpact:menu",
+        description: "Open the NERV Operations Hub (MAGI, Config, EVAs, Archive).",
+        permissionLevel: CommandPermissionLevel.Any,
+        cheatsRequired: false
+      },
+      (origin) => {
+        const player = origin.initiator ?? origin.sourceEntity;
+        if (!player) return { status: CustomCommandStatus.Failure, message: "Must be run by a player." };
+        system.run(() => openNervOperationsHub(player, tickCounter));
+        return { status: CustomCommandStatus.Success };
+      }
+    );
+
+    customCommandRegistry.registerCommand(
+      {
+        name: "ngtimpact:config",
+        description: "Open Accessibility & Low-End/Aternos Performance settings.",
+        permissionLevel: CommandPermissionLevel.Any,
+        cheatsRequired: false
+      },
+      (origin) => {
+        const player = origin.initiator ?? origin.sourceEntity;
+        if (!player) return { status: CustomCommandStatus.Failure, message: "Must be run by a player." };
+        system.run(() => openAccessibilityConfigUI(player));
+        return { status: CustomCommandStatus.Success };
+      }
+    );
+
+    customCommandRegistry.registerCommand(
+      {
+        name: "ngtimpact:status",
+        description: "Show Act, Tokyo-2 City Integrity, Sync Rate, Trauma, and SEELE status.",
+        permissionLevel: CommandPermissionLevel.Any,
+        cheatsRequired: false
+      },
+      (origin) => {
+        const player = origin.initiator ?? origin.sourceEntity;
+        if (!player) return { status: CustomCommandStatus.Failure, message: "Must be run by a player." };
+        system.run(() => handleDebugCommand(player, "!ngtimpact status", tickCounter));
+        return { status: CustomCommandStatus.Success };
+      }
+    );
+
+    customCommandRegistry.registerCommand(
+      {
+        name: "ngtimpact:cmd",
+        description: "Run any Third Impact subcommand (skip-act, spawn-angel, set-sync, trigger-ending, etc.).",
+        permissionLevel: CommandPermissionLevel.GameDirectors,
+        cheatsRequired: false,
+        mandatoryParameters: [
+          { name: "subcommand", type: CustomCommandParamType.String }
+        ],
+        optionalParameters: [
+          { name: "arg1", type: CustomCommandParamType.String },
+          { name: "arg2", type: CustomCommandParamType.String }
+        ]
+      },
+      (origin, subcommand, arg1, arg2) => {
+        const player = origin.initiator ?? origin.sourceEntity;
+        if (!player) return { status: CustomCommandStatus.Failure, message: "Must be run by a player." };
+        const full = ["!ngtimpact", subcommand, arg1, arg2].filter(Boolean).join(" ");
+        system.run(() => handleDebugCommand(player, full, tickCounter));
+        return { status: CustomCommandStatus.Success };
+      }
+    );
+  });
+}
 
 /**
  * Initializes all Bedrock event listeners and tick-budgeted loops.
  */
 export function initializeThirdImpactPack() {
-  // 1. Player Join: Sync state, show Accessibility & Content Warning notice, start Act 0 if brand new
+  registerNativeCustomCommands();
+
+  // 1. Player Join: Sync state, show Accessibility notice, give starter NERV Operations Manual, start Act 0
   world.afterEvents.playerSpawn.subscribe(ev => {
     const player = ev.player;
     if (!player) return;
@@ -47,14 +170,17 @@ export function initializeThirdImpactPack() {
     if (!ps.contentWarningSeen) {
       ps.contentWarningSeen = true;
       savePilotState(player, ps);
+      giveItemSafe(player, "ngtimpact:nerv_field_guide", 1);
+      giveItemSafe(player, "ngtimpact:empty_sample_vial", 1);
       player.sendMessage(`§9[${SPEC.branding.rename_layer.display_name}] §f${SPEC.branding.accessibility_defaults.content_warning_notice}`);
+      player.sendMessage("§b[TIP] §fUse your §eNERV Operations Manual§f item or run §e/ngtimpact:menu§f anytime (works on touch, controller & PC!).");
       if (ws.act === 0) {
         startAntarcticaPrologue(player.dimension, player.location);
       }
     }
   });
 
-  // 2. Chat Command Hook (!ngtimpact ...)
+  // 2. Optional chatSend hook (only attached if host exposes chatSend; 2.11.0 stable uses /ngtimpact:* custom commands)
   if (world.beforeEvents && world.beforeEvents.chatSend) {
     world.beforeEvents.chatSend.subscribe(ev => {
       if (ev.message && ev.message.startsWith("!ngtimpact")) {
@@ -64,7 +190,7 @@ export function initializeThirdImpactPack() {
     });
   }
 
-  // 3. Item Use Hook (EVA Hotbar Skill Controls, Field Guide, Flares)
+  // 3. Item Use Hook (NERV Manual Hub, EVA Hotbar Skill Controls, Spear of Longinus)
   if (world.afterEvents.itemUse) {
     world.afterEvents.itemUse.subscribe(ev => {
       const player = ev.source;
@@ -74,7 +200,7 @@ export function initializeThirdImpactPack() {
       if (itemId.startsWith("ngtimpact:eva_ctrl_")) {
         handleEvaControlItem(player, itemId, tickCounter);
       } else if (itemId === "ngtimpact:nerv_field_guide") {
-        openMagiTerminalMenu(player, openInWorldClassifiedArchive);
+        openNervOperationsHub(player, tickCounter);
       } else if (itemId === "ngtimpact:spear_of_longinus") {
         const res = damageActiveAngel(player, 999, "spear_of_longinus", player.dimension, tickCounter);
         if (res && res.triggerInstrumentality) {
@@ -116,7 +242,8 @@ export function initializeThirdImpactPack() {
         const res = collectLilithSample(player, tickCounter);
         if (res.ok) tryTriggerMonologue("after_terminal_dogma");
       } else if (tid.startsWith("ngtimpact:eva_unit_")) {
-        boardEva(player, tid.replace("ngtimpact:", ""));
+        const boarded = boardEva(player, tid.replace("ngtimpact:", ""));
+        if (boarded.ok) grantEvaHotbarControls(player);
       } else if (tid.startsWith("ngtimpact:npc_")) {
         interactWithNpc(player, tid.replace("ngtimpact:npc_", ""));
       }
@@ -143,11 +270,8 @@ export function initializeThirdImpactPack() {
   // 7. Tick-Budgeted Main Loop (Aternos & Low-End Safe — zero off-thread mutations!)
   system.runInterval(() => {
     tickCounter++;
-
-    // Every tick: advance time-sliced city destruction queue safely (max 96 or 32 blocks/tick)
     tickDestructionQueue();
 
-    // Every 20 ticks (1s): update piloted EVAs, underground full-brightness vision, LCL immersion, blackout timer
     if (tickCounter % 20 === 0) {
       const ws = getWorldState();
       if (ws.blackoutRemainingSec > 0) {
@@ -163,13 +287,12 @@ export function initializeThirdImpactPack() {
           try {
             player.addEffect("night_vision", 20 * 14, { amplifier: 0, showParticles: false });
           } catch {
-            // Ignore in mock
+            // Safe fallback
           }
         }
       }
     }
 
-    // Every 1200 ticks (60s): Operational 24-hour clock, Pre-Invasion Countdown, SEELE night patrols
     if (tickCounter % 1200 === 0) {
       const players = world.getAllPlayers();
       const dim = players.length > 0 ? players[0].dimension : null;

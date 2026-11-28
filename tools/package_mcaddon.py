@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """
-Packages the Bedrock 26.60 Behavior Pack + Resource Pack into a ready-to-import .mcaddon archive.
+Packages Bedrock 26.60 release artifacts in dist/:
+ 1. third-impact-bedrock-26.60.mcaddon (one-click import containing BOTH Behavior Pack & Resource Pack)
+ 2. third-impact-bp-26.60.mcpack       (standalone Behavior Pack with manifest.json at root — ideal for Aternos / manual import)
+ 3. third-impact-rp-26.60.mcpack       (standalone Resource Pack with manifest.json at root — ideal for Aternos / manual import)
 """
 
 import zipfile
@@ -9,23 +12,32 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BP = ROOT / "bedrock" / "behavior_pack"
 RP = ROOT / "bedrock" / "resource_pack"
-OUT = ROOT / "dist" / "third-impact-bedrock-26.60.mcaddon"
+DIST = ROOT / "dist"
 
 
-def add_dir(zf: zipfile.ZipFile, src_dir: Path, prefix: str):
+def add_dir(zf: zipfile.ZipFile, src_dir: Path, prefix: str = ""):
     for p in sorted(src_dir.rglob("*")):
         if p.is_file():
             rel = p.relative_to(src_dir).as_posix()
-            zf.write(p, f"{prefix}/{rel}")
+            arcname = f"{prefix}/{rel}" if prefix else rel
+            zf.write(p, arcname)
+
+
+def build_zip(out_path: Path, entries):
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for src, prefix in entries:
+            add_dir(zf, src, prefix)
+    return out_path.stat().st_size / 1024.0
 
 
 def main():
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(OUT, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        add_dir(zf, BP, "third_impact_bp")
-        add_dir(zf, RP, "third_impact_rp")
-    size_kb = OUT.stat().st_size / 1024.0
-    print(f"Packaged {OUT.relative_to(ROOT)} ({size_kb:.1f} KB)")
+    kb_addon = build_zip(DIST / "third-impact-bedrock-26.60.mcaddon", [(BP, "third_impact_bp"), (RP, "third_impact_rp")])
+    kb_bp = build_zip(DIST / "third-impact-bp-26.60.mcpack", [(BP, "")])
+    kb_rp = build_zip(DIST / "third-impact-rp-26.60.mcpack", [(RP, "")])
+    print(f"Packaged dist/third-impact-bedrock-26.60.mcaddon ({kb_addon:.1f} KB)")
+    print(f"Packaged dist/third-impact-bp-26.60.mcpack       ({kb_bp:.1f} KB)")
+    print(f"Packaged dist/third-impact-rp-26.60.mcpack       ({kb_rp:.1f} KB)")
 
 
 if __name__ == "__main__":

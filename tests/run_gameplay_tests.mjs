@@ -5,7 +5,8 @@
  */
 
 import assert from "node:assert/strict";
-import { __mock, MockDimension } from "@minecraft/server";
+import { world, __mock, MockDimension } from "@minecraft/server";
+import "../bedrock/behavior_pack/scripts/main.js";
 import {
   getWorldState,
   saveWorldState,
@@ -297,6 +298,20 @@ test("7. SEELE Helicopter Patrol, Softlock Fallback, Hotbar Controls, Accessibil
   assert.equal(addNpcBond(p2, "kaworu", 25), 25);
   assert.ok(tryTriggerMonologue("after_angel_1"));
   assert.equal(handleDebugCommand(p1, "!ngtimpact status", 300), true);
+});
+
+test("8. Bedrock 26.60 Native Custom Slash Commands (/ngtimpact:*) & First-Spawn Starter Manual Provisioning", () => {
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  assert.ok(__mock.registeredCustomCommands.some(c => c.def.name === "ngtimpact:menu"));
+  assert.ok(__mock.registeredCustomCommands.some(c => c.def.name === "ngtimpact:config"));
+  assert.ok(__mock.registeredCustomCommands.some(c => c.def.name === "ngtimpact:status"));
+  assert.ok(__mock.registeredCustomCommands.some(c => c.def.name === "ngtimpact:cmd"));
+
+  world.afterEvents.playerSpawn.fire({ player: p });
+  assert.ok(p.inventoryItems.some(i => i.typeId === "ngtimpact:nerv_field_guide"));
+  assert.ok(p.inventoryItems.some(i => i.typeId === "ngtimpact:empty_sample_vial"));
+  assert.ok(dim.spawnedEntities.some(e => e.typeId === "ngtimpact:adam_egg"));
 });
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

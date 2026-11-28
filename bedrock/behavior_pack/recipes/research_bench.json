@@ -24,6 +24,11 @@
         "item": "ngtimpact:nervsteel_ingot"
       }
     ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ],
     "result": {
       "item": "ngtimpact:research_bench",
       "count": 1

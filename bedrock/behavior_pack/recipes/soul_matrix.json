@@ -24,6 +24,11 @@
         "item": "ngtimpact:at_shard"
       }
     ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ],
     "result": {
       "item": "ngtimpact:soul_matrix",
       "count": 1

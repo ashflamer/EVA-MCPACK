@@ -4,8 +4,7 @@
     "description": {
       "identifier": "ngtimpact:npc_makoto",
       "is_spawnable": true,
-      "is_summonable": true,
-      "is_experimental": false
+      "is_summonable": true
     },
     "components": {
       "minecraft:type_family": {
@@ -23,7 +22,7 @@
         "height": 1.9
       },
       "minecraft:movement": {
-        "value": 0.32
+        "value": 0.28
       },
       "minecraft:physics": {
         "has_gravity": true,
@@ -35,6 +34,16 @@
       },
       "minecraft:knockback_resistance": {
         "value": 0.9
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:jump.static": {},
+      "minecraft:navigation.walk": {
+        "can_path_over_water": true,
+        "avoid_damage_blocks": true
+      },
+      "minecraft:behavior.look_at_player": {
+        "priority": 1,
+        "look_distance": 12.0
       }
     }
   }

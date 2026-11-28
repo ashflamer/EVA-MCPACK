@@ -51,7 +51,7 @@ def check_bedrock_schemas():
     if deps.get("@minecraft/server-ui") != "2.3.0":
         fail(f"BP @minecraft/server-ui version mismatch: {deps.get('@minecraft/server-ui')}")
 
-    # Every Bedrock block MUST have format_version 1.26.60 and ARRAY-ONLY collision_box
+    # Every Bedrock block MUST have format_version 1.26.60 and collision_box as array OR boolean false
     block_files = list((bp / "blocks").glob("*.json"))
     if len(block_files) < 30:
         fail(f"Expected >=30 Bedrock blocks, found {len(block_files)}")
@@ -60,8 +60,28 @@ def check_bedrock_schemas():
         if data.get("format_version") != "1.26.60":
             fail(f"{bf.name}: format_version must be 1.26.60")
         cb = data["minecraft:block"]["components"].get("minecraft:collision_box")
-        if not isinstance(cb, list):
-            fail(f"{bf.name}: minecraft:collision_box must be an array in 1.26.60 (got {type(cb).__name__})")
+        if not (isinstance(cb, list) or cb is False):
+            fail(f"{bf.name}: minecraft:collision_box must be an array or false in 1.26.60 (got {type(cb).__name__})")
+
+    # Every Bedrock 1.26.60 item minecraft:damage MUST be an integer (not {"value": N})
+    for itf in (bp / "items").glob("*.json"):
+        data = json.loads(itf.read_text(encoding="utf-8"))
+        dmg = data["minecraft:item"]["components"].get("minecraft:damage")
+        if dmg is not None and not isinstance(dmg, int):
+            fail(f"{itf.name}: minecraft:damage must be an integer in 1.26.60 (got {type(dmg).__name__})")
+
+    # Every Bedrock 1.21.50 recipe MUST include an unlock field
+    for rcf in (bp / "recipes").glob("*.json"):
+        data = json.loads(rcf.read_text(encoding="utf-8"))
+        rs = data.get("minecraft:recipe_shapeless", {})
+        if "unlock" not in rs:
+            fail(f"{rcf.name}: missing required 'unlock' field for Bedrock 1.20.10+ recipes")
+
+    # Entities must NOT carry deprecated is_experimental field
+    for ef in (bp / "entities").glob("*.json"):
+        data = json.loads(ef.read_text(encoding="utf-8"))
+        if "is_experimental" in data["minecraft:entity"]["description"]:
+            fail(f"{ef.name}: remove deprecated 'is_experimental' field")
 
     # Verify all sound definitions point to real OGG files
     sdefs = json.loads((rp / "sounds" / "sound_definitions.json").read_text(encoding="utf-8"))["sound_definitions"]

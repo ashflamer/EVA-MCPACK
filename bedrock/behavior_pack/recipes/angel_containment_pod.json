@@ -27,6 +27,11 @@
         "item": "ngtimpact:at_shard"
       }
     ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ],
     "result": {
       "item": "ngtimpact:angel_containment_pod",
       "count": 1

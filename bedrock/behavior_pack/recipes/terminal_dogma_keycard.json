@@ -24,6 +24,11 @@
         "item": "ngtimpact:at_shard"
       }
     ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ],
     "result": {
       "item": "ngtimpact:terminal_dogma_keycard",
       "count": 1

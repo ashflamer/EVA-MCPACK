@@ -9,9 +9,10 @@ Parallel **Minecraft Java Edition 26.3** (Fabric + NeoForge, Java 25) and **Mine
 ## Installation
 
 ### Bedrock Edition (26.60+)
-1. Download or import **`dist/third-impact-bedrock-26.60.mcaddon`** directly into Minecraft Bedrock (double-click on PC/mobile, or upload `bedrock/behavior_pack` & `bedrock/resource_pack` to your Bedrock server/Aternos server).
-2. Enable both **Neon Genesis: Third Impact — Behavior Pack (26.60)** and **Resource Pack (26.60)** on your world.
-3. Uses stable `@minecraft/server` `2.11.0` and `@minecraft/server-ui` `2.3.0` — no experimental toggles required.
+- **One-click combined install (recommended):** Import **`dist/third-impact-bedrock-26.60.mcaddon`** (installs both Behavior Pack + Resource Pack automatically).
+- **Separate `.mcpack` files (for Aternos or manual mobile import):** Import BOTH **`dist/third-impact-bp-26.60.mcpack`** (Behavior Pack) AND **`dist/third-impact-rp-26.60.mcpack`** (Resource Pack), then activate both in your world settings.
+- Uses stable `@minecraft/server` `2.11.0` and `@minecraft/server-ui` `2.3.0` — no experimental toggles required.
+- On spawn you automatically receive the **NERV Operations Manual** item (1-tap GUI hub for touch, controller & PC) and native slash commands (`/ngtimpact:menu`, `/ngtimpact:config`, `/ngtimpact:status`, `/ngtimpact:cmd`).
 
 ### Java Edition (26.3 — Fabric or NeoForge)
 - **Requirements:** Java 25+, Minecraft `26.3` (multi-version Stonecutter ready for `26.1.2–26.3`), Architectury API `22.1.7`, GeckoLib `5.5.7`, plus Fabric Loader `0.19.5` + Fabric API `0.160.5+26.3` **or** NeoForge `26.3.0.48-beta+`.
@@ -26,7 +27,7 @@ Parallel **Minecraft Java Edition 26.3** (Fabric + NeoForge, Java 25) and **Mine
 - **Zero lag spikes:** All Angel city destruction runs through a main-thread **time-sliced queue** (96 blocks/tick default, **32 blocks/tick** in Low-End Mode).
 - **Compact footprint:** All 74 OGG Vorbis audio tracks & textures total ~1.3 MB for fast server pack downloads.
 - **Enable Low-End / Accessibility Mode anytime:**
-  - Bedrock: type `!ngtimpact config` in chat
+  - Bedrock: use your **NERV Operations Manual** item or run `/ngtimpact:config`
   - Java: run `/ngtimpact config low-end-toggle` or `/ngtimpact config reduce-flashes-toggle`
 - **Accessibility toggles:** Reduce Flashing Alerts, Reduce Screen Shake, Reduce HUD Static, Always-On Subtitles.
 
@@ -39,7 +40,7 @@ Parallel **Minecraft Java Edition 26.3** (Fabric + NeoForge, Java 25) and **Mine
 - **Answer Right → Break Free:** 30 standard + 30 NG+ psychological questions in the pitch-black LCL Void decide between **True End**, **Instrumentality End**, **Third Impact End**, and the **NG+ Secret Ending**.
 
 ## Quick Commands
-- Bedrock: `!ngtimpact status | config | magi | archive | skip-act | spawn-angel <1-10> | set-sync <0-400> | admin reassign-lilith <player>`
+- Bedrock: `/ngtimpact:menu` | `/ngtimpact:config` | `/ngtimpact:status` | `/ngtimpact:cmd <skip-act|spawn-angel|set-sync|set-trauma|trigger-cutscene|trigger-ending|admin> [args]` (plus 1-tap **NERV Operations Manual** item)
 - Java: `/ngtimpact status | config | skip-act | spawn-angel <1-10> | set-sync <0-400> | set-trauma <0-5> | admin reassign-lilith`
 
 For full lore, dialogue scripts, parity notes, and update steps, see `LORE.md`, `PLATFORM_NOTES.md`, `TRACEABILITY.md`, and `UPDATE_RUNBOOK.md`.

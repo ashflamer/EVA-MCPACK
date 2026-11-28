@@ -33,6 +33,11 @@
         "item": "ngtimpact:magi_circuit_fragment"
       }
     ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ],
     "result": {
       "item": "ngtimpact:umbilical_power_station",
       "count": 1

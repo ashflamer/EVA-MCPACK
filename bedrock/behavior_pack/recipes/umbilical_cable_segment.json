@@ -21,6 +21,11 @@
         "item": "ngtimpact:nervsteel_ingot"
       }
     ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
+      }
+    ],
     "result": {
       "item": "ngtimpact:umbilical_cable_segment",
       "count": 10
