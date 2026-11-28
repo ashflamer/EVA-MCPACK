@@ -36,11 +36,9 @@
         "item": "ngtimpact:nervsteel_ingot"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:spear_of_longinus",
       "count": 1

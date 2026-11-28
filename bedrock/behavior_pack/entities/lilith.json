@@ -18,8 +18,8 @@
         "max": 9999
       },
       "minecraft:collision_box": {
-        "width": 4.0,
-        "height": 14.0
+        "width": 3.44,
+        "height": 5.47
       },
       "minecraft:movement": {
         "value": 0.28
@@ -27,10 +27,6 @@
       "minecraft:physics": {
         "has_gravity": true,
         "has_collision": true
-      },
-      "minecraft:pushable": {
-        "is_pushable": false,
-        "is_pushable_by_piston": false
       },
       "minecraft:knockback_resistance": {
         "value": 0.9

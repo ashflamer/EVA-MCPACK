@@ -21,11 +21,9 @@
         "item": "ngtimpact:nervsteel_ingot"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:bakelite_composite",
       "count": 2

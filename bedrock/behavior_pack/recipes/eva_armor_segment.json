@@ -24,11 +24,9 @@
         "item": "ngtimpact:nervsteel_ingot"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:eva_armor_segment",
       "count": 1

@@ -33,11 +33,9 @@
         "item": "ngtimpact:nervsteel_ingot"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:magi_terminal",
       "count": 1

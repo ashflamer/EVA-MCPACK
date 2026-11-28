@@ -21,7 +21,50 @@ import { enqueueCityDestruction } from "./worldBuilder.js";
 
 let activeEncounter = null;
 
+function syncEncounterToWorldState() {
+  const ws = getWorldState();
+  if (!activeEncounter) {
+    ws.activeEncounterSync = null;
+  } else {
+    ws.activeEncounterSync = {
+      id: activeEncounter.spec.id,
+      hp: activeEncounter.hp,
+      maxHp: activeEncounter.maxHp,
+      atFieldLayersRemaining: activeEncounter.atFieldLayersRemaining,
+      atFieldNeutralized: activeEncounter.atFieldNeutralized,
+      phase: activeEncounter.phase
+    };
+  }
+  saveWorldState(ws);
+}
+
 export function getActiveEncounter() {
+  if (!activeEncounter) {
+    const ws = getWorldState();
+    if (ws.activeEncounterSync && ws.activeEncounterSync.hp > 0) {
+      const spec = SPEC.angels.angels.find(a => a.id === ws.activeEncounterSync.id);
+      if (spec) {
+        activeEncounter = {
+          spec,
+          maxHp: ws.activeEncounterSync.maxHp,
+          hp: ws.activeEncounterSync.hp,
+          atFieldLayersRemaining: ws.activeEncounterSync.atFieldLayersRemaining,
+          atFieldNeutralized: ws.activeEncounterSync.atFieldNeutralized,
+          splitAlphaHp: spec.id === "israfel" ? Math.round(ws.activeEncounterSync.hp / 2) : 0,
+          splitBetaHp: spec.id === "israfel" ? Math.round(ws.activeEncounterSync.hp / 2) : 0,
+          splitWindowTicks: 240,
+          alphaDefeatedTick: -1,
+          betaDefeatedTick: -1,
+          sahaquielCaught: false,
+          location: { x: 0, y: 80, z: 48 },
+          adaptation: computeAngelAdaptation(spec),
+          soloSupportActive: world.getAllPlayers().length <= 1 && spec.is_hard_tier,
+          halfHpAnnounced: ws.activeEncounterSync.hp <= ws.activeEncounterSync.maxHp * 0.5,
+          phase: ws.activeEncounterSync.phase || 1
+        };
+      }
+    }
+  }
   return activeEncounter;
 }
 
@@ -101,6 +144,7 @@ export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
 
   ws.activeAngelId = angelSpec.id;
   saveWorldState(ws);
+  syncEncounterToWorldState();
 
   // Spawn entity in world if dimension supports it
   try {
@@ -207,9 +251,12 @@ export function damageActiveAngel(player, rawDamage, weaponId, dimension, curren
   }
 
   if (activeEncounter.hp <= 0) {
-    return completeAngelVictory(player, dimension, currentTick);
+    const result = completeAngelVictory(player, dimension, currentTick);
+    syncEncounterToWorldState();
+    return result;
   }
 
+  syncEncounterToWorldState();
   return { hit: true, remainingHp: activeEncounter.hp, atBypassed: isSpear };
 }
 

@@ -21,11 +21,9 @@
         "item": "ngtimpact:bakelite_plate"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:sync_rate_monitor",
       "count": 1

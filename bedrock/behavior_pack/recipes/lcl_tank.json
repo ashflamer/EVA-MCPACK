@@ -30,11 +30,9 @@
         "item": "ngtimpact:bakelite_composite"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:lcl_tank",
       "count": 1

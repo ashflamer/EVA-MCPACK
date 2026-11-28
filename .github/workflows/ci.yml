@@ -57,22 +57,26 @@ jobs:
           ]
           EOF
 
-          docker run -d --name bds_live \
+          mkfifo /tmp/bds_in
+          exec 3<>/tmp/bds_in
+          docker run --rm -i --name bds_live \
             -e EULA=TRUE \
             -e VERSION=LATEST \
             -e LEVEL_NAME=third_impact_live \
             -e LEVEL_TYPE=FLAT \
             -e GAMEMODE=creative \
             -e ALLOW_CHEATS=true \
-            -e ENABLE_CONTENT_LOG_FILE=true \
-            -e CONTENT_LOG_LEVEL=info \
+            -e CONTENT_LOG_FILE_ENABLED=true \
+            -e CONTENT_LOG_CONSOLE_OUTPUT_ENABLED=true \
+            -e CONTENT_LOG_LEVEL=verbose \
             -v /tmp/bds_data:/data \
-            itzg/minecraft-bedrock-server:latest
+            itzg/minecraft-bedrock-server:latest <&3 > /tmp/bds_stdout.log 2>&1 &
+          BDS_PID=$!
 
           echo "Waiting for live Bedrock Dedicated Server to load world & packs..."
           STARTED=0
           for i in $(seq 1 60); do
-            if docker logs bds_live 2>&1 | grep -q "Server started."; then
+            if grep -q "Server started." /tmp/bds_stdout.log 2>/dev/null; then
               STARTED=1
               break
             fi
@@ -81,33 +85,57 @@ jobs:
 
           if [ "$STARTED" -ne 1 ]; then
             echo "::error::Bedrock Dedicated Server failed to start within 120s"
-            docker logs bds_live
+            cat /tmp/bds_stdout.log || true
             exit 1
           fi
 
-          # Execute real in-world summon & custom block placement commands via send-command
-          docker exec bds_live send-command "summon ngtimpact:eva_unit_01 0 64 0" || true
-          docker exec bds_live send-command "summon ngtimpact:angel_sachiel 10 64 10" || true
-          docker exec bds_live send-command "summon ngtimpact:angel_ramiel 16 70 16" || true
-          docker exec bds_live send-command "summon ngtimpact:npc_misato 2 64 2" || true
-          docker exec bds_live send-command "setblock 0 64 4 ngtimpact:magi_terminal" || true
-          docker exec bds_live send-command "setblock 0 64 5 ngtimpact:lcl_pool_block" || true
-          sleep 5
-          docker exec bds_live send-command "stop" || true
-          sleep 5
+          for cmd in \
+            "tickingarea add circle 0 4 0 2 test_zone" \
+            "summon ngtimpact:eva_unit_00 -4 5 0" \
+            "summon ngtimpact:eva_unit_01 0 5 0" \
+            "summon ngtimpact:eva_unit_02 4 5 0" \
+            "summon ngtimpact:angel_sachiel 10 5 10" \
+            "summon ngtimpact:angel_ramiel 16 12 16" \
+            "summon ngtimpact:angel_matarael -10 5 10" \
+            "summon ngtimpact:angel_sahaquiel 0 18 16" \
+            "summon ngtimpact:npc_misato 2 5 2" \
+            "summon ngtimpact:npc_kaworu -2 5 2" \
+            "summon ngtimpact:lilith 0 5 -10" \
+            "summon ngtimpact:seele_helicopter 8 12 -8" \
+            "setblock 0 5 4 ngtimpact:magi_terminal" \
+            "setblock 0 5 5 ngtimpact:lcl_pool_block" \
+            "setblock 0 5 6 ngtimpact:eva_assembly_core" \
+            "help ngtimpact:menu" \
+            "help ngtimpact:config"
+          do
+            echo "$cmd" >&3
+            sleep 1
+          done
+          sleep 3
+          echo "stop" >&3
+          wait $BDS_PID || true
+          exec 3>&-
 
-          echo "========== LIVE BEDROCK SERVER LOG =========="
-          docker logs bds_live 2>&1 | tee /tmp/bds_stdout.log
+          cat /tmp/bds_stdout.log
+          find /tmp/bds_data -iname "*content*log*" -type f -exec sh -c 'echo "=== $1 ==="; cat "$1"' _ {} \; > /tmp/bds_content.log 2>&1 || true
+          cat /tmp/bds_content.log
 
-          echo "========== BEDROCK CONTENT LOG FILES =========="
-          find /tmp/bds_data -name "*ContentLog*" -o -name "*content*log*" | while read -r f; do
-            echo "--- $f ---"
-            cat "$f"
-          done | tee /tmp/bds_content.log
+          BDS_VER=$(grep -m1 "Version:" /tmp/bds_stdout.log || echo "unknown")
+          PACK_OK=$(grep -c "Neon Genesis: Third Impact" /tmp/bds_stdout.log || true)
+          SUMMON_OK=$(grep -c "Object successfully summoned" /tmp/bds_stdout.log || true)
+          BLOCK_OK=$(grep -c "Block placed" /tmp/bds_stdout.log || true)
+          CMD_OK=$(grep -c "ngtimpact:menu" /tmp/bds_stdout.log || true)
+          ERR_LINES=$(grep -iE "ERROR\]|\[Scripting\]\[error\]|\[Actor\].*ERROR|\[Blocks\].*ERROR|\[Items\].*ERROR|\[Recipes\].*ERROR|Syntax error|Unable to parse|Invalid JSON|failed to load" /tmp/bds_stdout.log /tmp/bds_content.log | head -n 20 || true)
+          TAIL_OUT=$(tail -n 25 /tmp/bds_stdout.log | tr '\n' ' | ')
 
-          # Fail if any pack script crash or content error occurred in the live server!
-          if grep -iE "\[Scripting\]\[error\]|ContentLog.*error|ScriptEngine.*error|Unable to parse|Invalid JSON" /tmp/bds_stdout.log /tmp/bds_content.log; then
-            echo "::error::Live Bedrock Dedicated Server reported script/content errors!"
+          echo "::notice title=LIVE BDS SUMMARY::$BDS_VER | pack_loaded=$PACK_OK | summon_ok=$SUMMON_OK/11 | block_ok=$BLOCK_OK/3 | cmd_ok=$CMD_OK"
+          echo "::notice title=LIVE BDS TAIL::$TAIL_OUT"
+          if [ -n "$ERR_LINES" ]; then
+            echo "::error title=LIVE BDS ERRORS::$(echo "$ERR_LINES" | tr '\n' ' | ')"
+            exit 1
+          fi
+          if [ "$PACK_OK" -lt 1 ] || [ "$SUMMON_OK" -lt 11 ] || [ "$BLOCK_OK" -lt 3 ]; then
+            echo "::error title=LIVE BDS COMMAND FAILURE::pack_loaded=$PACK_OK summon_ok=$SUMMON_OK/11 block_ok=$BLOCK_OK/3"
             exit 1
           fi
           echo "LIVE BEDROCK DEDICATED SERVER TEST PASSED!"
