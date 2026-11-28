@@ -6,6 +6,18 @@ Parallel **Minecraft Java Edition 26.3** (Fabric + NeoForge, Java 25) and **Mine
 
 ---
 
+## Visual Showcase (Real 3D Pack Models & Pixel-Exact Box-UV Textures)
+
+### Terrifying Anime Overhaul — Horror Close-Ups
+![Terrifying Anime Overhaul Close-Ups](preview/visual_showcase_closeups.png)
+
+### Full Roster & 1:1 Matched Hitboxes (EVAs, Angels, NPCs, Specials & 3D Weapons)
+![Full 3D Voxel Roster Showcase](preview/visual_showcase_3d.png)
+
+> **Interactive Local 3D Viewer:** Run `python3 tools/visual_qa_studio.py` and open `http://localhost:8080` to rotate/zoom all 29 models, play animations, and toggle live 1:1 hitbox wireframes.
+
+---
+
 ## Installation
 
 ### Bedrock Edition (26.60+)

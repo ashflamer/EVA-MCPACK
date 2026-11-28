@@ -18,8 +18,8 @@
         "max": 9999
       },
       "minecraft:collision_box": {
-        "width": 3.44,
-        "height": 5.47
+        "width": 3.56,
+        "height": 5.62
       },
       "minecraft:movement": {
         "value": 0.28

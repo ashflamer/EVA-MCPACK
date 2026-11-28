@@ -804,15 +804,66 @@ def render_showcase_sheet(out_path: pathlib.Path):
     print(f"Rendered showcase image -> {out_path} ({sheet.width}x{sheet.height})")
 
 
+def render_horror_closeups(out_path: pathlib.Path):
+    """Render 6 huge dramatic high-res close-up cards highlighting the terrifying anime details."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from PIL import Image, ImageDraw
+    from voxel_engine import render_model_preview
+
+    cat = build_catalog()
+    by_id = {x["id"]: x for x in cat["items"]}
+    cards = [
+        ("eva_unit_01", "EVA UNIT-01 - BERSERK PREDATOR", "Forward-hunched wasp-waist, jagged horn, parted fanged jaw, clawed hands", -24.0, 10.0),
+        ("mp_eva_s2", "MP-EVA S2 - END OF EVANGELION NIGHTMARE", "Eyeless porcelain skull, wide crimson fanged grin, bloody ribcage, vulture wings", -26.0, 12.0),
+        ("angel_sachiel", "3RD ANGEL: SACHIEL", "Emaciated charcoal skeleton, protruding bone ribs, hollow-eyed bird-skull mask", -22.0, 10.0),
+        ("angel_gaghiel", "6TH ANGEL: GAGHIEL (EPISODE 8 LEVIATHAN)", "Replaced cartoon shark: gaping 28-deg fanged maw, crimson throat core, Angel brow mask", -48.0, 14.0),
+        ("angel_bardiel_rogue", "13TH ANGEL: BARDIEL (CORRUPTED EVA-03)", "Ruptured black EVA, gaping fanged jaw, blood-violet writhing parasite tendrils", -24.0, 12.0),
+        ("lilith", "LILITH - TERMINAL DOGMA CRUCIFIXION", "7-eyed SEELE mask, hanging clusters of tiny pale legs, LCL blood, Spear of Longinus", -16.0, 8.0),
+    ]
+    cols, rows = 3, 2
+    cw, ch = 500, 540
+    header_h = 76
+    sheet = Image.new("RGBA", (cols * cw, rows * ch + header_h), (7, 8, 14, 255))
+    draw = ImageDraw.Draw(sheet)
+    draw.rectangle([0, 0, cols * cw, header_h], fill=(18, 8, 14, 255))
+    draw.text((22, 16), "NEON GENESIS: THIRD IMPACT - TERRIFYING ANIME OVERHAUL (PIXEL-EXACT 3D CLOSE-UPS)", fill=(255, 68, 88, 255))
+    draw.text((22, 42), "Every tooth, glowing eye, exposed rib, SEELE 7-eyed mask & LCL bloodstain rendered pixel-exact from real pack textures", fill=(215, 200, 210, 255))
+
+    for idx, (pid, title, subtitle, yaw, pitch) in enumerate(cards):
+        item = by_id.get(pid)
+        if not item:
+            continue
+        r, c = divmod(idx, cols)
+        x0, y0 = c * cw, header_h + r * ch
+        geo_path = RP / item["geoUrl"].replace("/rp/", "")
+        tex_path = RP / item["texUrl"].replace("/rp/", "")
+        geo = json.loads(geo_path.read_text(encoding="utf-8"))
+        tex = Image.open(tex_path).convert("RGBA")
+        tile = render_model_preview(geo, tex, size=(cw - 16, ch - 76), yaw_deg=yaw, pitch_deg=pitch, bg=(10, 8, 15, 255))
+        draw.rectangle([x0 + 6, y0 + 6, x0 + cw - 6, y0 + ch - 6], fill=(12, 10, 18, 255), outline=(120, 26, 42, 255), width=2)
+        sheet.alpha_composite(tile, (x0 + 8, y0 + 8))
+        draw.text((x0 + 16, y0 + ch - 60), title, fill=(255, 235, 238, 255))
+        draw.text((x0 + 16, y0 + ch - 40), subtitle, fill=(195, 175, 185, 255))
+        hb = item["hitbox"]
+        draw.text((x0 + 16, y0 + ch - 22), f"1:1 Matched Hitbox: {hb['w']}m x {hb['h']}m | {item['modelBounds']['bones']} bones", fill=(57, 255, 20, 255))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.convert("RGB").save(out_path)
+    print(f"Rendered horror close-ups -> {out_path} ({sheet.width}x{sheet.height})")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--render-sheet", type=str, default="")
+    ap.add_argument("--render-closeups", type=str, default="")
     args = ap.parse_args()
     if args.render_sheet:
         render_showcase_sheet(pathlib.Path(args.render_sheet))
-    else:
+    if args.render_closeups:
+        render_horror_closeups(pathlib.Path(args.render_closeups))
+    if not args.render_sheet and not args.render_closeups:
         srv = ThreadingHTTPServer((args.host, args.port), StudioHandler)
         print(f"Visual QA Studio listening on http://{args.host}:{args.port}", flush=True)
         srv.serve_forever()
