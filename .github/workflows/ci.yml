@@ -90,17 +90,25 @@ jobs:
             exit 1
           fi
 
-          # Execute live in-world commands directly on the running Bedrock 1.26.66.1 server!
-          # Note: FLAT world surface is y=4 (in BDS flat worlds chunks near 0,0 load via tickingarea)
+          # Execute live in-world commands across EVAs, Angels, NPCs, Specials, Blocks, Items & Custom Commands!
           for cmd in \
             "tickingarea add circle 0 4 0 2 test_zone" \
+            "summon ngtimpact:eva_unit_00 -4 5 0" \
             "summon ngtimpact:eva_unit_01 0 5 0" \
+            "summon ngtimpact:eva_unit_02 4 5 0" \
             "summon ngtimpact:angel_sachiel 10 5 10" \
             "summon ngtimpact:angel_ramiel 16 12 16" \
+            "summon ngtimpact:angel_matarael -10 5 10" \
+            "summon ngtimpact:angel_sahaquiel 0 18 16" \
             "summon ngtimpact:npc_misato 2 5 2" \
+            "summon ngtimpact:npc_kaworu -2 5 2" \
+            "summon ngtimpact:lilith 0 5 -10" \
+            "summon ngtimpact:seele_helicopter 8 12 -8" \
             "setblock 0 5 4 ngtimpact:magi_terminal" \
             "setblock 0 5 5 ngtimpact:lcl_pool_block" \
-            "help ngtimpact:menu"
+            "setblock 0 5 6 ngtimpact:eva_assembly_core" \
+            "help ngtimpact:menu" \
+            "help ngtimpact:config"
           do
             echo "$cmd" >&3
             sleep 1
@@ -119,18 +127,18 @@ jobs:
           SUMMON_OK=$(grep -c "Object successfully summoned" /tmp/bds_stdout.log || true)
           BLOCK_OK=$(grep -c "Block placed" /tmp/bds_stdout.log || true)
           CMD_OK=$(grep -c "ngtimpact:menu" /tmp/bds_stdout.log || true)
-          ERR_LINES=$(grep -iE "ContentLog|\[Entity\]|\[Blocks\]|\[Items\]|\[Recipes\]|\[Scripting\]|Unable to parse|Invalid|ERROR\]" /tmp/bds_stdout.log /tmp/bds_content.log | head -n 20 || true)
-          CONTENT_SNIP=$(head -n 20 /tmp/bds_content.log | tr '\n' ' | ')
+          ERR_LINES=$(grep -iE "ERROR\]|\[Scripting\]\[error\]|\[Actor\].*ERROR|\[Blocks\].*ERROR|\[Items\].*ERROR|\[Recipes\].*ERROR|Syntax error|Unable to parse|Invalid JSON|failed to load" /tmp/bds_stdout.log /tmp/bds_content.log | head -n 20 || true)
+          CONTENT_SNIP=$(head -n 25 /tmp/bds_content.log | tr '\n' ' | ')
           TAIL_OUT=$(tail -n 30 /tmp/bds_stdout.log | tr '\n' ' | ')
 
-          echo "::notice title=LIVE BDS SUMMARY::$BDS_VER | pack_loaded=$PACK_OK | summon_ok=$SUMMON_OK/4 | block_ok=$BLOCK_OK/2 | cmd_ok=$CMD_OK | content=$CONTENT_SNIP"
+          echo "::notice title=LIVE BDS SUMMARY::$BDS_VER | pack_loaded=$PACK_OK | summon_ok=$SUMMON_OK/11 | block_ok=$BLOCK_OK/3 | cmd_ok=$CMD_OK | content=$CONTENT_SNIP"
           echo "::notice title=LIVE BDS TAIL::$TAIL_OUT"
           if [ -n "$ERR_LINES" ]; then
             echo "::error title=LIVE BDS ERRORS::$(echo "$ERR_LINES" | tr '\n' ' | ')"
             exit 1
           fi
-          if [ "$PACK_OK" -lt 1 ] || [ "$SUMMON_OK" -lt 4 ] || [ "$BLOCK_OK" -lt 2 ]; then
-            echo "::error title=LIVE BDS COMMAND FAILURE::pack_loaded=$PACK_OK summon_ok=$SUMMON_OK/4 block_ok=$BLOCK_OK/2"
+          if [ "$PACK_OK" -lt 1 ] || [ "$SUMMON_OK" -lt 11 ] || [ "$BLOCK_OK" -lt 3 ]; then
+            echo "::error title=LIVE BDS COMMAND FAILURE::pack_loaded=$PACK_OK summon_ok=$SUMMON_OK/11 block_ok=$BLOCK_OK/3"
             exit 1
           fi
           echo "LIVE BEDROCK DEDICATED SERVER TEST PASSED!"

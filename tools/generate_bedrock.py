@@ -281,7 +281,6 @@ def main():
             "minecraft:collision_box": {"width": width, "height": height},
             "minecraft:movement": {"value": 0.36 if rideable else (0.24 if is_npc else 0.28)},
             "minecraft:physics": {"has_gravity": not is_flying, "has_collision": True},
-            "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
             "minecraft:knockback_resistance": {"value": 0.9}
         }
         if is_flying:

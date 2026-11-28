@@ -76,11 +76,13 @@ def check_bedrock_schemas():
         if "unlock" not in data.get("minecraft:recipe_shapeless", {}):
             fail(f"{rcf.name}: missing required 'unlock' field")
 
-    # Entities must NOT carry deprecated is_experimental field
+    # Entities must NOT carry deprecated is_experimental or removed 1.26.60 minecraft:pushable
     for ef in (bp / "entities").glob("*.json"):
         data = json.loads(ef.read_text(encoding="utf-8"))
         if "is_experimental" in data["minecraft:entity"]["description"]:
             fail(f"{ef.name}: remove deprecated 'is_experimental' field")
+        if "minecraft:pushable" in data["minecraft:entity"]["components"]:
+            fail(f"{ef.name}: remove 'minecraft:pushable' (rejected by Bedrock 1.26.60+ strict actor schema)")
 
     # Verify all sound definitions point to real OGG files & valid Bedrock categories
     valid_cats = {"ambient", "block", "bottle", "bucket", "hostile", "music", "neutral", "player", "record", "ui", "weather"}
