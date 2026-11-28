@@ -5,6 +5,7 @@
       "initial_state": "idle",
       "states": {
         "idle": {
+          "blend_transition": 0.22,
           "animations": [
             "idle"
           ],
@@ -16,11 +17,12 @@
               "attack": "variable.attack_time > 0.0"
             },
             {
-              "walk": "query.ground_speed > 0.15"
+              "walk": "query.ground_speed > 0.12"
             }
           ]
         },
         "walk": {
+          "blend_transition": 0.2,
           "animations": [
             "walk"
           ],
@@ -32,11 +34,12 @@
               "attack": "variable.attack_time > 0.0"
             },
             {
-              "idle": "query.ground_speed <= 0.15"
+              "idle": "query.ground_speed <= 0.12"
             }
           ]
         },
         "attack": {
+          "blend_transition": 0.1,
           "animations": [
             "attack"
           ],
@@ -47,6 +50,7 @@
           ]
         },
         "berserk": {
+          "blend_transition": 0.18,
           "animations": [
             "berserk",
             "walk"
@@ -63,6 +67,7 @@
       "initial_state": "fly",
       "states": {
         "fly": {
+          "blend_transition": 0.22,
           "animations": [
             "fly"
           ],
@@ -73,6 +78,7 @@
           ]
         },
         "attack": {
+          "blend_transition": 0.12,
           "animations": [
             "fly",
             "attack"
@@ -89,6 +95,7 @@
       "initial_state": "move",
       "states": {
         "move": {
+          "blend_transition": 0.22,
           "animations": [
             "move"
           ],
@@ -99,6 +106,7 @@
           ]
         },
         "attack": {
+          "blend_transition": 0.12,
           "animations": [
             "move",
             "attack"
@@ -115,6 +123,7 @@
       "initial_state": "active",
       "states": {
         "active": {
+          "blend_transition": 0.2,
           "animations": [
             "move"
           ]
@@ -125,24 +134,26 @@
       "initial_state": "idle",
       "states": {
         "idle": {
+          "blend_transition": 0.2,
           "animations": [
             "idle",
             "look"
           ],
           "transitions": [
             {
-              "walk": "query.ground_speed > 0.1"
+              "walk": "query.ground_speed > 0.08"
             }
           ]
         },
         "walk": {
+          "blend_transition": 0.18,
           "animations": [
             "walk",
             "look"
           ],
           "transitions": [
             {
-              "idle": "query.ground_speed <= 0.1"
+              "idle": "query.ground_speed <= 0.08"
             }
           ]
         }
@@ -152,6 +163,7 @@
       "initial_state": "active",
       "states": {
         "active": {
+          "blend_transition": 0.2,
           "animations": [
             "active"
           ]

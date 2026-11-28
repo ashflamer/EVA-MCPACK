@@ -27,11 +27,9 @@
         "item": "ngtimpact:nervsteel_ingot"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:at_field_projector",
       "count": 1

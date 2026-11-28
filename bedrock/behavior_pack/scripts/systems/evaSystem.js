@@ -16,6 +16,7 @@ import {
 } from "./stateManager.js";
 import { playSoundSafe, playReactiveEvaHum, broadcastRadioTransmission } from "./audioSystem.js";
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
+import { getActiveEncounter, neutralizeAngelAtField, damageActiveAngel } from "./angelSystem.js";
 
 /**
  * Returns the identical base combat stats for ALL EVAs (Units 00, 01, 02).
@@ -254,6 +255,57 @@ export function handleEvaControlItem(player, itemId, currentTick) {
   }
 
   switch (itemId) {
+    case "ngtimpact:eva_ctrl_primary_strike": {
+      const stats = getEvaCombatStats(player);
+      const weaponDmgMap = {
+        progressive_knife: 24,
+        pallet_rifle: 18,
+        positron_rifle: 65,
+        at_field_blade: 38,
+        spear_of_longinus: 200,
+        eva_fists: 16
+      };
+      const baseDmg = weaponDmgMap[ps.equippedWeapon] || 18;
+      const totalDmg = Math.round(baseDmg * stats.damageMultiplier);
+      playSoundSafe(player, "ngtimpact.sfx.prog_knife_extend", { volume: 0.85 });
+      const enc = getActiveEncounter();
+      if (enc) {
+        const res = damageActiveAngel(player, totalDmg, ps.equippedWeapon, player.dimension, currentTick);
+        player.sendMessage(`§b[PRIMARY STRIKE] §f${ps.equippedWeapon} hit ${enc.spec.name} for §e${totalDmg} DMG§f${res.remainingHp !== undefined ? ` (${res.remainingHp}/${enc.maxHp} HP)` : ""}!`);
+      } else {
+        player.sendMessage(`§b[PRIMARY STRIKE] §fExecuted ${ps.equippedWeapon} combo (§e${totalDmg} DMG§f).`);
+      }
+      return true;
+    }
+    case "ngtimpact:eva_ctrl_grapple": {
+      const enc = getActiveEncounter();
+      playSoundSafe(player, "ngtimpact.sfx.at_field_deploy", { volume: 0.85 });
+      if (enc) {
+        neutralizeAngelAtField(player, "N");
+        if (enc.spec.id === "sahaquiel" && !enc.sahaquielCaught) {
+          enc.sahaquielCaught = true;
+          broadcastRadioTransmission("misato", "Misato Katsuragi", "Sahaquiel caught mid-descent! All units reinforce the A.T. Field!", "§a");
+        }
+        player.sendMessage(`§6[ANGEL GRAPPLE] §fLocked onto ${enc.spec.name} — A.T. Field resonance disrupted!`);
+      } else {
+        player.sendMessage("§6[ANGEL GRAPPLE] §fHydraulic arms braced for intercept.");
+      }
+      return true;
+    }
+    case "ngtimpact:eva_ctrl_positron_aim": {
+      const enc = getActiveEncounter();
+      const stats = getEvaCombatStats(player);
+      const shotDmg = Math.round(75 * stats.damageMultiplier);
+      playSoundSafe(player, "ngtimpact.sfx.positron_charge", { volume: 0.95 });
+      if (enc) {
+        neutralizeAngelAtField(player, "N");
+        const res = damageActiveAngel(player, shotDmg, "positron_rifle", player.dimension, currentTick);
+        player.sendMessage(`§b[POSITRON RIFLE] §fFocused beam fired at ${enc.spec.name} (§e${shotDmg} DMG§f${res.remainingHp !== undefined ? `, ${res.remainingHp}/${enc.maxHp} HP` : ""})!`);
+      } else {
+        player.sendMessage("§b[POSITRON RIFLE] §fCapacitors charged — awaiting Pattern Blue target lock.");
+      }
+      return true;
+    }
     case "ngtimpact:eva_ctrl_at_field":
       ps.atFieldActive = !ps.atFieldActive;
       savePilotState(player, ps);

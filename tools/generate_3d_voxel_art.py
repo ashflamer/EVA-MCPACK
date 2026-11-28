@@ -878,19 +878,19 @@ def build_all_animations():
             "animation.ngtimpact.eva.walk": {
                 "loop": True,
                 "bones": {
-                    "pelvis": {"position": [0, "math.abs(math.cos(query.modified_distance_moved * 38)) * 1.4", 0]},
-                    "torso": {"rotation": ["6 + math.sin(query.modified_distance_moved * 76) * 2.5", "math.sin(query.modified_distance_moved * 38) * 7", 0]},
-                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 38) * 34", 0, 0]},
-                    "shin_l": {"rotation": ["math.max(0, -math.cos(query.modified_distance_moved * 38) * 32)", 0, 0]},
-                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 38) * 34", 0, 0]},
-                    "shin_r": {"rotation": ["math.max(0, math.cos(query.modified_distance_moved * 38) * 32)", 0, 0]},
-                    "arm_l": {"rotation": ["-math.sin(query.modified_distance_moved * 38) * 32", 0, 8]},
-                    "forearm_l": {"rotation": ["-26 - math.max(0, math.sin(query.modified_distance_moved * 38) * 18)", 0, 0]},
-                    "arm_r": {"rotation": ["math.sin(query.modified_distance_moved * 38) * 32", 0, -8]},
-                    "forearm_r": {"rotation": ["-26 - math.max(0, -math.sin(query.modified_distance_moved * 38) * 18)", 0, 0]},
-                    "cable_1": {"rotation": ["18 + math.sin(query.modified_distance_moved * 38) * 12", 0, "math.cos(query.modified_distance_moved * 38) * 10"]},
-                    "cable_3": {"rotation": ["14 + math.sin(query.modified_distance_moved * 38 - 60) * 16", 0, "math.cos(query.modified_distance_moved * 38 - 60) * 14"]},
-                    "cable_5": {"rotation": ["10 + math.sin(query.modified_distance_moved * 38 - 120) * 20", 0, "math.cos(query.modified_distance_moved * 38 - 120) * 18"]}
+                    "pelvis": {"position": [0, "math.abs(math.cos(query.modified_distance_moved * 38)) * 1.2 * math.min(1.0, query.modified_move_speed)", 0]},
+                    "torso": {"rotation": ["6 * math.min(1.0, query.modified_move_speed) + math.sin(query.modified_distance_moved * 76) * 2.2 * math.min(1.0, query.modified_move_speed)", "math.sin(query.modified_distance_moved * 38) * 6 * math.min(1.0, query.modified_move_speed)", 0]},
+                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 38) * 34 * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "shin_l": {"rotation": ["math.max(0, -math.cos(query.modified_distance_moved * 38) * 30) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 38) * 34 * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "shin_r": {"rotation": ["math.max(0, math.cos(query.modified_distance_moved * 38) * 30) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "arm_l": {"rotation": ["-math.sin(query.modified_distance_moved * 38) * 30 * math.min(1.0, query.modified_move_speed)", 0, 8]},
+                    "forearm_l": {"rotation": ["-22 - math.max(0, math.sin(query.modified_distance_moved * 38) * 16) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "arm_r": {"rotation": ["math.sin(query.modified_distance_moved * 38) * 30 * math.min(1.0, query.modified_move_speed)", 0, -8]},
+                    "forearm_r": {"rotation": ["-22 - math.max(0, -math.sin(query.modified_distance_moved * 38) * 16) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "cable_1": {"rotation": ["18 + math.sin(query.modified_distance_moved * 38) * 10 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 38) * 8 * math.min(1.0, query.modified_move_speed)"]},
+                    "cable_3": {"rotation": ["14 + math.sin(query.modified_distance_moved * 38 - 60) * 14 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 38 - 60) * 12 * math.min(1.0, query.modified_move_speed)"]},
+                    "cable_5": {"rotation": ["10 + math.sin(query.modified_distance_moved * 38 - 120) * 18 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 38 - 120) * 15 * math.min(1.0, query.modified_move_speed)"]}
                 }
             },
             "animation.ngtimpact.eva.attack": {
@@ -1067,10 +1067,10 @@ def build_all_animations():
             "animation.ngtimpact.npc.walk": {
                 "loop": True,
                 "bones": {
-                    "rightLeg": {"rotation": ["math.sin(query.modified_distance_moved * 38.17) * 42", 0, 0]},
-                    "leftLeg": {"rotation": ["-math.sin(query.modified_distance_moved * 38.17) * 42", 0, 0]},
-                    "rightArm": {"rotation": ["-math.sin(query.modified_distance_moved * 38.17) * 34", 0, 2]},
-                    "leftArm": {"rotation": ["math.sin(query.modified_distance_moved * 38.17) * 34", 0, -2]}
+                    "rightLeg": {"rotation": ["math.sin(query.modified_distance_moved * 38.17) * 42 * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "leftLeg": {"rotation": ["-math.sin(query.modified_distance_moved * 38.17) * 42 * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "rightArm": {"rotation": ["-math.sin(query.modified_distance_moved * 38.17) * 34 * math.min(1.0, query.modified_move_speed)", 0, 2]},
+                    "leftArm": {"rotation": ["math.sin(query.modified_distance_moved * 38.17) * 34 * math.min(1.0, query.modified_move_speed)", 0, -2]}
                 }
             },
             "animation.ngtimpact.npc.look_at_target": {
@@ -1124,28 +1124,32 @@ def build_all_animation_controllers():
                 "initial_state": "idle",
                 "states": {
                     "idle": {
+                        "blend_transition": 0.22,
                         "animations": ["idle"],
                         "transitions": [
                             {"berserk": "query.health < (query.max_health * 0.25)"},
                             {"attack": "variable.attack_time > 0.0"},
-                            {"walk": "query.ground_speed > 0.15"}
+                            {"walk": "query.ground_speed > 0.12"}
                         ]
                     },
                     "walk": {
+                        "blend_transition": 0.20,
                         "animations": ["walk"],
                         "transitions": [
                             {"berserk": "query.health < (query.max_health * 0.25)"},
                             {"attack": "variable.attack_time > 0.0"},
-                            {"idle": "query.ground_speed <= 0.15"}
+                            {"idle": "query.ground_speed <= 0.12"}
                         ]
                     },
                     "attack": {
+                        "blend_transition": 0.10,
                         "animations": ["attack"],
                         "transitions": [
                             {"idle": "query.all_animations_finished"}
                         ]
                     },
                     "berserk": {
+                        "blend_transition": 0.18,
                         "animations": ["berserk", "walk"],
                         "transitions": [
                             {"idle": "query.health >= (query.max_health * 0.25)"}
@@ -1157,10 +1161,12 @@ def build_all_animation_controllers():
                 "initial_state": "fly",
                 "states": {
                     "fly": {
+                        "blend_transition": 0.22,
                         "animations": ["fly"],
                         "transitions": [{"attack": "variable.attack_time > 0.0"}]
                     },
                     "attack": {
+                        "blend_transition": 0.12,
                         "animations": ["fly", "attack"],
                         "transitions": [{"fly": "query.all_animations_finished"}]
                     }
@@ -1170,10 +1176,12 @@ def build_all_animation_controllers():
                 "initial_state": "move",
                 "states": {
                     "move": {
+                        "blend_transition": 0.22,
                         "animations": ["move"],
                         "transitions": [{"attack": "variable.attack_time > 0.0"}]
                     },
                     "attack": {
+                        "blend_transition": 0.12,
                         "animations": ["move", "attack"],
                         "transitions": [{"move": "query.all_animations_finished"}]
                     }
@@ -1182,26 +1190,28 @@ def build_all_animation_controllers():
             "controller.animation.ngtimpact.angel_loop": {
                 "initial_state": "active",
                 "states": {
-                    "active": {"animations": ["move"]}
+                    "active": {"blend_transition": 0.20, "animations": ["move"]}
                 }
             },
             "controller.animation.ngtimpact.npc": {
                 "initial_state": "idle",
                 "states": {
                     "idle": {
+                        "blend_transition": 0.20,
                         "animations": ["idle", "look"],
-                        "transitions": [{"walk": "query.ground_speed > 0.1"}]
+                        "transitions": [{"walk": "query.ground_speed > 0.08"}]
                     },
                     "walk": {
+                        "blend_transition": 0.18,
                         "animations": ["walk", "look"],
-                        "transitions": [{"idle": "query.ground_speed <= 0.1"}]
+                        "transitions": [{"idle": "query.ground_speed <= 0.08"}]
                     }
                 }
             },
             "controller.animation.ngtimpact.special": {
                 "initial_state": "active",
                 "states": {
-                    "active": {"animations": ["active"]}
+                    "active": {"blend_transition": 0.20, "animations": ["active"]}
                 }
             }
         }

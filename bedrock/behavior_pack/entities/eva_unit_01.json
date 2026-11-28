@@ -19,19 +19,15 @@
         "max": 400
       },
       "minecraft:collision_box": {
-        "width": 4.2,
-        "height": 11.0
+        "width": 2.22,
+        "height": 6.65
       },
       "minecraft:movement": {
-        "value": 0.36
+        "value": 0.38
       },
       "minecraft:physics": {
         "has_gravity": true,
         "has_collision": true
-      },
-      "minecraft:pushable": {
-        "is_pushable": false,
-        "is_pushable_by_piston": false
       },
       "minecraft:knockback_resistance": {
         "value": 0.9
@@ -46,6 +42,7 @@
       "minecraft:can_climb": {},
       "minecraft:rideable": {
         "seat_count": 1,
+        "controlling_seat": 0,
         "family_types": [
           "player"
         ],
@@ -54,9 +51,10 @@
           {
             "position": [
               0.0,
-              7.92,
+              4.66,
               0.0
-            ]
+            ],
+            "rotate_rider_by": 0
           }
         ]
       }

@@ -24,11 +24,9 @@
         "item": "ngtimpact:magi_circuit_fragment"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:at_field_emitter",
       "count": 1

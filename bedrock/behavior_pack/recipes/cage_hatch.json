@@ -33,11 +33,9 @@
         "item": "ngtimpact:bakelite_plate"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:cage_hatch",
       "count": 1

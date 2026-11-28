@@ -18,11 +18,9 @@
         "item": "ngtimpact:crystallized_lcl"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:empty_sample_vial",
       "count": 2

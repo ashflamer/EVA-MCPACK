@@ -24,11 +24,9 @@
         "item": "ngtimpact:at_shard"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:progressive_knife",
       "count": 1

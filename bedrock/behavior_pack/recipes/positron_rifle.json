@@ -33,11 +33,9 @@
         "item": "ngtimpact:at_field_emitter"
       }
     ],
-    "unlock": [
-      {
-        "context": "AlwaysUnlocked"
-      }
-    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
     "result": {
       "item": "ngtimpact:positron_rifle",
       "count": 1

@@ -73,14 +73,22 @@ def check_bedrock_schemas():
     # Every Bedrock recipe MUST include unlock
     for rcf in (bp / "recipes").glob("*.json"):
         data = json.loads(rcf.read_text(encoding="utf-8"))
-        if "unlock" not in data.get("minecraft:recipe_shapeless", {}):
+        rbody = data.get("minecraft:recipe_shapeless", {})
+        if "unlock" not in rbody:
             fail(f"{rcf.name}: missing required 'unlock' field")
+        u = rbody["unlock"]
+        if isinstance(u, list):
+            for elem in u:
+                if not isinstance(elem, dict) or ("item" not in elem and "tag" not in elem):
+                    fail(f"{rcf.name}: list 'unlock' entry must contain 'item' or 'tag' (not {elem})")
 
-    # Entities must NOT carry deprecated is_experimental field
+    # Entities must NOT carry deprecated is_experimental or removed 1.26.60+ minecraft:pushable
     for ef in (bp / "entities").glob("*.json"):
         data = json.loads(ef.read_text(encoding="utf-8"))
         if "is_experimental" in data["minecraft:entity"]["description"]:
             fail(f"{ef.name}: remove deprecated 'is_experimental' field")
+        if "minecraft:pushable" in data["minecraft:entity"]["components"]:
+            fail(f"{ef.name}: remove 'minecraft:pushable' (rejected by Bedrock 1.26.60+ strict actor schema)")
 
     # Verify all sound definitions point to real OGG files & valid Bedrock categories
     valid_cats = {"ambient", "block", "bottle", "bucket", "hostile", "music", "neutral", "player", "record", "ui", "weather"}
@@ -110,28 +118,50 @@ def check_bedrock_schemas():
             if not tex.exists():
                 fail(f"Missing item PNG for {key}: {tex.relative_to(ROOT)}")
 
-    # Verify every 3D geometry stays strictly within Box-UV bounds & every entity animation matches real bones
+    # Verify every 3D geometry stays strictly within Box-UV bounds, hitboxes match visible models, & controllers blend smoothly
     anims = json.loads((rp / "animations" / "ngtimpact.animation.json").read_text(encoding="utf-8"))["animations"]
     ctrls = json.loads((rp / "animation_controllers" / "ngtimpact.animation_controllers.json").read_text(encoding="utf-8"))["animation_controllers"]
+    for cname, cdata in ctrls.items():
+        if len(cdata.get("states", {})) > 1:
+            for sname, sdata in cdata["states"].items():
+                if not sdata.get("blend_transition"):
+                    fail(f"Animation controller {cname} state '{sname}' missing blend_transition (prevents jitter/snapping)")
     geo_bones = {}
+    geo_heights = {}
     for gp in (rp / "models" / "entity").glob("*.geo.json"):
         gd = json.loads(gp.read_text(encoding="utf-8"))
         for g in gd.get("minecraft:geometry", []):
             gid = g["description"]["identifier"]
             tw, th = g["description"]["texture_width"], g["description"]["texture_height"]
             geo_bones[gid] = {b["name"] for b in g.get("bones", [])}
+            miny, maxy = 1e9, -1e9
             for b in g.get("bones", []):
+                skip_cable = b["name"] in ("umbilical_cable", "umbilical_plug") or b["name"].startswith("cable_")
                 for c in b.get("cubes", []):
                     u, v = c["uv"]
                     w, h, dp = [max(1, int(abs(x))) for x in c["size"]]
                     if u < 0 or v < 0 or (u + 2 * dp + 2 * w) > tw or (v + dp + h) > th:
                         fail(f"UV out of bounds in {gid} bone {b['name']}")
+                    if not skip_cable:
+                        miny = min(miny, c["origin"][1])
+                        maxy = max(maxy, c["origin"][1] + c["size"][1])
+            if maxy > miny:
+                geo_heights[gid] = (maxy - miny) / 16.0
     for ep in (rp / "entity").glob("*.entity.json"):
         desc = json.loads(ep.read_text(encoding="utf-8"))["minecraft:client_entity"]["description"]
         gid = desc["geometry"]["default"]
         if gid not in geo_bones:
             fail(f"{ep.name}: missing geometry {gid}")
             continue
+        eid = ep.name.replace(".entity.json", "")
+        bp_ent = bp / "entities" / f"{eid}.json"
+        if bp_ent.exists() and gid in geo_heights:
+            bdata = json.loads(bp_ent.read_text(encoding="utf-8"))["minecraft:entity"]["components"]
+            bh = bdata["minecraft:collision_box"]["height"]
+            gh = geo_heights[gid]
+            ratio = bh / max(gh, 0.01)
+            if not (0.80 <= ratio <= 1.20):
+                fail(f"{eid}: hitbox height {bh}m mismatches visible model height {gh:.2f}m (ratio={ratio:.2f}x)")
         amap = desc.get("animations", {})
         if not amap:
             fail(f"{ep.name}: missing animations")
