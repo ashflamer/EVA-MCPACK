@@ -57,7 +57,10 @@ jobs:
           ]
           EOF
 
-          docker run -di --name bds_live \
+          # Pipe commands into real BDS stdin via a FIFO so we execute live summon/setblock/help commands!
+          mkfifo /tmp/bds_in
+          exec 3<>/tmp/bds_in
+          docker run --rm -i --name bds_live \
             -e EULA=TRUE \
             -e VERSION=LATEST \
             -e LEVEL_NAME=third_impact_live \
@@ -67,12 +70,13 @@ jobs:
             -e ENABLE_CONTENT_LOG_FILE=true \
             -e CONTENT_LOG_LEVEL=info \
             -v /tmp/bds_data:/data \
-            itzg/minecraft-bedrock-server:latest
+            itzg/minecraft-bedrock-server:latest <&3 > /tmp/bds_stdout.log 2>&1 &
+          BDS_PID=$!
 
           echo "Waiting for live Bedrock Dedicated Server to load world & packs..."
           STARTED=0
           for i in $(seq 1 60); do
-            if docker logs bds_live 2>&1 | grep -q "Server started."; then
+            if grep -q "Server started." /tmp/bds_stdout.log 2>/dev/null; then
               STARTED=1
               break
             fi
@@ -80,49 +84,52 @@ jobs:
           done
 
           if [ "$STARTED" -ne 1 ]; then
-            TAIL_START=$(docker logs bds_live 2>&1 | tail -n 25 | tr '\n' ' | ')
+            TAIL_START=$(tail -n 25 /tmp/bds_stdout.log 2>/dev/null | tr '\n' ' | ')
             echo "::error title=BDS START FAILED::$TAIL_START"
             exit 1
           fi
 
-          # Send live in-world commands directly into BDS console
+          # Execute live in-world commands directly on the running Bedrock 1.26.66.1 server!
+          # Note: FLAT world surface is y=4 (in BDS flat worlds chunks near 0,0 load via tickingarea)
           for cmd in \
-            "summon ngtimpact:eva_unit_01 0 64 0" \
-            "summon ngtimpact:angel_sachiel 10 64 10" \
-            "summon ngtimpact:angel_ramiel 16 70 16" \
-            "summon ngtimpact:npc_misato 2 64 2" \
-            "setblock 0 64 4 ngtimpact:magi_terminal" \
-            "setblock 0 64 5 ngtimpact:lcl_pool_block" \
+            "tickingarea add circle 0 4 0 2 test_zone" \
+            "summon ngtimpact:eva_unit_01 0 5 0" \
+            "summon ngtimpact:angel_sachiel 10 5 10" \
+            "summon ngtimpact:angel_ramiel 16 12 16" \
+            "summon ngtimpact:npc_misato 2 5 2" \
+            "setblock 0 5 4 ngtimpact:magi_terminal" \
+            "setblock 0 5 5 ngtimpact:lcl_pool_block" \
             "help ngtimpact:menu"
           do
-            docker exec bds_live send-command "$cmd" 2>&1 || true
+            echo "$cmd" >&3
             sleep 1
           done
           sleep 3
-          docker exec bds_live send-command "stop" 2>&1 || true
-          sleep 4
+          echo "stop" >&3
+          wait $BDS_PID || true
+          exec 3>&-
 
-          docker logs bds_live 2>&1 > /tmp/bds_stdout.log || true
           cat /tmp/bds_stdout.log
           find /tmp/bds_data -iname "*content*log*" -type f -exec sh -c 'echo "=== $1 ==="; cat "$1"' _ {} \; > /tmp/bds_content.log 2>&1 || true
           cat /tmp/bds_content.log
 
           BDS_VER=$(grep -m1 "Version:" /tmp/bds_stdout.log || echo "unknown")
+          PACK_OK=$(grep -c "Neon Genesis: Third Impact" /tmp/bds_stdout.log || true)
           SUMMON_OK=$(grep -c "Object successfully summoned" /tmp/bds_stdout.log || true)
           BLOCK_OK=$(grep -c "Block placed" /tmp/bds_stdout.log || true)
           CMD_OK=$(grep -c "ngtimpact:menu" /tmp/bds_stdout.log || true)
           ERR_LINES=$(grep -iE "\[Scripting\]\[error\]|ContentLog.*error|ScriptEngine.*error|Unable to parse|Invalid JSON|Failed to load|ERROR\]" /tmp/bds_stdout.log /tmp/bds_content.log | head -n 12 || true)
           CONTENT_SNIP=$(head -n 20 /tmp/bds_content.log | tr '\n' ' | ')
-          TAIL_OUT=$(tail -n 25 /tmp/bds_stdout.log | tr '\n' ' | ')
+          TAIL_OUT=$(tail -n 30 /tmp/bds_stdout.log | tr '\n' ' | ')
 
-          echo "::notice title=LIVE BDS SUMMARY::$BDS_VER | summon_ok=$SUMMON_OK/4 | block_ok=$BLOCK_OK/2 | cmd_ok=$CMD_OK | content=$CONTENT_SNIP"
+          echo "::notice title=LIVE BDS SUMMARY::$BDS_VER | pack_loaded=$PACK_OK | summon_ok=$SUMMON_OK/4 | block_ok=$BLOCK_OK/2 | cmd_ok=$CMD_OK | content=$CONTENT_SNIP"
           echo "::notice title=LIVE BDS TAIL::$TAIL_OUT"
           if [ -n "$ERR_LINES" ]; then
             echo "::error title=LIVE BDS ERRORS::$(echo "$ERR_LINES" | tr '\n' ' | ')"
             exit 1
           fi
-          if [ "$SUMMON_OK" -lt 4 ] || [ "$BLOCK_OK" -lt 2 ]; then
-            echo "::error title=LIVE BDS COMMAND FAILURE::summon_ok=$SUMMON_OK/4 block_ok=$BLOCK_OK/2"
+          if [ "$PACK_OK" -lt 1 ] || [ "$SUMMON_OK" -lt 4 ] || [ "$BLOCK_OK" -lt 2 ]; then
+            echo "::error title=LIVE BDS COMMAND FAILURE::pack_loaded=$PACK_OK summon_ok=$SUMMON_OK/4 block_ok=$BLOCK_OK/2"
             exit 1
           fi
           echo "LIVE BEDROCK DEDICATED SERVER TEST PASSED!"
