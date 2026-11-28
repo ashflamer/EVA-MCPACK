@@ -85,10 +85,36 @@ export const world = {
   }
 };
 
+export class ItemStack {
+  constructor(typeId, amount = 1) {
+    this.typeId = typeId;
+    this.amount = amount;
+  }
+}
+
+export const CommandPermissionLevel = { Any: 0, GameDirectors: 1, Admin: 2, Host: 3, Owner: 4 };
+export const CustomCommandParamType = { Boolean: "Boolean", Integer: "Integer", Float: "Float", String: "String", Enum: "Enum" };
+export const CustomCommandStatus = { Success: 0, Failure: 1 };
+
+const registeredCustomCommands = [];
+
 export const system = {
   run: (fn) => fn(),
   runTimeout: (fn) => fn(),
-  runInterval: () => 1
+  runInterval: () => 1,
+  beforeEvents: {
+    startup: {
+      subscribe(fn) {
+        fn({
+          customCommandRegistry: {
+            registerCommand(def, cb) {
+              registeredCustomCommands.push({ def, cb });
+            }
+          }
+        });
+      }
+    }
+  }
 };
 
 export const __mock = {
@@ -102,10 +128,15 @@ export const __mock = {
   },
   addPlayer(id, name, dim) {
     const p = new MockPlayer(id, name, dim);
+    p.inventoryItems = [];
+    p.getComponent = (cid) => cid === "minecraft:inventory"
+      ? { container: { addItem: (item) => p.inventoryItems.push(item) } }
+      : null;
     mockPlayers.push(p);
     return p;
   },
   soundsPlayed,
   messagesSent,
-  fadesTriggered
+  fadesTriggered,
+  registeredCustomCommands
 };

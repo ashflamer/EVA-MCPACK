@@ -24,12 +24,17 @@ jobs:
         run: python3 tools/validate_all.py
       - name: Run End-to-End Bedrock Gameplay & Aternos Tick-Budget Tests
         run: node --import ./tests/registerMock.mjs tests/run_gameplay_tests.mjs
-      - name: Build Bedrock .mcaddon Artifact
+      - name: Package Bedrock .mcaddon & Standalone .mcpack Artifacts
         run: python3 tools/package_mcaddon.py
+      - name: Run Mojang Official Minecraft Creator Tools Validator (mct validate all)
+        run: |
+          npx --yes @minecraft/creator-tools validate all --if dist/third-impact-bedrock-26.60.mcaddon --offline
+          npx --yes @minecraft/creator-tools validate all --if dist/third-impact-bp-26.60.mcpack --offline
+          npx --yes @minecraft/creator-tools validate all --if dist/third-impact-rp-26.60.mcpack --offline
       - uses: actions/upload-artifact@v4
         with:
-          name: third-impact-bedrock-26.60-mcaddon
-          path: dist/third-impact-bedrock-26.60.mcaddon
+          name: third-impact-bedrock-26.60-packs
+          path: dist/*.mc*
 
   java-compile-check:
     runs-on: ubuntu-latest

@@ -13,9 +13,7 @@
       "minecraft:display_name": {
         "value": "Prototype Positron Rifle"
       },
-      "minecraft:damage": {
-        "value": 85
-      },
+      "minecraft:damage": 85,
       "minecraft:hand_equipped": true
     }
   }

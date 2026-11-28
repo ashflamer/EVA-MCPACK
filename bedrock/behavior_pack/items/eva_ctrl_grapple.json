@@ -13,9 +13,7 @@
       "minecraft:display_name": {
         "value": "EVA Control: Angel Grapple / Catch"
       },
-      "minecraft:damage": {
-        "value": 4
-      },
+      "minecraft:damage": 4,
       "minecraft:hand_equipped": true
     }
   }

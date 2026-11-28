@@ -1,0 +1,28 @@
+# Disposable Local Bedrock Dedicated Server Sandbox (itzg/minecraft-bedrock-server)
+# Usage:
+#   docker compose -f docker-compose.bedrock.yml up
+#   # Inspect live Content Log & script exceptions in console, then wipe cleanly:
+#   docker compose -f docker-compose.bedrock.yml down -v
+
+services:
+  bedrock-sandbox:
+    image: itzg/minecraft-bedrock-server:latest
+    container_name: third-impact-bds-sandbox
+    environment:
+      EULA: "TRUE"
+      VERSION: "LATEST"
+      SERVER_NAME: "Third Impact 26.60 Verification Sandbox"
+      GAMEMODE: "creative"
+      DIFFICULTY: "normal"
+      ALLOW_CHEATS: "true"
+      LEVEL_NAME: "third_impact_test"
+      LEVEL_TYPE: "FLAT"
+      ENABLE_CONTENT_LOG_FILE: "true"
+      CONTENT_LOG_LEVEL: "info"
+    ports:
+      - "19132:19132/udp"
+    volumes:
+      - ./bedrock/behavior_pack:/data/development_behavior_packs/third_impact_bp:ro
+      - ./bedrock/resource_pack:/data/development_resource_packs/third_impact_rp:ro
+    stdin_open: true
+    tty: true

@@ -13,9 +13,7 @@
       "minecraft:display_name": {
         "value": "Spear of Longinus"
       },
-      "minecraft:damage": {
-        "value": 100
-      },
+      "minecraft:damage": 100,
       "minecraft:hand_equipped": true
     }
   }

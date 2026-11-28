@@ -5,7 +5,7 @@
       "identifier": "ngtimpact:positron_beam",
       "basic_render_parameters": {
         "material": "particles_alpha",
-        "texture": "textures/particle/particles"
+        "texture": "textures/particles/ngtimpact_particle"
       }
     },
     "components": {

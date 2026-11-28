@@ -13,9 +13,7 @@
       "minecraft:display_name": {
         "value": "EVA Control: Primary Strike / Combo"
       },
-      "minecraft:damage": {
-        "value": 12
-      },
+      "minecraft:damage": 12,
       "minecraft:hand_equipped": true
     }
   }

@@ -1,5 +1,5 @@
 {
-  "format_version": "1.21.50",
+  "format_version": "1.26.60",
   "minecraft:recipe_shapeless": {
     "description": {
       "identifier": "ngtimpact:recipe_angel_containment_pod"
@@ -25,6 +25,11 @@
       },
       {
         "item": "ngtimpact:at_shard"
+      }
+    ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
       }
     ],
     "result": {
