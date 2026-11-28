@@ -16,9 +16,9 @@
         "controller.render.default"
       ],
       "animations": {
-        "idle": "animation.ngtimpact.eva.idle",
-        "walk": "animation.ngtimpact.eva.walk",
-        "ctrl": "controller.animation.ngtimpact.eva"
+        "fly": "animation.ngtimpact.mp_eva.fly",
+        "attack": "animation.ngtimpact.eva.attack",
+        "ctrl": "controller.animation.ngtimpact.mp_eva"
       },
       "scripts": {
         "animate": [

@@ -14,7 +14,16 @@
       },
       "render_controllers": [
         "controller.render.default"
-      ]
+      ],
+      "animations": {
+        "active": "animation.ngtimpact.adam_egg.float",
+        "ctrl": "controller.animation.ngtimpact.special"
+      },
+      "scripts": {
+        "animate": [
+          "ctrl"
+        ]
+      }
     }
   }
 }

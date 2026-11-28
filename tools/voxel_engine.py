@@ -1,0 +1,758 @@
+#!/usr/bin/env python3
+"""
+True Blockbench Box-UV Voxel Model & Pixel-Art Atlas Compiler.
+- Builds valid Bedrock / GeckoLib 1.12.0 `.geo.json` files with multi-bone hierarchies.
+- Automatically packs every cube into non-overlapping Box-UV islands in a crisp
+  128x128 or 256x256 PNG atlas (zero texture stretching, zero Pac-Man stripes).
+- Paints pixel-art anime details onto exact individual faces (front/back/left/right/top/bottom).
+- Also builds authentic 64x64 Minecraft player skins (inner + 3D outer hair/jacket overlay)
+  and renders 3D isometric previews for visual QA.
+"""
+
+import math
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+
+def hex_rgba(h: str, a: int = 255):
+    h = h.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
+
+
+def mul_col(c, factor: float):
+    return (
+        max(0, min(255, int(round(c[0] * factor)))),
+        max(0, min(255, int(round(c[1] * factor)))),
+        max(0, min(255, int(round(c[2] * factor)))),
+        c[3],
+    )
+
+
+def blend_col(c1, c2, t: float):
+    return (
+        int(c1[0] * (1 - t) + c2[0] * t),
+        int(c1[1] * (1 - t) + c2[1] * t),
+        int(c1[2] * (1 - t) + c2[2] * t),
+        int(c1[3] * (1 - t) + c2[3] * t),
+    )
+
+
+def clamp_uv_dim(v: float) -> int:
+    return max(1, int(math.floor(abs(v))))
+
+
+# ---------------------------------------------------------------------------
+# PIXEL-ART FACE PAINTERS (Minecraft / Pixelmon anime shading styles)
+# ---------------------------------------------------------------------------
+
+def paint_base_bevel(img: Image.Image, x0: int, y0: int, w: int, h: int, base_rgba, style: str = "armor",
+                     accent_rgba=None, trim_rgba=None, face: str = "front"):
+    """Paints a single cube face rectangle (x0, y0, w, h) with crisp pixel-art shading."""
+    if w <= 0 or h <= 0:
+        return
+    px = img.load()
+    # Directional lighting baked subtly per face like Minecraft/Pixelmon models
+    face_shade = {
+        "top": 1.12,
+        "front": 1.04,
+        "left": 0.94,
+        "right": 0.90,
+        "back": 0.86,
+        "bottom": 0.72,
+    }.get(face, 1.0)
+    base = mul_col(base_rgba, face_shade)
+    hi = mul_col(base, 1.24)
+    lo = mul_col(base, 0.72)
+    outline = mul_col(base, 0.52)
+    acc = accent_rgba if accent_rgba is not None else mul_col(base, 1.35)
+    trm = trim_rgba if trim_rgba is not None else outline
+
+    for dy in range(h):
+        for dx in range(w):
+            tx, ty = x0 + dx, y0 + dy
+            if not (0 <= tx < img.width and 0 <= ty < img.height):
+                continue
+            # Subtle pixel-art texture variation (deterministic micro-dither)
+            dither = 1.03 if ((dx + dy) % 2 == 0) else 0.97
+            if style == "crystal":
+                # Faceted glowing crystal gradient (Ramiel)
+                diag = (dx + dy) / max(1, w + h - 2)
+                c = mul_col(base, 1.28 - 0.42 * diag)
+                if dx == 0 or dy == 0:
+                    c = mul_col(acc, 1.25)
+                elif dx == w - 1 or dy == h - 1:
+                    c = mul_col(base, 0.65)
+                elif abs(dx - dy) <= 1 and w >= 5 and h >= 5:
+                    c = blend_col(c, acc, 0.55)
+                px[tx, ty] = c
+            elif style == "core":
+                # Glowing spherical-look ruby/energy core
+                cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
+                dist = math.hypot((dx - cx) / max(1.0, w / 2.0), (dy - cy) / max(1.0, h / 2.0))
+                if dist < 0.42:
+                    px[tx, ty] = (255, 245, 220, 255)
+                elif dist < 0.72:
+                    px[tx, ty] = mul_col(base, 1.35)
+                elif dist < 1.0:
+                    px[tx, ty] = base
+                else:
+                    px[tx, ty] = mul_col(base, 0.55)
+            elif style == "cable":
+                # Braided black power conduit with hazard yellow/blue collar bands
+                if dy % 4 == 0:
+                    px[tx, ty] = acc
+                elif (dx + dy) % 2 == 0:
+                    px[tx, ty] = mul_col(base, 1.18)
+                else:
+                    px[tx, ty] = mul_col(base, 0.72)
+            elif style == "ribs":
+                # Biomechanical rib-plate striations (Sachiel / Angels)
+                if dy % 3 == 0:
+                    px[tx, ty] = mul_col(base, 0.52)
+                elif dy % 3 == 1:
+                    px[tx, ty] = hi
+                else:
+                    px[tx, ty] = base
+                if dx == 0 or dx == w - 1:
+                    px[tx, ty] = outline
+            elif style == "bone":
+                # Matte ivory carapace / skull mask shading
+                c = mul_col(base, dither)
+                if dx == 0 or dy == 0:
+                    c = hi
+                elif dx == w - 1 or dy == h - 1:
+                    c = lo
+                px[tx, ty] = c
+            elif style == "plasma":
+                # Luminous whip / energy blade glow
+                mid = abs(dx - (w - 1) / 2.0) / max(1.0, w / 2.0)
+                if mid < 0.35:
+                    px[tx, ty] = (255, 250, 245, 255)
+                elif mid < 0.75:
+                    px[tx, ty] = acc
+                else:
+                    px[tx, ty] = base
+            elif style == "magma":
+                # Dark basalt plates cracked with glowing lava veins (Sandalphon)
+                if (dx * 3 + dy * 5) % 7 == 0 or (dx == w // 2 and dy % 2 == 0):
+                    px[tx, ty] = acc
+                elif dx == 0 or dy == 0 or dx == w - 1 or dy == h - 1:
+                    px[tx, ty] = outline
+                else:
+                    px[tx, ty] = mul_col(base, dither)
+            elif style == "wing":
+                # Layered pixel-art feathers (MP-EVA wings)
+                if dy >= h - 2 or dx % 3 == 0:
+                    px[tx, ty] = lo
+                elif dy == 0:
+                    px[tx, ty] = hi
+                else:
+                    px[tx, ty] = mul_col(base, dither)
+            elif style == "corrupt":
+                # Oily black-violet infected armor with pulsing purple veins (Bardiel)
+                if (dx * 5 + dy * 3) % 9 == 0:
+                    px[tx, ty] = acc
+                elif dx == 0 or dy == 0 or dx == w - 1 or dy == h - 1:
+                    px[tx, ty] = outline
+                else:
+                    px[tx, ty] = mul_col(base, 0.92 if (dx + dy) % 2 else 1.08)
+            elif style == "glass":
+                # Dark reflective cockpit canopy glass (Helicopter / visor)
+                if dx + dy == 2 or dx + dy == 3:
+                    px[tx, ty] = (200, 245, 255, 255)
+                elif dx == 0 or dy == 0 or dx == w - 1 or dy == h - 1:
+                    px[tx, ty] = trm
+                else:
+                    px[tx, ty] = mul_col(base, 1.15 - 0.25 * (dy / max(1, h)))
+            else:
+                # Default "armor": crisp anime mecha plate with beveled highlights & panel seams
+                c = mul_col(base, dither)
+                if dx == 0 or dy == 0:
+                    c = hi
+                elif dx == w - 1 or dy == h - 1:
+                    c = outline
+                elif (w >= 6 and h >= 6) and (dx == 1 or dy == 1):
+                    c = blend_col(c, hi, 0.28)
+                elif (w >= 6 and h >= 6) and (dx == w - 2 or dy == h - 2):
+                    c = lo
+                # Horizontal accent stripe across mid armor panels
+                if style == "armor_stripe" and h >= 4 and (dy == h // 2 or (h >= 8 and dy == h // 2 - 1)):
+                    c = acc
+                elif style == "armor_vent" and h >= 5 and dy % 2 == 1 and 1 < dx < w - 2:
+                    c = trm
+                px[tx, ty] = c
+
+
+def draw_face_emblem(img: Image.Image, x0: int, y0: int, w: int, h: int, emblem: str,
+                     accent_rgba=(0, 220, 255, 255), eye_rgba=(255, 235, 60, 255), dark_rgba=(18, 18, 26, 255)):
+    """Draws specific anime pixel-art features directly onto a cube's face rectangle."""
+    if w < 3 or h < 3:
+        return
+    draw = ImageDraw.Draw(img)
+    cx, cy = x0 + w // 2, y0 + h // 2
+
+    if emblem == "eva01_face":
+        # Fierce twin angular glowing eyes + nose ridge + dark cheek vents
+        ew = max(1, w // 4)
+        ey = y0 + max(1, int(h * 0.42))
+        draw.rectangle([x0 + 1, ey - 1, x0 + w - 2, ey + 1], fill=dark_rgba)
+        draw.rectangle([x0 + 1, ey, x0 + 1 + ew, ey], fill=eye_rgba)
+        draw.rectangle([x0 + w - 2 - ew, ey, x0 + w - 2, ey], fill=eye_rgba)
+        # Neon green forehead brow line
+        draw.line([(x0 + 1, max(y0, ey - 2)), (x0 + w - 2, max(y0, ey - 2))], fill=accent_rgba)
+        # Nose bridge
+        draw.line([(cx, ey), (cx, min(y0 + h - 1, ey + 2))], fill=(210, 210, 230, 255))
+    elif emblem == "eva00_face":
+        # Iconic Unit 00 central glowing cyclops optic sensor + white brow frame
+        r = max(1, min(w, h) // 4)
+        draw.rectangle([cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1], fill=dark_rgba)
+        draw.rectangle([cx - r, cy - r, cx + r, cy + r], fill=eye_rgba)
+        draw.point((cx - max(0, r - 1), cy - max(0, r - 1)), fill=(255, 255, 255, 255))
+        draw.line([(x0 + 1, y0 + 1), (x0 + w - 2, y0 + 1)], fill=accent_rgba)
+    elif emblem == "eva02_face":
+        # Iconic Unit 02 four-eyed visor (2 pairs of glowing emerald/amber optics)
+        ey1 = y0 + max(1, int(h * 0.34))
+        ey2 = y0 + max(2, int(h * 0.58))
+        draw.rectangle([x0 + 1, ey1 - 1, x0 + w - 2, ey2 + 1], fill=dark_rgba)
+        for ey in (ey1, ey2):
+            draw.rectangle([x0 + 2, ey, x0 + max(2, w // 3), ey], fill=eye_rgba)
+            draw.rectangle([x0 + w - 1 - max(2, w // 3), ey, x0 + w - 3, ey], fill=eye_rgba)
+        draw.line([(cx, ey1 - 1), (cx, ey2 + 1)], fill=accent_rgba)
+    elif emblem == "mp_grin":
+        # Eerie smooth white head with wide red lips & exposed white teeth
+        my = y0 + int(h * 0.56)
+        draw.rectangle([x0, my - 1, x0 + w - 1, min(y0 + h - 1, my + 2)], fill=(195, 22, 32, 255))
+        for tx in range(x0 + 1, x0 + w - 1):
+            col = (248, 248, 242, 255) if (tx - x0) % 2 == 0 else (35, 10, 14, 255)
+            draw.point((tx, my), fill=col)
+            if my + 1 < y0 + h:
+                draw.point((tx, my + 1), fill=col)
+    elif emblem == "eva_teeth":
+        # Exposed white teeth on Unit 01's jaw
+        for tx in range(x0 + 1, x0 + w - 1):
+            col = (245, 245, 238, 255) if (tx - x0) % 2 == 0 else (70, 12, 18, 255)
+            draw.line([(tx, y0), (tx, y0 + h - 1)], fill=col)
+    elif emblem == "sachiel_mask":
+        # Iconic Sachiel bird-skull mask: ivory plate, central ridge, 2 deep black oval eye sockets + nose slit
+        draw.line([(cx, y0 + 1), (cx, y0 + h - 2)], fill=(185, 180, 170, 255))
+        ey = y0 + max(1, int(h * 0.36))
+        rw = max(1, w // 4)
+        rh = max(1, h // 4)
+        draw.rectangle([x0 + 1, ey, x0 + 1 + rw, min(y0 + h - 2, ey + rh)], fill=(14, 12, 18, 255))
+        draw.rectangle([x0 + w - 2 - rw, ey, x0 + w - 2, min(y0 + h - 2, ey + rh)], fill=(14, 12, 18, 255))
+        # Subtle inner eye glint
+        draw.point((x0 + 2, ey + 1), fill=(220, 45, 55, 255))
+        draw.point((x0 + w - 3, ey + 1), fill=(220, 45, 55, 255))
+    elif emblem == "seele_mask":
+        # Lilith's iconic 7-eyed purple SEELE mask (3 left, 3 right, 1 lower center + triangle lines)
+        draw.rectangle([x0 + 1, y0 + 1, x0 + w - 2, y0 + h - 2], fill=(225, 220, 238, 255), outline=(92, 48, 130, 255))
+        draw.line([(cx, y0 + 2), (cx, y0 + h - 3)], fill=(110, 52, 150, 255))
+        for ry in (0.24, 0.48, 0.72):
+            yy = y0 + max(1, int(h * ry))
+            draw.rectangle([x0 + 2, yy, x0 + 3, yy], fill=(140, 35, 185, 255))
+            draw.rectangle([x0 + w - 4, yy, x0 + w - 3, yy], fill=(140, 35, 185, 255))
+        draw.rectangle([cx - 1, y0 + h - 3, cx + 1, y0 + h - 2], fill=(185, 40, 60, 255))
+    elif emblem == "sahaquiel_eye":
+        # Hypnotic concentric Sahaquiel eye (outer crimson -> yellow ring -> green iris -> black pupil)
+        r = max(2, min(w, h) // 2 - 1)
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(255, 215, 40, 255), outline=(140, 20, 15, 255))
+        r2 = max(1, int(r * 0.65))
+        draw.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], fill=(35, 210, 95, 255))
+        r3 = max(1, int(r * 0.30))
+        draw.ellipse([cx - r3, cy - r3, cx + r3, cy + r3], fill=(12, 12, 16, 255))
+        draw.point((cx - 1, cy - 1), fill=(255, 255, 255, 255))
+    elif emblem == "matarael_eyes":
+        # Multiple stark staring white-and-black eye orbs across matte black body
+        step_x = max(3, w // 3)
+        step_y = max(3, h // 2)
+        for ex in range(x0 + 2, x0 + w - 2, step_x):
+            for ey in range(y0 + 2, y0 + h - 2, step_y):
+                draw.rectangle([ex - 1, ey - 1, ex + 1, ey + 1], fill=(242, 245, 250, 255))
+                draw.point((ex, ey), fill=(15, 15, 20, 255))
+    elif emblem == "israfel_yinyang":
+        # Split pearl-white / deep-crimson dual face mask
+        draw.rectangle([x0, y0, cx, y0 + h - 1], fill=(242, 240, 248, 255))
+        draw.rectangle([cx + 1, y0, x0 + w - 1, y0 + h - 1], fill=(145, 22, 48, 255))
+        ey = y0 + max(1, h // 3)
+        draw.rectangle([x0 + 1, ey, cx - 1, ey + 1], fill=(145, 22, 48, 255))
+        draw.rectangle([cx + 2, ey, x0 + w - 2, ey + 1], fill=(242, 240, 248, 255))
+    elif emblem == "chest_v":
+        # Iconic EVA V-chevron chest core plate
+        for dy in range(h):
+            span = max(1, (w // 2) - dy // 2)
+            draw.point((max(x0, cx - span), y0 + dy), fill=accent_rgba)
+            draw.point((min(x0 + w - 1, cx + span), y0 + dy), fill=accent_rgba)
+        draw.rectangle([cx - 1, cy - 1, cx + 1, cy + 1], fill=eye_rgba)
+    elif emblem in ("num_00", "num_01", "num_02"):
+        # Clean crisp unit designation stripe & numeral badge on shoulder pylons
+        draw.rectangle([x0 + 1, y0 + 2, x0 + w - 2, min(y0 + h - 2, y0 + 4)], fill=accent_rgba)
+        draw.rectangle([x0 + 1, y0 + h - 4, x0 + w - 2, y0 + h - 2], fill=eye_rgba)
+        if w >= 5 and h >= 9:
+            # Tiny 3x5 pixel numeral in center
+            digit = emblem[-1]
+            patterns = {
+                "0": ["111", "101", "101", "101", "111"],
+                "1": ["010", "110", "010", "010", "111"],
+                "2": ["111", "001", "111", "100", "111"],
+            }[digit]
+            ox = cx - 1
+            oy = cy - 2
+            for r_idx, row in enumerate(patterns):
+                for c_idx, ch in enumerate(row):
+                    if ch == "1" and (0 <= ox + c_idx < img.width) and (0 <= oy + r_idx < img.height):
+                        draw.point((ox + c_idx, oy + r_idx), fill=(250, 250, 255, 255))
+
+
+# ---------------------------------------------------------------------------
+# VOXEL MODEL BUILDER (AUTO BOX-UV PACKER + GEO.JSON + PNG ATLAS)
+# ---------------------------------------------------------------------------
+
+class VoxelModelBuilder:
+    def __init__(self, identifier: str, tex_w: int = 256, tex_h: int = 256,
+                 vis_w: float = 16, vis_h: float = 18, vis_y: float = 9):
+        self.identifier = identifier
+        self.tex_w = tex_w
+        self.tex_h = tex_h
+        self.vis_w = vis_w
+        self.vis_h = vis_h
+        self.vis_y = vis_y
+        self.bones = {}
+        self.bone_order = []
+        self.img = Image.new("RGBA", (tex_w, tex_h), (0, 0, 0, 0))
+        # Shelf-packer cursor
+        self._px = 0
+        self._py = 0
+        self._row_h = 0
+
+    def bone(self, name: str, parent: str = None, pivot=(0, 0, 0), rotation=None):
+        if name not in self.bones:
+            b = {"name": name, "pivot": [round(pivot[0], 3), round(pivot[1], 3), round(pivot[2], 3)], "cubes": []}
+            if parent:
+                b["parent"] = parent
+            if rotation:
+                b["rotation"] = [round(rotation[0], 3), round(rotation[1], 3), round(rotation[2], 3)]
+            self.bones[name] = b
+            self.bone_order.append(name)
+        return name
+
+    def _alloc_uv(self, w: float, h: float, d: float):
+        uw, uh, ud = clamp_uv_dim(w), clamp_uv_dim(h), clamp_uv_dim(d)
+        box_w = 2 * ud + 2 * uw
+        box_h = ud + uh
+        if self._px + box_w > self.tex_w:
+            self._px = 0
+            self._py += self._row_h + 1
+            self._row_h = 0
+        if self._py + box_h > self.tex_h:
+            # Grow atlas vertically cleanly if model is extra complex
+            new_h = self.tex_h * 2
+            grown = Image.new("RGBA", (self.tex_w, new_h), (0, 0, 0, 0))
+            grown.paste(self.img, (0, 0))
+            self.img = grown
+            self.tex_h = new_h
+        u, v = self._px, self._py
+        self._px += box_w + 1
+        self._row_h = max(self._row_h, box_h)
+        return u, v, uw, uh, ud
+
+    def cube(self, bone_name: str, origin, size, color: str, style: str = "armor",
+             accent: str = None, trim: str = None, rotation=None, pivot=None,
+             inflate: float = None, front_emblem: str = None, side_emblem: str = None,
+             top_emblem: str = None, eye_color: str = "#FFEB3B", alpha: int = 255):
+        w, h, d = size
+        u, v, uw, uh, ud = self._alloc_uv(w, h, d)
+        base_rgba = hex_rgba(color, alpha)
+        acc_rgba = hex_rgba(accent, alpha) if accent else None
+        trm_rgba = hex_rgba(trim, alpha) if trim else None
+        eye_rgba = hex_rgba(eye_color, 255)
+
+        # Standard Minecraft Bedrock Box-UV 6-face regions
+        faces = {
+            "top":    (u + ud,            v,      uw, ud),
+            "bottom": (u + ud + uw,       v,      uw, ud),
+            "right":  (u,                 v + ud, ud, uh),
+            "front":  (u + ud,            v + ud, uw, uh),
+            "left":   (u + ud + uw,       v + ud, ud, uh),
+            "back":   (u + 2 * ud + uw,   v + ud, uw, uh),
+        }
+        for fname, (fx, fy, fw, fh) in faces.items():
+            paint_base_bevel(self.img, fx, fy, fw, fh, base_rgba, style=style,
+                             accent_rgba=acc_rgba, trim_rgba=trm_rgba, face=fname)
+
+        if front_emblem:
+            fx, fy, fw, fh = faces["front"]
+            draw_face_emblem(self.img, fx, fy, fw, fh, front_emblem,
+                             accent_rgba=acc_rgba or (0, 220, 255, 255), eye_rgba=eye_rgba)
+        if side_emblem:
+            for sname in ("left", "right"):
+                fx, fy, fw, fh = faces[sname]
+                draw_face_emblem(self.img, fx, fy, fw, fh, side_emblem,
+                                 accent_rgba=acc_rgba or (0, 220, 255, 255), eye_rgba=eye_rgba)
+        if top_emblem:
+            fx, fy, fw, fh = faces["top"]
+            draw_face_emblem(self.img, fx, fy, fw, fh, top_emblem,
+                             accent_rgba=acc_rgba or (0, 220, 255, 255), eye_rgba=eye_rgba)
+
+        cdict = {
+            "origin": [round(origin[0], 3), round(origin[1], 3), round(origin[2], 3)],
+            "size": [round(w, 3), round(h, 3), round(d, 3)],
+            "uv": [u, v],
+        }
+        if rotation:
+            cdict["rotation"] = [round(rotation[0], 3), round(rotation[1], 3), round(rotation[2], 3)]
+        if pivot:
+            cdict["pivot"] = [round(pivot[0], 3), round(pivot[1], 3), round(pivot[2], 3)]
+        if inflate is not None:
+            cdict["inflate"] = round(inflate, 3)
+
+        self.bones[bone_name]["cubes"].append(cdict)
+        return cdict
+
+    def to_geo_json(self):
+        out_bones = []
+        for bname in self.bone_order:
+            b = dict(self.bones[bname])
+            if not b["cubes"]:
+                b.pop("cubes", None)
+            out_bones.append(b)
+        return {
+            "format_version": "1.12.0",
+            "minecraft:geometry": [
+                {
+                    "description": {
+                        "identifier": self.identifier,
+                        "texture_width": self.tex_w,
+                        "texture_height": self.tex_h,
+                        "visible_bounds_width": self.vis_w,
+                        "visible_bounds_height": self.vis_h,
+                        "visible_bounds_offset": [0, self.vis_y, 0],
+                    },
+                    "bones": out_bones,
+                }
+            ],
+        }
+
+
+# ---------------------------------------------------------------------------
+# STANDARD 64x64 MINECRAFT PLAYER-MODEL NPC GEOMETRY + ANIME SKIN PAINTER
+# ---------------------------------------------------------------------------
+
+def make_player_npc_geo(identifier: str = "geometry.ngtimpact.nerv_npc"):
+    """Exact Minecraft 64x64 player skeleton with 3D outer hair/jacket overlay layers."""
+    return {
+        "format_version": "1.12.0",
+        "minecraft:geometry": [{
+            "description": {
+                "identifier": identifier,
+                "texture_width": 64,
+                "texture_height": 64,
+                "visible_bounds_width": 2,
+                "visible_bounds_height": 3,
+                "visible_bounds_offset": [0, 1.5, 0],
+            },
+            "bones": [
+                {"name": "root", "pivot": [0, 0, 0]},
+                {"name": "waist", "parent": "root", "pivot": [0, 12, 0]},
+                {"name": "body", "parent": "waist", "pivot": [0, 24, 0], "cubes": [
+                    {"origin": [-4, 12, -2], "size": [8, 12, 4], "uv": [16, 16]},
+                    {"origin": [-4, 12, -2], "size": [8, 12, 4], "uv": [16, 32], "inflate": 0.35},
+                ]},
+                {"name": "head", "parent": "body", "pivot": [0, 24, 0], "cubes": [
+                    {"origin": [-4, 24, -4], "size": [8, 8, 8], "uv": [0, 0]},
+                    {"origin": [-4, 24, -4], "size": [8, 8, 8], "uv": [32, 0], "inflate": 0.45},
+                ]},
+                {"name": "rightArm", "parent": "body", "pivot": [-5, 22, 0], "cubes": [
+                    {"origin": [-8, 12, -2], "size": [4, 12, 4], "uv": [40, 16]},
+                    {"origin": [-8, 12, -2], "size": [4, 12, 4], "uv": [40, 32], "inflate": 0.30},
+                ]},
+                {"name": "leftArm", "parent": "body", "pivot": [5, 22, 0], "cubes": [
+                    {"origin": [4, 12, -2], "size": [4, 12, 4], "uv": [32, 48]},
+                    {"origin": [4, 12, -2], "size": [4, 12, 4], "uv": [48, 48], "inflate": 0.30},
+                ]},
+                {"name": "rightLeg", "parent": "root", "pivot": [-1.9, 12, 0], "cubes": [
+                    {"origin": [-3.9, 0, -2], "size": [4, 12, 4], "uv": [0, 16]},
+                    {"origin": [-3.9, 0, -2], "size": [4, 12, 4], "uv": [0, 32], "inflate": 0.25},
+                ]},
+                {"name": "leftLeg", "parent": "root", "pivot": [1.9, 12, 0], "cubes": [
+                    {"origin": [-0.1, 0, -2], "size": [4, 12, 4], "uv": [16, 48]},
+                    {"origin": [-0.1, 0, -2], "size": [4, 12, 4], "uv": [0, 48], "inflate": 0.25},
+                ]},
+            ],
+        }],
+    }
+
+
+def paint_anime_player_skin(skin_hex: str, hair_hex: str, eye_hex: str,
+                            shirt_hex: str, jacket_hex: str, pants_hex: str,
+                            shoe_hex: str, accent_hex: str,
+                            long_hair: bool = False, glasses: bool = False,
+                            lab_coat: bool = False) -> Image.Image:
+    """Paints an authentic 64x64 Minecraft player skin with anime eyes, hair bangs, and NERV uniform."""
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+
+    skin = hex_rgba(skin_hex)
+    skin_sh = mul_col(skin, 0.88)
+    hair = hex_rgba(hair_hex)
+    hair_hi = mul_col(hair, 1.24)
+    hair_lo = mul_col(hair, 0.72)
+    eye = hex_rgba(eye_hex)
+    shirt = hex_rgba(shirt_hex)
+    jacket = hex_rgba(jacket_hex)
+    jacket_lo = mul_col(jacket, 0.76)
+    pants = hex_rgba(pants_hex)
+    pants_lo = mul_col(pants, 0.78)
+    shoe = hex_rgba(shoe_hex)
+    acc = hex_rgba(accent_hex)
+
+    # --- HEAD INNER (0,0)-(32,16) ---
+    # Top (8,0)-(15,7), Bottom (16,0)-(23,7), Right (0,8)-(7,15), Front (8,8)-(15,15), Left (16,8)-(23,15), Back (24,8)-(31,15)
+    draw.rectangle([8, 0, 15, 7], fill=hair)
+    draw.rectangle([16, 0, 23, 7], fill=skin_sh)
+    draw.rectangle([0, 8, 7, 15], fill=skin)
+    draw.rectangle([8, 8, 15, 15], fill=skin)
+    draw.rectangle([16, 8, 23, 15], fill=skin)
+    draw.rectangle([24, 8, 31, 15], fill=hair_lo)
+    # Hair wrap on top & sides of head
+    draw.rectangle([0, 8, 7, 10], fill=hair)
+    draw.rectangle([16, 8, 23, 10], fill=hair)
+    draw.rectangle([0, 11, 2, 14], fill=hair_lo)
+    draw.rectangle([21, 11, 23, 14], fill=hair_lo)
+    draw.rectangle([8, 8, 15, 9], fill=hair)
+    draw.point((8, 10), fill=hair)
+    draw.point((15, 10), fill=hair)
+    # Crisp 2x2 anime eyes with white catchlight on front face (8..15, 8..15)
+    # Left eye (9,11)-(10,12), Right eye (13,11)-(14,12)
+    draw.rectangle([9, 11, 10, 12], fill=(248, 248, 255, 255))
+    draw.rectangle([13, 11, 14, 12], fill=(248, 248, 255, 255))
+    draw.point((10, 12), fill=eye)
+    draw.point((13, 12), fill=eye)
+    draw.point((10, 11), fill=mul_col(eye, 0.72))
+    draw.point((13, 11), fill=mul_col(eye, 0.72))
+    # Subtle anime blush + mouth shadow
+    draw.point((8, 13), fill=blend_col(skin, (255, 145, 155, 255), 0.35))
+    draw.point((15, 13), fill=blend_col(skin, (255, 145, 155, 255), 0.35))
+    draw.line([(11, 14), (12, 14)], fill=skin_sh)
+
+    # --- HEAD OUTER 3D HAIR / GLASSES OVERLAY (32,0)-(64,16) ---
+    draw.rectangle([40, 0, 47, 7], fill=hair)
+    for x in range(41, 47, 2):
+        draw.line([(x, 1), (x, 6)], fill=hair_hi)
+    # Anime bangs hanging over forehead (front overlay 40..47, 8..15)
+    draw.rectangle([40, 8, 47, 9], fill=hair)
+    for bx, bh in [(40, 12), (41, 10), (42, 10), (44, 11), (46, 10), (47, 12)]:
+        draw.line([(bx, 8), (bx, bh)], fill=hair_hi if bx % 2 == 0 else hair)
+    # Side locks & back hair curtain
+    draw.rectangle([32, 8, 39, 13 if long_hair else 11], fill=hair)
+    draw.rectangle([48, 8, 55, 13 if long_hair else 11], fill=hair)
+    draw.rectangle([56, 8, 63, 15], fill=hair_lo)
+    for x in range(57, 63, 2):
+        draw.line([(x, 9), (x, 15)], fill=hair)
+    if glasses:
+        draw.rectangle([41, 11, 42, 12], outline=(40, 45, 58, 255))
+        draw.rectangle([45, 11, 46, 12], outline=(40, 45, 58, 255))
+        draw.line([(43, 11), (44, 11)], fill=(40, 45, 58, 255))
+
+    # --- TORSO INNER (16,16)-(40,32): shirt + collar + pendant/tie ---
+    draw.rectangle([20, 16, 27, 19], fill=shirt)
+    draw.rectangle([28, 16, 35, 19], fill=pants)
+    draw.rectangle([16, 20, 39, 31], fill=shirt)
+    # Collar V-neck + tie / cross pendant on front (20..27, 20..31)
+    draw.rectangle([22, 20, 25, 21], fill=skin)
+    draw.line([(23, 22), (23, 27)], fill=acc)
+    draw.line([(24, 22), (24, 27)], fill=acc)
+    draw.rectangle([20, 30, 27, 31], fill=mul_col(pants, 0.65))  # belt
+    draw.rectangle([23, 30, 24, 31], fill=(230, 195, 70, 255))  # belt buckle
+
+    # --- TORSO OUTER 3D JACKET / LAB COAT (16,32)-(40,48) ---
+    draw.rectangle([16, 36, 39, 47], fill=jacket)
+    # Open center lapel revealing shirt/tie underneath!
+    draw.rectangle([22, 36, 25, 46], fill=(0, 0, 0, 0))
+    draw.line([(21, 36), (21, 46)], fill=jacket_lo)
+    draw.line([(26, 36), (26, 46)], fill=jacket_lo)
+    # NERV lapel insignia + pocket accent
+    draw.rectangle([26, 38, 27, 39], fill=acc)
+    if long_hair:
+        # Flowing back hair over jacket back (32..39, 36..44)
+        draw.rectangle([32, 36, 39, 43], fill=hair_lo)
+        for x in range(33, 39, 2):
+            draw.line([(x, 36), (x, 42)], fill=hair)
+    if not lab_coat:
+        # Cropped tactical jacket waist cut
+        draw.rectangle([20, 46, 27, 47], fill=(0, 0, 0, 0))
+
+    # --- ARMS (Right inner 40,16 + outer 40,32; Left inner 32,48 + outer 48,48) ---
+    for ax, ay in [(40, 16), (32, 48)]:
+        draw.rectangle([ax + 4, ay, ax + 11, ay + 3], fill=shirt)
+        draw.rectangle([ax, ay + 4, ax + 15, ay + 12], fill=shirt)
+        draw.rectangle([ax, ay + 13, ax + 15, ay + 15], fill=skin)  # hands
+    for ax, ay in [(40, 32), (48, 48)]:
+        draw.rectangle([ax + 4, ay, ax + 11, ay + 3], fill=jacket)
+        draw.rectangle([ax, ay + 4, ax + 15, ay + 11], fill=jacket)
+        draw.rectangle([ax, ay + 11, ax + 15, ay + 12], fill=acc)  # cuff stripe
+
+    # --- LEGS (Right inner 0,16 + outer 0,32; Left inner 16,48 + outer 0,48) ---
+    for lx, ly in [(0, 16), (16, 48)]:
+        draw.rectangle([lx + 4, ly, lx + 11, ly + 3], fill=pants)
+        draw.rectangle([lx, ly + 4, lx + 15, ly + 12], fill=pants)
+        draw.line([(lx, ly + 4), (lx, ly + 12)], fill=pants_lo)
+        draw.rectangle([lx, ly + 13, lx + 15, ly + 15], fill=shoe)
+    if lab_coat:
+        # Coat tails extending over upper legs!
+        for lx, ly in [(0, 32), (0, 48)]:
+            draw.rectangle([lx, ly + 4, lx + 15, ly + 9], fill=jacket)
+            draw.rectangle([lx + 4, ly + 4, lx + 7, ly + 9], fill=(0, 0, 0, 0))
+
+    return img
+
+
+# ---------------------------------------------------------------------------
+# 3D ISOMETRIC SOFTWARE PREVIEW RENDERER (FOR VISUAL QA WITH read_file!)
+# ---------------------------------------------------------------------------
+
+def _rot_pt(p, rot_deg, pivot):
+    rx, ry, rz = [math.radians(a) for a in rot_deg]
+    x, y, z = p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]
+    # Rotate X -> Y -> Z (Bedrock cube/bone order)
+    if rx:
+        cy, sy = math.cos(rx), math.sin(rx)
+        y, z = y * cy - z * sy, y * sy + z * cy
+    if ry:
+        cy, sy = math.cos(ry), math.sin(ry)
+        x, z = x * cy + z * sy, -x * sy + z * cy
+    if rz:
+        cy, sy = math.cos(rz), math.sin(rz)
+        x, y = x * cy - y * sy, x * sy + y * cy
+    return (x + pivot[0], y + pivot[1], z + pivot[2])
+
+
+def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
+                         yaw_deg: float = -32.0, pitch_deg: float = 16.0,
+                         bg=(14, 18, 30, 255), label: str = "") -> Image.Image:
+    """Projects every 3D cube in a Bedrock .geo.json with real UV-sampled face colors."""
+    out = Image.new("RGBA", size, bg)
+    draw = ImageDraw.Draw(out)
+    desc = geo["minecraft:geometry"][0]["description"]
+    bones = geo["minecraft:geometry"][0]["bones"]
+    bone_map = {b["name"]: b for b in bones}
+
+    def bone_chain(bname):
+        chain = []
+        cur = bname
+        while cur and cur in bone_map:
+            chain.append(bone_map[cur])
+            cur = bone_map[cur].get("parent")
+        return chain
+
+    # Collect all 3D transformed quads: (depth, 2d_pts, rgba_color)
+    quads = []
+    all_pts = []
+    yaw = math.radians(yaw_deg)
+    pitch = math.radians(pitch_deg)
+
+    def to_cam(pt):
+        # Bedrock: -Z is front facing viewer; flip Z so front faces +Z camera
+        x, y, z = pt[0], pt[1], -pt[2]
+        # Yaw around Y
+        cx = x * math.cos(yaw) + z * math.sin(yaw)
+        cz = -x * math.sin(yaw) + z * math.cos(yaw)
+        # Pitch around X
+        cy = y * math.cos(pitch) - cz * math.sin(pitch)
+        cz2 = y * math.sin(pitch) + cz * math.cos(pitch)
+        return (cx, cy, cz2)
+
+    def sample_face(u, v, fw, fh):
+        x0 = max(0, min(tex_img.width - 1, int(u)))
+        y0 = max(0, min(tex_img.height - 1, int(v)))
+        x1 = max(x0 + 1, min(tex_img.width, int(u + max(1, fw))))
+        y1 = max(y0 + 1, min(tex_img.height, int(v + max(1, fh))))
+        crop = tex_img.crop((x0, y0, x1, y1))
+        # Compute average non-transparent color
+        data = [p for p in crop.getdata() if p[3] > 20]
+        if not data:
+            return None
+        r = sum(p[0] for p in data) // len(data)
+        g = sum(p[1] for p in data) // len(data)
+        b = sum(p[2] for p in data) // len(data)
+        return (r, g, b, 255)
+
+    for b in bones:
+        chain = bone_chain(b["name"])
+        for c in b.get("cubes", []):
+            ox, oy, oz = c["origin"]
+            w, h, d = c["size"]
+            inf = c.get("inflate", 0.0)
+            ox -= inf; oy -= inf; oz -= inf
+            w += 2 * inf; h += 2 * inf; d += 2 * inf
+            u, v = c.get("uv", [0, 0])
+            uw, uh, ud = clamp_uv_dim(c["size"][0]), clamp_uv_dim(c["size"][1]), clamp_uv_dim(c["size"][2])
+
+            corners = [
+                (ox, oy, oz),         # 0: front-bottom-right (-X, -Y, -Z)
+                (ox + w, oy, oz),     # 1: front-bottom-left  (+X, -Y, -Z)
+                (ox + w, oy + h, oz), # 2: front-top-left
+                (ox, oy + h, oz),     # 3: front-top-right
+                (ox, oy, oz + d),     # 4: back-bottom-right  (-X, -Y, +Z)
+                (ox + w, oy, oz + d), # 5: back-bottom-left
+                (ox + w, oy + h, oz + d),  # 6: back-top-left
+                (ox, oy + h, oz + d),      # 7: back-top-right
+            ]
+            # Cube local rotation then bone hierarchy rotations
+            if "rotation" in c:
+                cpiv = c.get("pivot", b.get("pivot", [0, 0, 0]))
+                corners = [_rot_pt(p, c["rotation"], cpiv) for p in corners]
+            for ancestor in chain:
+                if "rotation" in ancestor:
+                    corners = [_rot_pt(p, ancestor["rotation"], ancestor.get("pivot", [0, 0, 0])) for p in corners]
+
+            cam_pts = [to_cam(p) for p in corners]
+            all_pts.extend(cam_pts)
+
+            face_defs = [
+                ([0, 1, 2, 3], (u + ud, v + ud, uw, uh), 1.05),            # front (-Z)
+                ([5, 4, 7, 6], (u + 2 * ud + uw, v + ud, uw, uh), 0.85),   # back (+Z)
+                ([1, 5, 6, 2], (u + ud + uw, v + ud, ud, uh), 0.92),       # left (+X)
+                ([4, 0, 3, 7], (u, v + ud, ud, uh), 0.88),                 # right (-X)
+                ([3, 2, 6, 7], (u + ud, v, uw, ud), 1.15),                 # top (+Y)
+                ([4, 5, 1, 0], (u + ud + uw, v, uw, ud), 0.68),            # bottom (-Y)
+            ]
+            for idxs, uv_rect, shade_f in face_defs:
+                pts = [cam_pts[i] for i in idxs]
+                # Back-face culling via 2D screen cross product
+                ax, ay = pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]
+                bx, by = pts[2][0] - pts[0][0], pts[2][1] - pts[0][1]
+                if ax * by - ay * bx < 0:
+                    continue
+                col = sample_face(*uv_rect)
+                if col is None:
+                    continue
+                depth = sum(p[2] for p in pts) / 4.0
+                quads.append((depth, pts, mul_col(col, shade_f)))
+
+    if not all_pts:
+        return out
+
+    xs = [p[0] for p in all_pts]
+    ys = [p[1] for p in all_pts]
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
+    span = max(max_x - min_x, max_y - min_y, 1.0)
+    pad = 22
+    scale = (min(size[0], size[1] - 18) - pad * 2) / span
+    mid_x = (min_x + max_x) / 2.0
+    mid_y = (min_y + max_y) / 2.0
+
+    # Painter's algorithm: far -> near
+    quads.sort(key=lambda q: q[0])
+    for _depth, pts, col in quads:
+        poly = [
+            (size[0] / 2.0 + (p[0] - mid_x) * scale,
+             (size[1] - 12) / 2.0 - (p[1] - mid_y) * scale)
+            for p in pts
+        ]
+        draw.polygon(poly, fill=col, outline=mul_col(col, 0.58))
+
+    if label:
+        draw.rectangle([0, size[1] - 16, size[0], size[1]], fill=(8, 12, 22, 230))
+        draw.text((6, size[1] - 14), label, fill=(220, 238, 255, 255))
+    return out

@@ -16,8 +16,8 @@
         "controller.render.default"
       ],
       "animations": {
-        "rotor": "animation.ngtimpact.helicopter.rotor",
-        "ctrl": "controller.animation.ngtimpact.helicopter"
+        "active": "animation.ngtimpact.helicopter.rotor",
+        "ctrl": "controller.animation.ngtimpact.special"
       },
       "scripts": {
         "animate": [

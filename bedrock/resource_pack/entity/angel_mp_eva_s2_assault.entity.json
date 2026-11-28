@@ -16,8 +16,9 @@
         "controller.render.default"
       ],
       "animations": {
-        "hover": "animation.ngtimpact.angel.hover",
-        "ctrl": "controller.animation.ngtimpact.angel"
+        "fly": "animation.ngtimpact.mp_eva.fly",
+        "attack": "animation.ngtimpact.eva.attack",
+        "ctrl": "controller.animation.ngtimpact.mp_eva"
       },
       "scripts": {
         "animate": [
