@@ -1,0 +1,30 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ngtimpact:eva_unit_01",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/eva_unit_01"
+      },
+      "geometry": {
+        "default": "geometry.ngtimpact.eva_unit_01"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ],
+      "animations": {
+        "idle": "animation.ngtimpact.eva.idle",
+        "walk": "animation.ngtimpact.eva.walk",
+        "ctrl": "controller.animation.ngtimpact.eva"
+      },
+      "scripts": {
+        "animate": [
+          "ctrl"
+        ]
+      }
+    }
+  }
+}

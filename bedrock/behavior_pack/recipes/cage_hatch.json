@@ -1,0 +1,41 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_cage_hatch"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:bakelite_plate"
+      },
+      {
+        "item": "ngtimpact:bakelite_plate"
+      },
+      {
+        "item": "ngtimpact:bakelite_plate"
+      }
+    ],
+    "result": {
+      "item": "ngtimpact:cage_hatch",
+      "count": 1
+    }
+  }
+}

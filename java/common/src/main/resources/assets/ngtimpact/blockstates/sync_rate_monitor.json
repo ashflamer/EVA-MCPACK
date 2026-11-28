@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ngtimpact:block/sync_rate_monitor"
+    }
+  }
+}

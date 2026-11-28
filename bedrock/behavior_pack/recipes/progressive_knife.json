@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_progressive_knife"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:at_shard"
+      },
+      {
+        "item": "ngtimpact:at_shard"
+      }
+    ],
+    "result": {
+      "item": "ngtimpact:progressive_knife",
+      "count": 1
+    }
+  }
+}

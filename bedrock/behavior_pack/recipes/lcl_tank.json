@@ -1,0 +1,38 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_lcl_tank"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:bakelite_composite"
+      },
+      {
+        "item": "ngtimpact:bakelite_composite"
+      },
+      {
+        "item": "ngtimpact:bakelite_composite"
+      }
+    ],
+    "result": {
+      "item": "ngtimpact:lcl_tank",
+      "count": 1
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:block": {
+    "description": {
+      "identifier": "ngtimpact:lcl_pool_block",
+      "menu_category": {
+        "category": "construction"
+      }
+    },
+    "components": {
+      "minecraft:collision_box": [],
+      "minecraft:selection_box": {
+        "origin": [
+          -8,
+          0,
+          -8
+        ],
+        "size": [
+          16,
+          16,
+          16
+        ]
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 2.4
+      },
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 100.0
+      },
+      "minecraft:geometry": "minecraft:geometry.full_block",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "ngtimpact_lcl_pool_block",
+          "render_method": "blend"
+        }
+      },
+      "minecraft:display_name": "LCL Immersion Fluid",
+      "minecraft:light_emission": 7
+    }
+  }
+}

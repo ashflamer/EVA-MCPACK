@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:at_shard",
+    "ngtimpact:at_shard"
+  ],
+  "result": {
+    "id": "ngtimpact:progressive_knife",
+    "count": 1
+  }
+}

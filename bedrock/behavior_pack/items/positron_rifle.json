@@ -1,0 +1,22 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ngtimpact:positron_rifle",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ngtimpact_positron_rifle",
+      "minecraft:max_stack_size": 1,
+      "minecraft:display_name": {
+        "value": "Prototype Positron Rifle"
+      },
+      "minecraft:damage": {
+        "value": 85
+      },
+      "minecraft:hand_equipped": true
+    }
+  }
+}

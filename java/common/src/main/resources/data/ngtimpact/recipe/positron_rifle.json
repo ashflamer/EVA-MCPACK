@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:positron_component",
+    "ngtimpact:positron_component",
+    "ngtimpact:positron_component",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:at_field_emitter"
+  ],
+  "result": {
+    "id": "ngtimpact:positron_rifle",
+    "count": 1
+  }
+}

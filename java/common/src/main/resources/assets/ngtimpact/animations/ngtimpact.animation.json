@@ -1,0 +1,161 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.ngtimpact.eva.idle": {
+      "loop": true,
+      "bones": {
+        "torso": {
+          "rotation": [
+            "math.sin(query.anim_time * 90) * 1.5",
+            0,
+            0
+          ]
+        },
+        "arm_l": {
+          "rotation": [
+            "math.sin(query.anim_time * 90) * 3",
+            0,
+            4
+          ]
+        },
+        "arm_r": {
+          "rotation": [
+            "-math.sin(query.anim_time * 90) * 3",
+            0,
+            -4
+          ]
+        }
+      }
+    },
+    "animation.ngtimpact.eva.walk": {
+      "loop": true,
+      "bones": {
+        "leg_l": {
+          "rotation": [
+            "math.sin(query.modified_distance_moved * 38.17) * 32",
+            0,
+            0
+          ]
+        },
+        "leg_r": {
+          "rotation": [
+            "-math.sin(query.modified_distance_moved * 38.17) * 32",
+            0,
+            0
+          ]
+        },
+        "arm_l": {
+          "rotation": [
+            "-math.sin(query.modified_distance_moved * 38.17) * 24",
+            0,
+            5
+          ]
+        },
+        "arm_r": {
+          "rotation": [
+            "math.sin(query.modified_distance_moved * 38.17) * 24",
+            0,
+            -5
+          ]
+        }
+      }
+    },
+    "animation.ngtimpact.eva.berserk": {
+      "loop": true,
+      "bones": {
+        "torso": {
+          "rotation": [
+            22,
+            0,
+            "math.sin(query.anim_time * 360) * 4"
+          ]
+        },
+        "jaw": {
+          "rotation": [
+            38,
+            0,
+            0
+          ]
+        },
+        "arm_l": {
+          "rotation": [
+            -55,
+            0,
+            18
+          ]
+        },
+        "arm_r": {
+          "rotation": [
+            -55,
+            0,
+            -18
+          ]
+        }
+      }
+    },
+    "animation.ngtimpact.eva.ascend_suspended": {
+      "loop": true,
+      "bones": {
+        "root": {
+          "position": [
+            0,
+            "math.sin(query.anim_time * 60) * 4 + 12",
+            0
+          ]
+        },
+        "arm_l": {
+          "rotation": [
+            0,
+            0,
+            75
+          ]
+        },
+        "arm_r": {
+          "rotation": [
+            0,
+            0,
+            -75
+          ]
+        },
+        "head_cockpit": {
+          "rotation": [
+            -20,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.ngtimpact.angel.hover": {
+      "loop": true,
+      "bones": {
+        "root": {
+          "position": [
+            0,
+            "math.sin(query.anim_time * 75) * 3",
+            0
+          ]
+        },
+        "octahedron_upper": {
+          "rotation": [
+            0,
+            "query.anim_time * 40",
+            0
+          ]
+        }
+      }
+    },
+    "animation.ngtimpact.helicopter.rotor": {
+      "loop": true,
+      "bones": {
+        "main_rotor": {
+          "rotation": [
+            0,
+            "query.anim_time * 720",
+            0
+          ]
+        }
+      }
+    }
+  }
+}

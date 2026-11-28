@@ -1,0 +1,58 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Neon Genesis: Third Impact \u2014 Behavior Pack (26.60)",
+    "description": "The Angels are coming. The Evas are waiting. The choice \u2014 always \u2014 is yours. Targets Bedrock 26.60 with @minecraft/server 2.11.0.",
+    "uuid": "4e475449-2660-4b50-8001-000000000001",
+    "version": [
+      2,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      60
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "4e475449-2660-4b50-8001-000000000002",
+      "version": [
+        2,
+        1,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "4e475449-2660-4b50-8001-000000000003",
+      "entry": "scripts/main.js",
+      "version": [
+        2,
+        1,
+        0
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "4e475449-2660-4c50-8002-000000000001",
+      "version": [
+        2,
+        1,
+        0
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
+    }
+  ]
+}

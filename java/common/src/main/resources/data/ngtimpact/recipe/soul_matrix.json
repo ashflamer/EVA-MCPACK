@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:soul_alloy_ingot",
+    "ngtimpact:soul_alloy_ingot",
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:at_shard"
+  ],
+  "result": {
+    "id": "ngtimpact:soul_matrix",
+    "count": 1
+  }
+}

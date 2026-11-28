@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_soul_matrix"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:soul_alloy_ingot"
+      },
+      {
+        "item": "ngtimpact:soul_alloy_ingot"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:at_shard"
+      }
+    ],
+    "result": {
+      "item": "ngtimpact:soul_matrix",
+      "count": 1
+    }
+  }
+}

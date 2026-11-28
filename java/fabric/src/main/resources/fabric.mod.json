@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "ngtimpact",
+  "version": "${version}",
+  "name": "Neon Genesis: Third Impact",
+  "description": "The Angels are coming. The Evas are waiting. The choice — always — is yours.",
+  "authors": ["Third Impact Dev Team"],
+  "license": "MIT",
+  "icon": "assets/ngtimpact/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.ngtimpact.fabric.ThirdImpactFabric"],
+    "client": ["com.ngtimpact.fabric.ThirdImpactFabricClient"]
+  },
+  "mixins": ["ngtimpact.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": ">=26.1.2 <=26.3.99",
+    "java": ">=25",
+    "fabric-api": ">=0.160.0",
+    "architectury": ">=22.0.0",
+    "geckolib": ">=5.5.0"
+  },
+  "suggests": {
+    "patchouli": "*",
+    "iris": "*",
+    "trinkets": "*",
+    "modmenu": "*"
+  }
+}

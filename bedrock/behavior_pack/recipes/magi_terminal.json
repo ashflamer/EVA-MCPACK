@@ -1,0 +1,41 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_magi_terminal"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      }
+    ],
+    "result": {
+      "item": "ngtimpact:magi_terminal",
+      "count": 1
+    }
+  }
+}

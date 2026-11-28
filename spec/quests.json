@@ -1,0 +1,86 @@
+{
+  "schema_version": "2.1.0",
+  "acts": [
+    {
+      "act": 0,
+      "id": "act0_antarctica_prologue",
+      "title": "ACT 0 — Antarctica: The Second Impact",
+      "summary": "Playable expedition prologue. Players explore the Antarctic Research Lab, uncover Adam's Egg, extract early lab samples, and witness the catastrophic Second Impact before waking 15 years later at Tokyo-2."
+    },
+    {
+      "act": 1,
+      "id": "act1_tokyo2_and_nerv",
+      "title": "ACT 1 — Rebuilding Tokyo-2 & Awakening NERV",
+      "summary": "Restore power to NERV HQ inside the Geofront, fortify Tokyo-2, assemble Eva Unit 00 and Eva Unit 02 in the 32x32x64 Creation Chamber, and complete the Pre-Invasion Readiness Countdown."
+    },
+    {
+      "act": 2,
+      "id": "act2_angel_war",
+      "title": "ACT 2 — The Angel War",
+      "summary": "Defend Tokyo-2 against Angels 1 through 8, unlock Terminal Dogma, claim the Lilith Sample for Eva Unit 01, survive SEELE sabotage and night helicopter patrols, and forge the Spear of Longinus after Angel 8."
+    },
+    {
+      "act": 3,
+      "id": "act3_fracture_and_reckoning",
+      "title": "ACT 3 — Fracture & The Final Assault",
+      "summary": "Face Angel 9 (Dummy System Moral Choice), optional Kaworu philosophical interlude, and the final SEELE invasion where Eva-00 and Eva-02 fall to the S2-Engine EVAs before Eva-01 ascends."
+    },
+    {
+      "act": 4,
+      "id": "act4_instrumentality",
+      "title": "ACT 4 — Human Instrumentality (LCL Void)",
+      "summary": "Inside a pitch-black void with only the Voice of Instrumentality, each pilot answers 5 playthrough-weighted psychological questions to earn the right to break free — deciding between True End, Instrumentality End, or Third Impact End."
+    }
+  ],
+  "pre_invasion_countdown": {
+    "default_cycles": 2,
+    "cycle_duration_seconds": 600,
+    "readiness_gates": ["nerv_hq_powered", "eva_unit_00_assembled"],
+    "skippable_via_command": true
+  },
+  "seele_scenarios": {
+    "total": 23,
+    "ng_plus_start": 5,
+    "warning_threshold": 20,
+    "instrumentality_trigger": 23
+  },
+  "research_tree": [
+    { "id": "magi_bootstrap", "name": "MAGI Triad Initialization", "cost_seconds": 30, "prereq": [], "materials": { "magi_circuit_fragment": 4 }, "unlocks": "Unlocks Quest Log & Angel Telemetry" },
+    { "id": "eva_chassis_blueprints", "name": "Bio-Unit Chassis Architecture", "cost_seconds": 45, "prereq": ["magi_bootstrap"], "materials": { "nervsteel_ingot": 6, "bakelite_plate": 6 }, "unlocks": "Unlocks EVA Creation Chamber & Units 00/02" },
+    { "id": "city_at_defense", "name": "Tokyo-2 A.T. Projector Grid", "cost_seconds": 60, "prereq": ["magi_bootstrap"], "materials": { "at_shard": 6, "magi_circuit_fragment": 2 }, "unlocks": "Unlocks A.T. Field Projector (-40% blast radius)" },
+    { "id": "positron_optics", "name": "Positron Sniper Optics", "cost_seconds": 90, "prereq": ["eva_chassis_blueprints"], "materials": { "magi_circuit_fragment": 8, "at_shard": 6 }, "unlocks": "Unlocks Positron Rifle & Cannon Platform" },
+    { "id": "terminal_dogma_access", "name": "Classified Level 4 Clearance", "cost_seconds": 90, "prereq": ["eva_chassis_blueprints"], "materials": { "angel_tissue_sample": 2, "magi_circuit_fragment": 4 }, "unlocks": "Unlocks Terminal Dogma Keycard & Lilith Chamber" },
+    { "id": "magma_coolant_d_type", "name": "D-Type Volcanic Coolant", "cost_seconds": 75, "prereq": ["positron_optics"], "materials": { "bakelite_composite": 4, "crystallized_lcl": 4 }, "unlocks": "Unlocks Magma Coolant Module for Sandalphon" },
+    { "id": "blackout_countermeasures", "name": "Auxiliary Flare & Backup Grid", "cost_seconds": 60, "prereq": ["city_at_defense"], "materials": { "crystallized_lcl": 4, "nervsteel_ingot": 4 }, "unlocks": "Unlocks Tactical Illumination Flares & faster blackout recovery" },
+    { "id": "seele_scenario_analyst", "name": "Classified SEELE Scenario Analysis", "cost_seconds": 90, "prereq": ["terminal_dogma_access"], "materials": { "seele_document": 3 }, "unlocks": "Reveals SEELE Countdown (Scenarios 1-23) in MAGI" },
+    { "id": "dummy_plug_protocol", "name": "Dummy System Telemetry", "cost_seconds": 90, "prereq": ["terminal_dogma_access"], "materials": { "soul_alloy_ingot": 4, "magi_circuit_fragment": 6 }, "unlocks": "Unlocks Dummy System briefing before Angel 9" },
+    { "id": "divine_artifact_analysis", "name": "Divine Artifact Analysis (Longinus)", "cost_seconds": 120, "prereq": ["terminal_dogma_access", "positron_optics"], "materials": { "core_fragment_block": 2, "adam_sample": 1 }, "unlocks": "Unlocks Spear of Longinus Sync Sacrifice after Angel 8" },
+    { "id": "gehirn_secret_archive", "name": "Classified Gehirn Archive", "cost_seconds": 60, "prereq": ["seele_scenario_analyst"], "materials": { "dead_sea_scroll_fragment": 2 }, "unlocks": "Ritsuko 80+ Bond hidden lore on Adam, Lilith & Original Project" }
+  ],
+  "side_quests": [
+    { "id": "q01_antarctic_samples", "title": "Antarctic Bio-Vault Recovery", "giver": "Ritsuko", "objective": "Extract 3 Adam Lab Samples before Second Impact collapse.", "reward": "3x Adam Biological Samples" },
+    { "id": "q02_city_foundations", "title": "Tokyo-2 Perimeter Foundations", "giver": "Misato", "objective": "Place 10 Tokyo-2 Armor Plating blocks along the city defense ring.", "reward": "Unlocks A.T. Field Projector Blueprint" },
+    { "id": "q03_power_geofront", "title": "Awaken the Geofront Grid", "giver": "Ritsuko", "objective": "Connect 2 Umbilical Power Stations to NERV HQ.", "reward": "+5% Sync stability & NERV lights active" },
+    { "id": "q04_watchtower_radar", "title": "Early Warning Watchtowers", "giver": "Makoto", "objective": "Build 2 elevated watchtowers with Sync Rate Monitors.", "reward": "60-second advance Angel radar warning" },
+    { "id": "q05_lcl_purification", "title": "LCL Purification Cycle", "giver": "Maya", "objective": "Construct and fill 3 LCL Immersion Tanks.", "reward": "Unlocks Umbilical Power Engineering speciality" },
+    { "id": "q06_classified_level4", "title": "Classified Level 4 Clearance", "giver": "Ritsuko", "objective": "Defeat 2 Angels and complete Terminal Dogma Access research.", "reward": "Terminal Dogma Keycard" },
+    { "id": "q07_positron_problem", "title": "The Positron Calibration", "giver": "Ritsuko", "objective": "Gather 16 Magi Circuit Boards and clear Precision Positron training.", "reward": "Positron Rifle & Ballistics speciality" },
+    { "id": "q08_angel_autopsy", "title": "Angel Core Autopsy", "giver": "Ritsuko", "objective": "Analyze 3 Angel Tissue Samples at the Containment Pod.", "reward": "Unlocks Heavy Grapple & Aerial Intercept speciality" },
+    { "id": "q09_dual_sync_protocol", "title": "Harmonic Synchronization Drill", "giver": "Misato", "objective": "Complete 2 synchronized combat simulations.", "reward": "Unlocks Synchronized Dual-Unit Formation speciality" },
+    { "id": "q10_seele_monoliths", "title": "Twelve Voices of SEELE", "giver": "Shigeru", "objective": "Locate all 12 SEELE Monolith fragments hidden across the wasteland.", "reward": "Full Instrumentality Dossier + Archive unlock" },
+    { "id": "q11_intercept_helicopter", "title": "Black Rotor Interception", "giver": "Misato", "objective": "Drive off or shoot down a SEELE night patrol helicopter.", "reward": "SEELE Encrypted Keycard + Dossier" },
+    { "id": "q12_scenario_analyst", "title": "Scenario Analyst", "giver": "Makoto", "objective": "Decode 3 SEELE Dossiers at the Research Bench.", "reward": "Unlocks live SEELE Countdown (Scenarios 1-23) in MAGI" },
+    { "id": "q13_dead_sea_scrolls", "title": "Dead Sea Scroll Shards", "giver": "Ritsuko", "objective": "Recover 3 Dead Sea Scroll Fragments from Dead Sea Shore ruins.", "reward": "Reveals Angel origin lore & +10 Ritsuko Bond" },
+    { "id": "q14_gehirn_files", "title": "The Buried Gehirn Archive", "giver": "Ritsuko", "objective": "Excavate the underground Gehirn Research Archive below Tokyo-2.", "reward": "Unlocks Full EVA Origin Records" },
+    { "id": "q15_naval_blackbox", "title": "UN Carrier Black Box", "giver": "Misato", "objective": "Protect the UN Escort Carrier against Gaghiel and recover its telemetry drive.", "reward": "2x Adam Biological Samples + Naval Armor Alloy" },
+    { "id": "q16_volcanic_coolant", "title": "Magma Dive Preparation", "giver": "Maya", "objective": "Craft and test a D-Type Magma Coolant Module before entering the Volcanic Site.", "reward": "Thermal shield boost +5% Sync" },
+    { "id": "q17_blackout_flares", "title": "Lights in the Dark", "giver": "Shigeru", "objective": "Stockpile 12 Tactical Illumination Flares before SEELE cuts the grid.", "reward": "Emergency flare supply crate" },
+    { "id": "q18_second_impact_memorial", "title": "Second Impact Memorial", "giver": "Misato", "objective": "Build a memorial beacon at the designated Tokyo-2 overlook.", "reward": "Plays Antarctic remembrance log +15 Misato Bond" },
+    { "id": "q19_city_rebuilder", "title": "Concrete & Resolve", "giver": "Makoto", "objective": "Repair at least 50 damaged city blocks after an Angel assault.", "reward": "+10% City Integrity bonus & Armor Plating cache" },
+    { "id": "q20_at_field_grid", "title": "Layered Hex Defense", "giver": "Maya", "objective": "Power 4 A.T. Field Projectors across all 4 quadrants of Tokyo-2.", "reward": "Full 40% citywide blast reduction" },
+    { "id": "q21_s2_theory", "title": "Super Solenoid Hypothesis", "giver": "Ritsuko", "objective": "Inspect an S2 Engine Casing dropped from high-tier Angels.", "reward": "Warns NERV of SEELE's S2-Engine EVA program" },
+    { "id": "q22_kaworu_dialogue", "title": "The Fifth Visitor", "giver": "Kaworu", "objective": "Hold 3 philosophical conversations with Kaworu during Act 3 interlude.", "reward": "Unlocks Kaworu's LCL Void cameo & +25 Kaworu Bond" },
+    { "id": "q23_pilot_check_in", "title": "Quiet Before Dawn", "giver": "Misato", "objective": "Check in with all 5 NERV bridge operators before the Final Assault.", "reward": "+10 Bond across NERV crew & morale buff" },
+    { "id": "q24_spear_preparation", "title": "The Price of the Lance", "giver": "Ritsuko", "objective": "Complete Divine Artifact Analysis and authorize the Sync Sacrifice.", "reward": "Unlocks Spear of Longinus forging for the Finale" }
+  ]
+}

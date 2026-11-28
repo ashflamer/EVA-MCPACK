@@ -1,0 +1,72 @@
+{
+  "schema_version": "2.1.0",
+  "mod_id": "ngtimpact",
+  "namespace": "ngtimpact",
+  "rename_layer": {
+    "display_name": "Neon Genesis: Third Impact",
+    "original_safe_alias": "Third Impact: Bio-Unit Protocol",
+    "city_name": "Tokyo-2",
+    "organization_name": "NERV",
+    "antagonist_council": "SEELE",
+    "tagline": "The Angels are coming. The Evas are waiting. The choice — always — is yours."
+  },
+  "versions": {
+    "mod_version": "2.1.0",
+    "java": {
+      "target_minecraft": "26.3",
+      "supported_minecraft": ["26.1.2", "26.2", "26.3"],
+      "java_version": 25,
+      "obfuscated": false,
+      "architectury_loom": "1.17.0",
+      "architectury_api": "22.1.7",
+      "fabric_loader": "0.19.5",
+      "fabric_api": "0.160.5+26.3",
+      "neoforge": "26.3.0.48-beta",
+      "geckolib": "5.5.7",
+      "optional_integrations": ["patchouli", "epicfight", "iris", "trinkets", "curios", "modmenu"]
+    },
+    "bedrock": {
+      "target_minecraft": "26.60",
+      "min_engine_version": [1, 26, 60],
+      "block_format_version": "1.26.60",
+      "item_format_version": "1.26.60",
+      "entity_format_version": "1.21.60",
+      "loot_format_version": "1.26.60",
+      "recipe_format_version": "1.21.50",
+      "script_server_version": "2.11.0",
+      "script_ui_version": "2.3.0",
+      "collision_box_array_only": true
+    }
+  },
+  "palette": {
+    "crimson_dark": "#8B0000",
+    "crimson_alert": "#FF1A1A",
+    "nerv_blue_deep": "#0A4D8C",
+    "nerv_blue_tactical": "#1E90FF",
+    "nerv_blue_cyan": "#00BFFF",
+    "clinical_white": "#F0F0F0",
+    "void_black": "#0A0A0A",
+    "pure_black": "#000000",
+    "at_field_amber": "#FFD700",
+    "lcl_orange": "#FF7518",
+    "ocean_teal": "#006994",
+    "geofront_biolum": "#2E8B57"
+  },
+  "performance_defaults": {
+    "aternos_safe": true,
+    "destruction_blocks_per_tick_normal": 96,
+    "destruction_blocks_per_tick_low_end": 32,
+    "max_particles_per_eva_normal": 300,
+    "max_particles_per_eva_low_end": 80,
+    "eva_default_scale_blocks": 28,
+    "eva_full_scale_blocks": 48,
+    "ai_tick_interval_distant": 4
+  },
+  "accessibility_defaults": {
+    "reduce_flashes": false,
+    "reduce_screen_shake": false,
+    "reduce_static": false,
+    "subtitles_always_on": true,
+    "content_warning_notice": "Contains psychological horror themes, flashing alerts (toggleable), and heavy emotional scenarios. Use /ngtimpact config to enable Accessibility Mode at any time."
+  }
+}

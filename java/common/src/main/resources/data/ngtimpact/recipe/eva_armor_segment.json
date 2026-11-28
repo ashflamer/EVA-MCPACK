@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:bakelite_composite",
+    "ngtimpact:bakelite_composite",
+    "ngtimpact:bakelite_composite",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot"
+  ],
+  "result": {
+    "id": "ngtimpact:eva_armor_segment",
+    "count": 1
+  }
+}

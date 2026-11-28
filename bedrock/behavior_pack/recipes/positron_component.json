@@ -1,0 +1,38 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_positron_component"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:at_field_emitter"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      }
+    ],
+    "result": {
+      "item": "ngtimpact:positron_component",
+      "count": 1
+    }
+  }
+}

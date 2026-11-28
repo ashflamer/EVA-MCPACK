@@ -1,0 +1,8 @@
+// Multi-Version Stonecutter Configuration (Minecraft 26.1.2 / 26.2 / 26.3+)
+// Allows building and releasing across current & future 26.x drops from one shared codebase.
+
+ext.stonecutterTargets = [
+    "26.1.2": [fabric_api: "0.152.0+26.1.2", neoforge: "26.1.2.14-beta", architectury: "20.2.19"],
+    "26.2"  : [fabric_api: "0.156.2+26.2",   neoforge: "26.2.0.22-beta", architectury: "21.0.8"],
+    "26.3"  : [fabric_api: "0.160.5+26.3",   neoforge: "26.3.0.48-beta", architectury: "22.1.7"]
+]

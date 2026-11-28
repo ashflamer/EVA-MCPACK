@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ngtimpact:block/s2_engine_casing"
+  }
+}

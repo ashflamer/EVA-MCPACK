@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:at_shard",
+    "ngtimpact:at_shard",
+    "ngtimpact:at_shard",
+    "ngtimpact:at_shard",
+    "ngtimpact:magi_circuit_fragment"
+  ],
+  "result": {
+    "id": "ngtimpact:at_field_emitter",
+    "count": 1
+  }
+}

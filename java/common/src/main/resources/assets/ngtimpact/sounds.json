@@ -1,0 +1,668 @@
+{
+  "music.bgm_01_wasteland": {
+    "subtitle": "subtitles.ngtimpact.bgm_01_wasteland",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_01_wasteland",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_02_geofront": {
+    "subtitle": "subtitles.ngtimpact.bgm_02_geofront",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_02_geofront",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_03_angel_approach": {
+    "subtitle": "subtitles.ngtimpact.bgm_03_angel_approach",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_03_angel_approach",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_04_combat": {
+    "subtitle": "subtitles.ngtimpact.bgm_04_combat",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_04_combat",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_05_boarding": {
+    "subtitle": "subtitles.ngtimpact.bgm_05_boarding",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_05_boarding",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_06_berserk": {
+    "subtitle": "subtitles.ngtimpact.bgm_06_berserk",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_06_berserk",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_07_kaworu": {
+    "subtitle": "subtitles.ngtimpact.bgm_07_kaworu",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_07_kaworu",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_08_lcl_void": {
+    "subtitle": "subtitles.ngtimpact.bgm_08_lcl_void",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_08_lcl_void",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_09_questions": {
+    "subtitle": "subtitles.ngtimpact.bgm_09_questions",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_09_questions",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_10_breaking_free": {
+    "subtitle": "subtitles.ngtimpact.bgm_10_breaking_free",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_10_breaking_free",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_11_credits": {
+    "subtitle": "subtitles.ngtimpact.bgm_11_credits",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_11_credits",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_12_hospital": {
+    "subtitle": "subtitles.ngtimpact.bgm_12_hospital",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_12_hospital",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_13_instrumentality": {
+    "subtitle": "subtitles.ngtimpact.bgm_13_instrumentality",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_13_instrumentality",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_14_third_impact_rev": {
+    "subtitle": "subtitles.ngtimpact.bgm_14_third_impact_rev",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_14_third_impact_rev",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_15_kaworu_social": {
+    "subtitle": "subtitles.ngtimpact.bgm_15_kaworu_social",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_15_kaworu_social",
+        "stream": true
+      }
+    ]
+  },
+  "music.bgm_16_seele": {
+    "subtitle": "subtitles.ngtimpact.bgm_16_seele",
+    "sounds": [
+      {
+        "name": "ngtimpact:music/bgm_16_seele",
+        "stream": true
+      }
+    ]
+  },
+  "sfx.alert_klaxon": {
+    "subtitle": "subtitles.ngtimpact.alert_klaxon",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/alert_klaxon",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.angel_ambient_bardiel_rogue": {
+    "subtitle": "subtitles.ngtimpact.angel_ambient_bardiel_rogue",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/angel_ambient_bardiel_rogue",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.angel_ambient_gaghiel": {
+    "subtitle": "subtitles.ngtimpact.angel_ambient_gaghiel",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/angel_ambient_gaghiel",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.angel_ambient_israfel": {
+    "subtitle": "subtitles.ngtimpact.angel_ambient_israfel",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/angel_ambient_israfel",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.angel_ambient_matarael": {
+    "subtitle": "subtitles.ngtimpact.angel_ambient_matarael",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/angel_ambient_matarael",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.angel_ambient_mp_eva_s2_assault": {
+    "subtitle": "subtitles.ngtimpact.angel_ambient_mp_eva_s2_assault",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/angel_ambient_mp_eva_s2_assault",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.angel_ambient_ramiel": {
+    "subtitle": "subtitles.ngtimpact.angel_ambient_ramiel",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/angel_ambient_ramiel",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.angel_ambient_sachiel": {
+    "subtitle": "subtitles.ngtimpact.angel_ambient_sachiel",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/angel_ambient_sachiel",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.angel_ambient_sahaquiel": {
+    "subtitle": "subtitles.ngtimpact.angel_ambient_sahaquiel",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/angel_ambient_sahaquiel",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.angel_ambient_sandalphon": {
+    "subtitle": "subtitles.ngtimpact.angel_ambient_sandalphon",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/angel_ambient_sandalphon",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.angel_ambient_shamshel": {
+    "subtitle": "subtitles.ngtimpact.angel_ambient_shamshel",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/angel_ambient_shamshel",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.at_field_deploy": {
+    "subtitle": "subtitles.ngtimpact.at_field_deploy",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/at_field_deploy",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.berserk_roar": {
+    "subtitle": "subtitles.ngtimpact.berserk_roar",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/berserk_roar",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.cable_snap": {
+    "subtitle": "subtitles.ngtimpact.cable_snap",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/cable_snap",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.city_collapse": {
+    "subtitle": "subtitles.ngtimpact.city_collapse",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/city_collapse",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.core_shatter": {
+    "subtitle": "subtitles.ngtimpact.core_shatter",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/core_shatter",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.cutscene_sting": {
+    "subtitle": "subtitles.ngtimpact.cutscene_sting",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/cutscene_sting",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.entry_plug_hatch": {
+    "subtitle": "subtitles.ngtimpact.entry_plug_hatch",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/entry_plug_hatch",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.eva_footstep": {
+    "subtitle": "subtitles.ngtimpact.eva_footstep",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/eva_footstep",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.eva_hum_tier0": {
+    "subtitle": "subtitles.ngtimpact.eva_hum_tier0",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/eva_hum_tier0",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.eva_hum_tier1": {
+    "subtitle": "subtitles.ngtimpact.eva_hum_tier1",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/eva_hum_tier1",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.eva_hum_tier2": {
+    "subtitle": "subtitles.ngtimpact.eva_hum_tier2",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/eva_hum_tier2",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.eva_hum_tier3": {
+    "subtitle": "subtitles.ngtimpact.eva_hum_tier3",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/eva_hum_tier3",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.eva_hum_tier4": {
+    "subtitle": "subtitles.ngtimpact.eva_hum_tier4",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/eva_hum_tier4",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.eva_hum_trauma_muffled": {
+    "subtitle": "subtitles.ngtimpact.eva_hum_trauma_muffled",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/eva_hum_trauma_muffled",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.heartbeat_fast": {
+    "subtitle": "subtitles.ngtimpact.heartbeat_fast",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/heartbeat_fast",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.heartbeat_slow": {
+    "subtitle": "subtitles.ngtimpact.heartbeat_slow",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/heartbeat_slow",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.helicopter_rotor": {
+    "subtitle": "subtitles.ngtimpact.helicopter_rotor",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/helicopter_rotor",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.hospital_monitor": {
+    "subtitle": "subtitles.ngtimpact.hospital_monitor",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/hospital_monitor",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.lcl_flow": {
+    "subtitle": "subtitles.ngtimpact.lcl_flow",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/lcl_flow",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.magi_consensus": {
+    "subtitle": "subtitles.ngtimpact.magi_consensus",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/magi_consensus",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.positron_fire": {
+    "subtitle": "subtitles.ngtimpact.positron_fire",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/positron_fire",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.prog_knife_extend": {
+    "subtitle": "subtitles.ngtimpact.prog_knife_extend",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/prog_knife_extend",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.radio_crackle": {
+    "subtitle": "subtitles.ngtimpact.radio_crackle",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/radio_crackle",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.seele_transmission": {
+    "subtitle": "subtitles.ngtimpact.seele_transmission",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/seele_transmission",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.spear_deploy": {
+    "subtitle": "subtitles.ngtimpact.spear_deploy",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/spear_deploy",
+        "stream": false
+      }
+    ]
+  },
+  "sfx.sync_sacrifice_tear": {
+    "subtitle": "subtitles.ngtimpact.sync_sacrifice_tear",
+    "sounds": [
+      {
+        "name": "ngtimpact:sfx/sync_sacrifice_tear",
+        "stream": false
+      }
+    ]
+  },
+  "voice.radio_kaworu": {
+    "subtitle": "subtitles.ngtimpact.radio_kaworu",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_kaworu",
+        "stream": false
+      }
+    ]
+  },
+  "voice.radio_makoto": {
+    "subtitle": "subtitles.ngtimpact.radio_makoto",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_makoto",
+        "stream": false
+      }
+    ]
+  },
+  "voice.radio_maya": {
+    "subtitle": "subtitles.ngtimpact.radio_maya",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_maya",
+        "stream": false
+      }
+    ]
+  },
+  "voice.radio_misato": {
+    "subtitle": "subtitles.ngtimpact.radio_misato",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_misato",
+        "stream": false
+      }
+    ]
+  },
+  "voice.radio_ritsuko": {
+    "subtitle": "subtitles.ngtimpact.radio_ritsuko",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_ritsuko",
+        "stream": false
+      }
+    ]
+  },
+  "voice.radio_seele": {
+    "subtitle": "subtitles.ngtimpact.radio_seele",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_seele",
+        "stream": false
+      }
+    ]
+  },
+  "voice.radio_shigeru": {
+    "subtitle": "subtitles.ngtimpact.radio_shigeru",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_shigeru",
+        "stream": false
+      }
+    ]
+  },
+  "voice.radio_yui": {
+    "subtitle": "subtitles.ngtimpact.radio_yui",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_yui",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_angel_vocalizations": {
+    "subtitle": "subtitles.ngtimpact.voice_angel_vocalizations",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_angel_vocalizations",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_eva_vocalizations": {
+    "subtitle": "subtitles.ngtimpact.voice_eva_vocalizations",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_eva_vocalizations",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_kaworu": {
+    "subtitle": "subtitles.ngtimpact.voice_kaworu",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_kaworu",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_magi_triad": {
+    "subtitle": "subtitles.ngtimpact.voice_magi_triad",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_magi_triad",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_makoto": {
+    "subtitle": "subtitles.ngtimpact.voice_makoto",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_makoto",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_maya": {
+    "subtitle": "subtitles.ngtimpact.voice_maya",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_maya",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_misato": {
+    "subtitle": "subtitles.ngtimpact.voice_misato",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_misato",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_nerv_pa_announcer": {
+    "subtitle": "subtitles.ngtimpact.voice_nerv_pa_announcer",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_nerv_pa_announcer",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_ritsuko": {
+    "subtitle": "subtitles.ngtimpact.voice_ritsuko",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_ritsuko",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_seele": {
+    "subtitle": "subtitles.ngtimpact.voice_seele",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_seele",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_shigeru": {
+    "subtitle": "subtitles.ngtimpact.voice_shigeru",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_shigeru",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_voice_of_instrumentality": {
+    "subtitle": "subtitles.ngtimpact.voice_voice_of_instrumentality",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_voice_of_instrumentality",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_yui": {
+    "subtitle": "subtitles.ngtimpact.voice_yui",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_yui",
+        "stream": false
+      }
+    ]
+  }
+}

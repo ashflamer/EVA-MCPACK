@@ -1,0 +1,26 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_empty_sample_vial"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:bakelite_plate"
+      },
+      {
+        "item": "ngtimpact:bakelite_plate"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      }
+    ],
+    "result": {
+      "item": "ngtimpact:empty_sample_vial",
+      "count": 2
+    }
+  }
+}

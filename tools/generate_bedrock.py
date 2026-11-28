@@ -1,0 +1,538 @@
+#!/usr/bin/env python3
+"""
+Bedrock 26.60 Behavior Pack + Resource Pack Generator from spec/
+Enforces Bedrock 1.26.60 schemas:
+ - min_engine_version [1, 26, 60]
+ - @minecraft/server 2.11.0 & @minecraft/server-ui 2.3.0
+ - format_version 1.26.60 on blocks, items, loot tables
+ - array-only minecraft:collision_box on all blocks
+ - zero fake APIs (no ambient_brightness, no overworld replacement)
+"""
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SPEC_DIR = ROOT / "spec"
+BP = ROOT / "bedrock" / "behavior_pack"
+RP = ROOT / "bedrock" / "resource_pack"
+
+# Deterministic UUIDs for consistent pack linking
+UUID_BP_HEADER = "4e475449-2660-4b50-8001-000000000001"
+UUID_BP_DATA = "4e475449-2660-4b50-8001-000000000002"
+UUID_BP_SCRIPT = "4e475449-2660-4b50-8001-000000000003"
+UUID_RP_HEADER = "4e475449-2660-4c50-8002-000000000001"
+UUID_RP_RES = "4e475449-2660-4c50-8002-000000000002"
+
+
+def load_spec(name: str):
+    return json.loads((SPEC_DIR / name).read_text(encoding="utf-8"))
+
+
+def write_json(path: Path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def main():
+    branding = load_spec("branding.json")
+    materials = load_spec("materials.json")
+    evas = load_spec("evas.json")
+    angels = load_spec("angels.json")
+    quests = load_spec("quests.json")
+    voices = load_spec("npcs_voices.json")
+    cutscenes = load_spec("cutscenes.json")
+    questions = load_spec("lcl_questions.json")
+    lilith_route = load_spec("lilith_route.json")
+
+    ns = branding["namespace"]
+    disp = branding["rename_layer"]["display_name"]
+    tagline = branding["rename_layer"]["tagline"]
+
+    # 1. Manifests (Bedrock 26.60)
+    write_json(BP / "manifest.json", {
+        "format_version": 2,
+        "header": {
+            "name": f"{disp} — Behavior Pack (26.60)",
+            "description": f"{tagline} Targets Bedrock 26.60 with @minecraft/server 2.11.0.",
+            "uuid": UUID_BP_HEADER,
+            "version": [2, 1, 0],
+            "min_engine_version": [1, 26, 60]
+        },
+        "modules": [
+            {
+                "type": "data",
+                "uuid": UUID_BP_DATA,
+                "version": [2, 1, 0]
+            },
+            {
+                "type": "script",
+                "language": "javascript",
+                "uuid": UUID_BP_SCRIPT,
+                "entry": "scripts/main.js",
+                "version": [2, 1, 0]
+            }
+        ],
+        "dependencies": [
+            {"uuid": UUID_RP_HEADER, "version": [2, 1, 0]},
+            {"module_name": "@minecraft/server", "version": "2.11.0"},
+            {"module_name": "@minecraft/server-ui", "version": "2.3.0"}
+        ]
+    })
+
+    write_json(RP / "manifest.json", {
+        "format_version": 2,
+        "header": {
+            "name": f"{disp} — Resource Pack (26.60)",
+            "description": "Original textures, shared 3D geo models, Molang animations, pre-baked audio & HUD overlays.",
+            "uuid": UUID_RP_HEADER,
+            "version": [2, 1, 0],
+            "min_engine_version": [1, 26, 60]
+        },
+        "modules": [
+            {
+                "type": "resources",
+                "uuid": UUID_RP_RES,
+                "version": [2, 1, 0]
+            }
+        ],
+        "dependencies": [
+            {"uuid": UUID_BP_HEADER, "version": [2, 1, 0]}
+        ]
+    })
+
+    # 2. Blocks (format_version 1.26.60, array-only minecraft:collision_box!)
+    terrain_textures = {}
+    lang_lines = [
+        f"pack.name={disp}",
+        f"pack.description={tagline}"
+    ]
+
+    all_blocks = []
+    for ore in materials["ores"]:
+        all_blocks.append((ore["id"], ore["name"], 6.0, False, ore["drop"], "ore"))
+    for m in materials["machines"]:
+        all_blocks.append((m["id"], m["name"], float(m["blast_resistance"]), False, None, "machine"))
+    for b in materials["structural_blocks"]:
+        all_blocks.append((b["id"], b["name"], float(b["blast_resistance"]), bool(b.get("passable", False)), None, "structural"))
+
+    for bid, bname, blast, passable, ore_drop, bkind in all_blocks:
+        terrain_textures[f"{ns}_{bid}"] = {"textures": f"textures/blocks/{bid}"}
+        lang_lines.append(f"tile.{ns}:{bid}.name={bname}")
+
+        collision_arr = [] if passable else [{"origin": [-8, 0, -8], "size": [16, 16, 16]}]
+        components = {
+            "minecraft:collision_box": collision_arr,
+            "minecraft:selection_box": {"origin": [-8, 0, -8], "size": [16, 16, 16]},
+            "minecraft:destructible_by_mining": {"seconds_to_destroy": 2.4 if bkind != "machine" else 3.5},
+            "minecraft:destructible_by_explosion": {"explosion_resistance": blast},
+            "minecraft:geometry": "minecraft:geometry.full_block",
+            "minecraft:material_instances": {
+                "*": {
+                    "texture": f"{ns}_{bid}",
+                    "render_method": "blend" if passable else "opaque"
+                }
+            },
+            "minecraft:display_name": bname
+        }
+        if bkind == "machine" or bid in ("lcl_pool_block", "core_fragment_block", "geofront_grass"):
+            components["minecraft:light_emission"] = 7
+
+        if ore_drop:
+            components["minecraft:loot"] = f"loot_tables/blocks/{bid}.json"
+            write_json(BP / "loot_tables" / "blocks" / f"{bid}.json", {
+                "format_version": "1.26.60",
+                "pools": [{
+                    "rolls": 1,
+                    "entries": [{
+                        "type": "item",
+                        "name": f"{ns}:{ore_drop}",
+                        "functions": [{"function": "set_count", "count": {"min": 1, "max": 2}}]
+                    }]
+                }]
+            })
+
+        write_json(BP / "blocks" / f"{bid}.json", {
+            "format_version": "1.26.60",
+            "minecraft:block": {
+                "description": {
+                    "identifier": f"{ns}:{bid}",
+                    "menu_category": {"category": "construction" if bkind == "structural" else "equipment"}
+                },
+                "components": components
+            }
+        })
+
+    write_json(RP / "textures" / "terrain_texture.json", {
+        "resource_pack_name": ns,
+        "texture_name": "atlas.terrain",
+        "padding": 8,
+        "num_mip_levels": 4,
+        "texture_data": terrain_textures
+    })
+
+    # 3. Items (format_version 1.26.60) + Bedrock EVA Hotbar Control Items
+    item_textures = {}
+    all_items = []
+    for it in materials["unique_story_items"]:
+        all_items.append((it["id"], it["name"], it.get("stack_size", 16), 1))
+    for it in materials["crafted_materials"]:
+        all_items.append((it["id"], it["name"], it.get("stack_size", 64), 1))
+    for w in materials["weapons"]:
+        all_items.append((w["id"], w["name"], 1, int(w["damage"])))
+
+    eva_control_items = [
+        ("eva_ctrl_at_field", "EVA Control: Deploy A.T. Field", 1, 1),
+        ("eva_ctrl_primary_strike", "EVA Control: Primary Strike / Combo", 1, 12),
+        ("eva_ctrl_grapple", "EVA Control: Angel Grapple / Catch", 1, 4),
+        ("eva_ctrl_weapon_cycle", "EVA Control: Cycle Weapon", 1, 1),
+        ("eva_ctrl_positron_aim", "EVA Control: Positron Aim & Fire", 1, 1),
+        ("eva_ctrl_cable_toggle", "EVA Control: Umbilical Cable Link", 1, 1),
+        ("eva_ctrl_radio_panel", "EVA Control: Radio & Cockpit Panel", 1, 1),
+        ("eva_ctrl_eject", "EVA Control: Emergency Entry Plug Eject", 1, 1),
+    ]
+    all_items.extend(eva_control_items)
+
+    for iid, iname, stack, dmg in all_items:
+        item_textures[f"{ns}_{iid}"] = {"textures": f"textures/items/{iid}"}
+        lang_lines.append(f"item.{ns}:{iid}={iname}")
+        comps = {
+            "minecraft:icon": f"{ns}_{iid}",
+            "minecraft:max_stack_size": stack,
+            "minecraft:display_name": {"value": iname}
+        }
+        if dmg > 1:
+            comps["minecraft:damage"] = {"value": min(dmg, 100)}
+            comps["minecraft:hand_equipped"] = True
+        write_json(BP / "items" / f"{iid}.json", {
+            "format_version": "1.26.60",
+            "minecraft:item": {
+                "description": {
+                    "identifier": f"{ns}:{iid}",
+                    "menu_category": {"category": "equipment"}
+                },
+                "components": comps
+            }
+        })
+
+    write_json(RP / "textures" / "item_texture.json", {
+        "resource_pack_name": ns,
+        "texture_name": "atlas.items",
+        "texture_data": item_textures
+    })
+
+    # 4. Recipes (Balanced — NO 47 Adam Fragments bug!)
+    recipe_sources = []
+    for it in materials["crafted_materials"]:
+        if "recipe" in it:
+            recipe_sources.append((it["id"], it["recipe"], it.get("output_count", 1)))
+    for w in materials["weapons"]:
+        if "recipe" in w:
+            recipe_sources.append((w["id"], w["recipe"], 1))
+    # Essential utility recipes
+    recipe_sources.extend([
+        ("empty_sample_vial", {"bakelite_plate": 2, "crystallized_lcl": 1}, 2),
+        ("terminal_dogma_keycard", {"magi_circuit_fragment": 2, "nervsteel_ingot": 2, "at_shard": 1}, 1),
+        ("eva_coolant_module", {"bakelite_composite": 2, "crystallized_lcl": 2, "nervsteel_ingot": 2}, 1),
+        ("flare_launcher", {"crystallized_lcl": 1, "nervsteel_ingot": 1}, 4),
+        ("magi_terminal", {"magi_circuit_fragment": 4, "nervsteel_ingot": 4}, 1),
+        ("eva_assembly_core", {"nervsteel_ingot": 6, "at_field_emitter": 1, "magi_circuit_fragment": 2}, 1),
+        ("lcl_tank", {"crystallized_lcl": 4, "bakelite_composite": 3}, 1),
+        ("sync_rate_monitor", {"magi_circuit_fragment": 2, "bakelite_plate": 2}, 1),
+        ("at_field_projector", {"at_field_emitter": 2, "nervsteel_ingot": 4}, 1),
+        ("angel_containment_pod", {"bakelite_composite": 4, "at_shard": 2}, 1),
+        ("umbilical_power_station", {"nervsteel_ingot": 4, "crystallized_lcl": 3, "magi_circuit_fragment": 1}, 1),
+        ("cryo_storage_chamber", {"bakelite_composite": 4, "crystallized_lcl": 2}, 1),
+        ("positron_cannon_platform", {"positron_component": 2, "nervsteel_ingot": 6}, 1),
+        ("research_bench", {"magi_circuit_fragment": 2, "nervsteel_ingot": 3}, 1),
+        ("cage_hatch", {"nervsteel_ingot": 5, "bakelite_plate": 3}, 1),
+        ("armor_plating_block", {"bakelite_composite": 2, "nervsteel_ingot": 2}, 4),
+        ("nerv_plating", {"bakelite_plate": 2, "nervsteel_ingot": 1}, 4),
+    ])
+
+    for out_id, ing_map, out_cnt in recipe_sources:
+        ingredients = []
+        for k, qty in ing_map.items():
+            for _ in range(min(qty, 9 - len(ingredients))):
+                ingredients.append({"item": f"{ns}:{k}"})
+        if not ingredients:
+            continue
+        write_json(BP / "recipes" / f"{out_id}.json", {
+            "format_version": "1.21.50",
+            "minecraft:recipe_shapeless": {
+                "description": {"identifier": f"{ns}:recipe_{out_id}"},
+                "tags": ["crafting_table"],
+                "ingredients": ingredients,
+                "result": {"item": f"{ns}:{out_id}", "count": out_cnt}
+            }
+        })
+
+    # 5. Entities (BP behavior + RP client entity + animation controllers)
+    write_json(RP / "animation_controllers" / "ngtimpact.animation_controllers.json", {
+        "format_version": "1.10.0",
+        "animation_controllers": {
+            "controller.animation.ngtimpact.eva": {
+                "initial_state": "idle",
+                "states": {
+                    "idle": {
+                        "animations": ["idle"],
+                        "transitions": [{"walk": "query.ground_speed > 0.1"}]
+                    },
+                    "walk": {
+                        "animations": ["walk"],
+                        "transitions": [{"idle": "query.ground_speed <= 0.1"}]
+                    }
+                }
+            },
+            "controller.animation.ngtimpact.angel": {
+                "initial_state": "hover",
+                "states": {"hover": {"animations": ["hover"]}}
+            },
+            "controller.animation.ngtimpact.helicopter": {
+                "initial_state": "fly",
+                "states": {"fly": {"animations": ["rotor"]}}
+            }
+        }
+    })
+
+    def register_entity(eid: str, display: str, hp: int, width: float, height: float, families: list, geo: str, tex: str, rideable: bool = False, anim_ctrl: str = None, anim_map: dict = None, loot_table: str = None):
+        lang_lines.append(f"entity.{ns}:{eid}.name={display}")
+        comps = {
+            "minecraft:type_family": {"family": families},
+            "minecraft:health": {"value": hp, "max": hp},
+            "minecraft:collision_box": {"width": width, "height": height},
+            "minecraft:movement": {"value": 0.32},
+            "minecraft:physics": {"has_gravity": "flying" not in families, "has_collision": True},
+            "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
+            "minecraft:knockback_resistance": {"value": 0.9}
+        }
+        if rideable:
+            comps["minecraft:rideable"] = {
+                "seat_count": 1,
+                "family_types": ["player"],
+                "interact_text": "Board Entry Plug",
+                "seats": [{"position": [0.0, height * 0.72, 0.0]}]
+            }
+        if loot_table:
+            comps["minecraft:loot"] = {"table": loot_table}
+
+        write_json(BP / "entities" / f"{eid}.json", {
+            "format_version": "1.21.60",
+            "minecraft:entity": {
+                "description": {
+                    "identifier": f"{ns}:{eid}",
+                    "is_spawnable": True,
+                    "is_summonable": True,
+                    "is_experimental": False
+                },
+                "components": comps
+            }
+        })
+
+        rp_desc = {
+            "identifier": f"{ns}:{eid}",
+            "materials": {"default": "entity_alphatest"},
+            "textures": {"default": f"textures/entity/{tex}"},
+            "geometry": {"default": geo},
+            "render_controllers": ["controller.render.default"]
+        }
+        if anim_map:
+            rp_desc["animations"] = anim_map
+            rp_desc["scripts"] = {"animate": [anim_ctrl]}
+        write_json(RP / "entity" / f"{eid}.entity.json", {
+            "format_version": "1.10.0",
+            "minecraft:client_entity": {"description": rp_desc}
+        })
+
+    # EVAs (all 3 share identical base_stats!)
+    eva_hp = evas["base_stats"]["max_health"]
+    for u in evas["units"]:
+        register_entity(
+            u["id"], u["designation"], eva_hp, 4.2, 11.0,
+            ["eva", "nerv", u["id"]],
+            f"geometry.ngtimpact.{u['id']}", u["id"],
+            rideable=True,
+            anim_ctrl="ctrl",
+            anim_map={"idle": "animation.ngtimpact.eva.idle", "walk": "animation.ngtimpact.eva.walk", "ctrl": "controller.animation.ngtimpact.eva"}
+        )
+
+    register_entity(
+        "mp_eva_s2", "Mass-Production S2-Engine EVA", 450, 4.2, 11.0,
+        ["angel", "mp_eva", "seele", "flying"],
+        "geometry.ngtimpact.mp_eva_s2", "mp_eva_s2",
+        anim_ctrl="ctrl",
+        anim_map={"idle": "animation.ngtimpact.eva.idle", "walk": "animation.ngtimpact.eva.walk", "ctrl": "controller.animation.ngtimpact.eva"}
+    )
+
+    # All 10 Angels + Loot tables
+    for a in angels["angels"]:
+        lt_rel = f"loot_tables/entities/angel_{a['id']}.json"
+        write_json(BP / lt_rel, {
+            "format_version": "1.26.60",
+            "pools": [{
+                "rolls": 1,
+                "entries": [
+                    {"type": "item", "name": f"{ns}:core_fragment_block", "weight": 1},
+                    {"type": "item", "name": f"{ns}:angel_tissue_sample", "weight": 2},
+                    {"type": "item", "name": f"{ns}:angel_membrane", "weight": 2}
+                ]
+            }]
+        })
+        register_entity(
+            f"angel_{a['id']}", f"{a['name']} ({a['designation']})",
+            int(a["max_health"]), 5.5, 13.0,
+            ["angel", "monster", a["id"]],
+            f"geometry.ngtimpact.angel_{a['id']}", f"angel_{a['id']}",
+            anim_ctrl="ctrl",
+            anim_map={"hover": "animation.ngtimpact.angel.hover", "ctrl": "controller.animation.ngtimpact.angel"},
+            loot_table=lt_rel
+        )
+
+    # NPCs + Special Entities
+    for ch in voices["characters"]:
+        if ch["id"] in ("seele", "yui"):
+            continue
+        register_entity(
+            f"npc_{ch['id']}", ch["name"], 100, 0.7, 1.9,
+            ["nerv_npc", ch["id"]],
+            "geometry.ngtimpact.nerv_npc", f"npc_{ch['id']}"
+        )
+
+    write_json(BP / "loot_tables" / "entities" / "seele_helicopter.json", {
+        "format_version": "1.26.60",
+        "pools": [{
+            "rolls": 1,
+            "entries": [
+                {"type": "item", "name": f"{ns}:seele_document", "weight": 3},
+                {"type": "item", "name": f"{ns}:seele_keycard", "weight": 1}
+            ]
+        }]
+    })
+    register_entity(
+        "seele_helicopter", "SEELE Recon Helicopter", 160, 4.0, 3.0,
+        ["seele", "helicopter", "flying"],
+        "geometry.ngtimpact.seele_helicopter", "seele_helicopter",
+        anim_ctrl="ctrl",
+        anim_map={"rotor": "animation.ngtimpact.helicopter.rotor", "ctrl": "controller.animation.ngtimpact.helicopter"},
+        loot_table="loot_tables/entities/seele_helicopter.json"
+    )
+    register_entity("lilith", "Lilith (Terminal Dogma)", 9999, 4.0, 14.0, ["lilith", "story_entity"], "geometry.ngtimpact.lilith", "lilith")
+    register_entity("adam_egg", "Adam's Egg (Antarctica)", 9999, 2.5, 4.0, ["adam", "story_entity"], "geometry.ngtimpact.adam_egg", "adam_egg")
+    register_entity("training_drone", "NERV Sync Training Drone", 120, 1.2, 2.2, ["nerv_drone", "training"], "geometry.ngtimpact.training_drone", "training_drone")
+
+    # 6. Fogs (Crimson-Blue 2nd Impact, Geofront Biolum Green, Pitch-Black LCL Void!)
+    fogs = {
+        "second_impact_fog": {"color": "#7A1E24", "start": 32.0, "end": 180.0},
+        "geofront_fog": {"color": "#133A2A", "start": 48.0, "end": 220.0},
+        "lcl_void_black_fog": {"color": "#000000", "start": 0.5, "end": 4.0}
+    }
+    for fid, fcfg in fogs.items():
+        write_json(RP / "fogs" / f"{fid}.json", {
+            "format_version": "1.16.100",
+            "minecraft:fog_settings": {
+                "description": {"identifier": f"{ns}:{fid}"},
+                "distance": {
+                    "air": {
+                        "fog_start": fcfg["start"],
+                        "fog_end": fcfg["end"],
+                        "fog_color": fcfg["color"],
+                        "render_distance_type": "fixed"
+                    }
+                }
+            }
+        })
+
+    # 7. Budgeted Particles (Low-End Safe)
+    particles = [
+        ("at_field_hex", [1.0, 0.84, 0.0, 0.9], 24),
+        ("lcl_droplet", [1.0, 0.46, 0.09, 0.85], 16),
+        ("ash_fall", [0.75, 0.35, 0.25, 0.65], 14),
+        ("positron_beam", [0.12, 0.56, 1.0, 1.0], 28),
+        ("core_spark", [1.0, 0.10, 0.10, 0.95], 20)
+    ]
+    for pid, rgba, maxp in particles:
+        write_json(RP / "particles" / f"{pid}.particle.json", {
+            "format_version": "1.10.0",
+            "particle_effect": {
+                "description": {
+                    "identifier": f"{ns}:{pid}",
+                    "basic_render_parameters": {
+                        "material": "particles_alpha",
+                        "texture": "textures/particle/particles"
+                    }
+                },
+                "components": {
+                    "minecraft:emitter_rate_steady": {"spawn_rate": maxp, "max_particles": maxp * 2},
+                    "minecraft:emitter_lifetime_once": {"active_time": 1.2},
+                    "minecraft:particle_lifetime_expression": {"max_lifetime": 1.0},
+                    "minecraft:particle_appearance_tinting": {"color": rgba}
+                }
+            }
+        })
+
+    # 8. Sound Definitions (all 16 BGM + 30+ SFX + pre-baked radio/trauma/sync variants)
+    sound_defs = {}
+    for folder, cat in [("music", "music"), ("sfx", "hostile"), ("voice", "voice")]:
+        sdir = RP / "sounds" / folder
+        if sdir.exists():
+            for ogg in sorted(sdir.glob("*.ogg")):
+                key = f"{ns}.{folder}.{ogg.stem}"
+                sound_defs[key] = {
+                    "category": cat,
+                    "sounds": [{"name": f"sounds/{folder}/{ogg.stem}", "stream": folder == "music"}]
+                }
+    write_json(RP / "sounds" / "sound_definitions.json", {
+        "format_version": "1.14.0",
+        "sound_definitions": sound_defs
+    })
+
+    # 9. Bedrock Localization & Custom UI Manifest
+    (RP / "texts").mkdir(parents=True, exist_ok=True)
+    (RP / "texts" / "languages.json").write_text(json.dumps(["en_US"], indent=2), encoding="utf-8")
+    (RP / "texts" / "en_US.lang").write_text("\n".join(lang_lines) + "\n", encoding="utf-8")
+
+    write_json(RP / "ui" / "_ui_defs.json", {"ui_defs": ["ui/ngtimpact_hud.json"]})
+    write_json(RP / "ui" / "ngtimpact_hud.json", {
+        "namespace": "ngtimpact_hud",
+        "nerv_banner": {
+            "type": "panel",
+            "size": ["100%", "100%"],
+            "controls": [
+                {
+                    "header_strip": {
+                        "type": "image",
+                        "texture": "textures/ui/cockpit_eva_unit_01",
+                        "size": ["100%", "100%"],
+                        "alpha": 0.18,
+                        "layer": 1
+                    }
+                }
+            ]
+        }
+    })
+
+    # 10. Auto-generate Bedrock ES6 Spec Module (`scripts/data/specData.js`) from `spec/`
+    spec_bundle = {
+        "branding": branding,
+        "materials": materials,
+        "evas": evas,
+        "angels": angels,
+        "quests": quests,
+        "voices": voices,
+        "cutscenes": cutscenes,
+        "questions": questions,
+        "lilithRoute": lilith_route
+    }
+    spec_js_path = BP / "scripts" / "data" / "specData.js"
+    spec_js_path.parent.mkdir(parents=True, exist_ok=True)
+    spec_js_path.write_text(
+        "// AUTO-GENERATED FROM spec/*.json — DO NOT EDIT MANUALLY\n"
+        f"export const SPEC = {json.dumps(spec_bundle, indent=2)};\n",
+        encoding="utf-8"
+    )
+
+    print(f"Generated Bedrock 26.60 pack: {len(all_blocks)} blocks, {len(all_items)} items, {len(recipe_sources)} recipes, {len(sound_defs)} sound defs.")
+
+
+if __name__ == "__main__":
+    main()

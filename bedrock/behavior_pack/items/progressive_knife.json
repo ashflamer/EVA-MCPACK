@@ -1,0 +1,22 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ngtimpact:progressive_knife",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ngtimpact_progressive_knife",
+      "minecraft:max_stack_size": 1,
+      "minecraft:display_name": {
+        "value": "Progressive Knife"
+      },
+      "minecraft:damage": {
+        "value": 18
+      },
+      "minecraft:hand_equipped": true
+    }
+  }
+}

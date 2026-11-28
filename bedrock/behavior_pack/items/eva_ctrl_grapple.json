@@ -1,0 +1,22 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ngtimpact:eva_ctrl_grapple",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ngtimpact_eva_ctrl_grapple",
+      "minecraft:max_stack_size": 1,
+      "minecraft:display_name": {
+        "value": "EVA Control: Angel Grapple / Catch"
+      },
+      "minecraft:damage": {
+        "value": 4
+      },
+      "minecraft:hand_equipped": true
+    }
+  }
+}
