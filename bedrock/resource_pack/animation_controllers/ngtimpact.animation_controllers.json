@@ -10,7 +10,13 @@
           ],
           "transitions": [
             {
-              "walk": "query.ground_speed > 0.1"
+              "berserk": "query.health < (query.max_health * 0.25)"
+            },
+            {
+              "attack": "variable.attack_time > 0.0"
+            },
+            {
+              "walk": "query.ground_speed > 0.15"
             }
           ]
         },
@@ -20,28 +26,134 @@
           ],
           "transitions": [
             {
+              "berserk": "query.health < (query.max_health * 0.25)"
+            },
+            {
+              "attack": "variable.attack_time > 0.0"
+            },
+            {
+              "idle": "query.ground_speed <= 0.15"
+            }
+          ]
+        },
+        "attack": {
+          "animations": [
+            "attack"
+          ],
+          "transitions": [
+            {
+              "idle": "query.all_animations_finished"
+            }
+          ]
+        },
+        "berserk": {
+          "animations": [
+            "berserk",
+            "walk"
+          ],
+          "transitions": [
+            {
+              "idle": "query.health >= (query.max_health * 0.25)"
+            }
+          ]
+        }
+      }
+    },
+    "controller.animation.ngtimpact.mp_eva": {
+      "initial_state": "fly",
+      "states": {
+        "fly": {
+          "animations": [
+            "fly"
+          ],
+          "transitions": [
+            {
+              "attack": "variable.attack_time > 0.0"
+            }
+          ]
+        },
+        "attack": {
+          "animations": [
+            "fly",
+            "attack"
+          ],
+          "transitions": [
+            {
+              "fly": "query.all_animations_finished"
+            }
+          ]
+        }
+      }
+    },
+    "controller.animation.ngtimpact.angel_melee": {
+      "initial_state": "move",
+      "states": {
+        "move": {
+          "animations": [
+            "move"
+          ],
+          "transitions": [
+            {
+              "attack": "variable.attack_time > 0.0"
+            }
+          ]
+        },
+        "attack": {
+          "animations": [
+            "move",
+            "attack"
+          ],
+          "transitions": [
+            {
+              "move": "query.all_animations_finished"
+            }
+          ]
+        }
+      }
+    },
+    "controller.animation.ngtimpact.angel_loop": {
+      "initial_state": "active",
+      "states": {
+        "active": {
+          "animations": [
+            "move"
+          ]
+        }
+      }
+    },
+    "controller.animation.ngtimpact.npc": {
+      "initial_state": "idle",
+      "states": {
+        "idle": {
+          "animations": [
+            "idle",
+            "look"
+          ],
+          "transitions": [
+            {
+              "walk": "query.ground_speed > 0.1"
+            }
+          ]
+        },
+        "walk": {
+          "animations": [
+            "walk",
+            "look"
+          ],
+          "transitions": [
+            {
               "idle": "query.ground_speed <= 0.1"
             }
           ]
         }
       }
     },
-    "controller.animation.ngtimpact.angel": {
-      "initial_state": "hover",
+    "controller.animation.ngtimpact.special": {
+      "initial_state": "active",
       "states": {
-        "hover": {
+        "active": {
           "animations": [
-            "hover"
-          ]
-        }
-      }
-    },
-    "controller.animation.ngtimpact.helicopter": {
-      "initial_state": "fly",
-      "states": {
-        "fly": {
-          "animations": [
-            "rotor"
+            "active"
           ]
         }
       }

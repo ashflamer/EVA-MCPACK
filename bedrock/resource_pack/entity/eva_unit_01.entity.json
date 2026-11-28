@@ -18,6 +18,8 @@
       "animations": {
         "idle": "animation.ngtimpact.eva.idle",
         "walk": "animation.ngtimpact.eva.walk",
+        "attack": "animation.ngtimpact.eva.attack",
+        "berserk": "animation.ngtimpact.eva.berserk",
         "ctrl": "controller.animation.ngtimpact.eva"
       },
       "scripts": {

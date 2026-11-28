@@ -110,6 +110,43 @@ def check_bedrock_schemas():
             if not tex.exists():
                 fail(f"Missing item PNG for {key}: {tex.relative_to(ROOT)}")
 
+    # Verify every 3D geometry stays strictly within Box-UV bounds & every entity animation matches real bones
+    anims = json.loads((rp / "animations" / "ngtimpact.animation.json").read_text(encoding="utf-8"))["animations"]
+    ctrls = json.loads((rp / "animation_controllers" / "ngtimpact.animation_controllers.json").read_text(encoding="utf-8"))["animation_controllers"]
+    geo_bones = {}
+    for gp in (rp / "models" / "entity").glob("*.geo.json"):
+        gd = json.loads(gp.read_text(encoding="utf-8"))
+        for g in gd.get("minecraft:geometry", []):
+            gid = g["description"]["identifier"]
+            tw, th = g["description"]["texture_width"], g["description"]["texture_height"]
+            geo_bones[gid] = {b["name"] for b in g.get("bones", [])}
+            for b in g.get("bones", []):
+                for c in b.get("cubes", []):
+                    u, v = c["uv"]
+                    w, h, dp = [max(1, int(abs(x))) for x in c["size"]]
+                    if u < 0 or v < 0 or (u + 2 * dp + 2 * w) > tw or (v + dp + h) > th:
+                        fail(f"UV out of bounds in {gid} bone {b['name']}")
+    for ep in (rp / "entity").glob("*.entity.json"):
+        desc = json.loads(ep.read_text(encoding="utf-8"))["minecraft:client_entity"]["description"]
+        gid = desc["geometry"]["default"]
+        if gid not in geo_bones:
+            fail(f"{ep.name}: missing geometry {gid}")
+            continue
+        amap = desc.get("animations", {})
+        if not amap:
+            fail(f"{ep.name}: missing animations")
+        for _alias, target in amap.items():
+            if target.startswith("controller.animation."):
+                if target not in ctrls:
+                    fail(f"{ep.name}: missing controller {target}")
+            else:
+                if target not in anims:
+                    fail(f"{ep.name}: missing animation {target}")
+                else:
+                    missing = set(anims[target].get("bones", {}).keys()) - geo_bones[gid]
+                    if missing:
+                        fail(f"{ep.name} ({target}): animates unknown bones {sorted(missing)}")
+
 
 def check_binary_headers():
     png_count = 0

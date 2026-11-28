@@ -16,8 +16,9 @@
         "controller.render.default"
       ],
       "animations": {
-        "hover": "animation.ngtimpact.angel.hover",
-        "ctrl": "controller.animation.ngtimpact.angel"
+        "move": "animation.ngtimpact.sachiel.walk",
+        "attack": "animation.ngtimpact.sachiel.attack",
+        "ctrl": "controller.animation.ngtimpact.angel_melee"
       },
       "scripts": {
         "animate": [

@@ -16,8 +16,8 @@
         "controller.render.default"
       ],
       "animations": {
-        "hover": "animation.ngtimpact.angel.hover",
-        "ctrl": "controller.animation.ngtimpact.angel"
+        "move": "animation.ngtimpact.sandalphon.swim",
+        "ctrl": "controller.animation.ngtimpact.angel_loop"
       },
       "scripts": {
         "animate": [

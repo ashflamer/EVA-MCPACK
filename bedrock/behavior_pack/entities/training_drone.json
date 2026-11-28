@@ -10,7 +10,8 @@
       "minecraft:type_family": {
         "family": [
           "nerv_drone",
-          "training"
+          "training",
+          "flying"
         ]
       },
       "minecraft:health": {
@@ -25,7 +26,7 @@
         "value": 0.28
       },
       "minecraft:physics": {
-        "has_gravity": true,
+        "has_gravity": false,
         "has_collision": true
       },
       "minecraft:pushable": {
@@ -35,11 +36,13 @@
       "minecraft:knockback_resistance": {
         "value": 0.9
       },
-      "minecraft:movement.basic": {},
-      "minecraft:jump.static": {},
-      "minecraft:navigation.walk": {
+      "minecraft:movement.fly": {},
+      "minecraft:navigation.fly": {
         "can_path_over_water": true,
-        "avoid_damage_blocks": true
+        "can_path_from_air": true
+      },
+      "minecraft:behavior.float": {
+        "priority": 0
       }
     }
   }

@@ -14,7 +14,16 @@
       },
       "render_controllers": [
         "controller.render.default"
-      ]
+      ],
+      "animations": {
+        "active": "animation.ngtimpact.drone.hover",
+        "ctrl": "controller.animation.ngtimpact.special"
+      },
+      "scripts": {
+        "animate": [
+          "ctrl"
+        ]
+      }
     }
   }
 }

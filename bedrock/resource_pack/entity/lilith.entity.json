@@ -14,7 +14,16 @@
       },
       "render_controllers": [
         "controller.render.default"
-      ]
+      ],
+      "animations": {
+        "active": "animation.ngtimpact.lilith.breathe",
+        "ctrl": "controller.animation.ngtimpact.special"
+      },
+      "scripts": {
+        "animate": [
+          "ctrl"
+        ]
+      }
     }
   }
 }

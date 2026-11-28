@@ -14,7 +14,18 @@
       },
       "render_controllers": [
         "controller.render.default"
-      ]
+      ],
+      "animations": {
+        "idle": "animation.ngtimpact.npc.idle",
+        "walk": "animation.ngtimpact.npc.walk",
+        "look": "animation.ngtimpact.npc.look_at_target",
+        "ctrl": "controller.animation.ngtimpact.npc"
+      },
+      "scripts": {
+        "animate": [
+          "ctrl"
+        ]
+      }
     }
   }
 }
