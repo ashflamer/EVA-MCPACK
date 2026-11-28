@@ -19,8 +19,8 @@
         "max": 400
       },
       "minecraft:collision_box": {
-        "width": 2.22,
-        "height": 6.65
+        "width": 2.39,
+        "height": 7.03
       },
       "minecraft:movement": {
         "value": 0.38
@@ -51,7 +51,7 @@
           {
             "position": [
               0.0,
-              4.66,
+              4.92,
               0.0
             ],
             "rotate_rider_by": 0

@@ -149,13 +149,28 @@ def paint_base_bevel(img: Image.Image, x0: int, y0: int, w: int, h: int, base_rg
                 else:
                     px[tx, ty] = mul_col(base, dither)
             elif style == "corrupt":
-                # Oily black-violet infected armor with pulsing purple veins (Bardiel)
-                if (dx * 5 + dy * 3) % 9 == 0:
-                    px[tx, ty] = acc
+                # Charred obsidian EVA armor cracked with jagged organic necrotic purple-crimson veins (NOT polka-dots!)
+                hval = ((dx * 37 + dy * 17) ^ (dx * 13 - dy * 29)) & 31
+                vein = (abs(((dx * 2 + dy) % 9) - 4) == 0 and hval < 11) or (abs(((dx - dy * 2) % 11) - 5) == 0 and hval < 7)
+                if vein:
+                    px[tx, ty] = acc if hval < 5 else mul_col(acc, 0.55)
                 elif dx == 0 or dy == 0 or dx == w - 1 or dy == h - 1:
                     px[tx, ty] = outline
                 else:
-                    px[tx, ty] = mul_col(base, 0.92 if (dx + dy) % 2 else 1.08)
+                    px[tx, ty] = mul_col(base, 0.85 + 0.22 * ((hval % 5) / 4.0))
+            elif style == "flesh_blood":
+                # Pale wax-white giant flesh streaked with vertical LCL blood runs & subtle bruise shadows (NOT dots!)
+                col_seed = ((dx * 53 + 19) ^ (dx * 11)) & 15
+                streak_len = (col_seed % 7) + 2
+                is_streak = (col_seed in (1, 6, 12)) and (dy >= h - streak_len or (dy >= h // 2 and dy < h // 2 + streak_len // 2))
+                if is_streak:
+                    px[tx, ty] = (122, 10, 16, 255) if (dy % 2 == 0) else (88, 6, 12, 255)
+                elif dx == 0 or dy == 0:
+                    px[tx, ty] = hi
+                elif dx == w - 1 or dy == h - 1:
+                    px[tx, ty] = mul_col(base, 0.64)
+                else:
+                    px[tx, ty] = mul_col(base, dither)
             elif style == "glass":
                 # Dark reflective cockpit canopy glass (Helicopter / visor)
                 if dx + dy == 2 or dx + dy == 3:
@@ -219,39 +234,61 @@ def draw_face_emblem(img: Image.Image, x0: int, y0: int, w: int, h: int, emblem:
             draw.rectangle([x0 + w - 1 - max(2, w // 3), ey, x0 + w - 3, ey], fill=eye_rgba)
         draw.line([(cx, ey1 - 1), (cx, ey2 + 1)], fill=accent_rgba)
     elif emblem == "mp_grin":
-        # Eerie smooth white head with wide red lips & exposed white teeth
-        my = y0 + int(h * 0.56)
-        draw.rectangle([x0, my - 1, x0 + w - 1, min(y0 + h - 1, my + 2)], fill=(195, 22, 32, 255))
+        # End of Evangelion horror: smooth EYELESS porcelain skull split by a huge crimson grin + jagged teeth!
+        my = y0 + max(1, int(h * 0.45))
+        mh = max(3, int(h * 0.44))
+        draw.rectangle([x0, my, x0 + w - 1, min(y0 + h - 1, my + mh)], fill=(155, 8, 18, 255))
+        draw.rectangle([x0 + 1, my + 1, x0 + w - 2, min(y0 + h - 2, my + mh - 1)], fill=(38, 4, 8, 255))
         for tx in range(x0 + 1, x0 + w - 1):
-            col = (248, 248, 242, 255) if (tx - x0) % 2 == 0 else (35, 10, 14, 255)
-            draw.point((tx, my), fill=col)
-            if my + 1 < y0 + h:
-                draw.point((tx, my + 1), fill=col)
+            is_tooth = (tx - x0) % 2 == 0
+            if is_tooth:
+                draw.point((tx, my + 1), fill=(248, 246, 236, 255))
+                if my + mh - 1 < y0 + h:
+                    draw.point((tx, min(y0 + h - 1, my + mh - 1)), fill=(238, 235, 224, 255))
+        # Blood smears at mouth corners
+        draw.point((x0, min(y0 + h - 1, my + mh)), fill=(120, 6, 14, 255))
+        draw.point((x0 + w - 1, min(y0 + h - 1, my + mh)), fill=(120, 6, 14, 255))
     elif emblem == "eva_teeth":
-        # Exposed white teeth on Unit 01's jaw
+        # Exposed razor-sharp biological white fangs inside blood-red gums
+        draw.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(82, 8, 14, 255))
         for tx in range(x0 + 1, x0 + w - 1):
-            col = (245, 245, 238, 255) if (tx - x0) % 2 == 0 else (70, 12, 18, 255)
+            col = (248, 246, 234, 255) if (tx - x0) % 2 == 0 else (38, 4, 8, 255)
             draw.line([(tx, y0), (tx, y0 + h - 1)], fill=col)
     elif emblem == "sachiel_mask":
-        # Iconic Sachiel bird-skull mask: ivory plate, central ridge, 2 deep black oval eye sockets + nose slit
-        draw.line([(cx, y0 + 1), (cx, y0 + h - 2)], fill=(185, 180, 170, 255))
-        ey = y0 + max(1, int(h * 0.36))
-        rw = max(1, w // 4)
-        rh = max(1, h // 4)
-        draw.rectangle([x0 + 1, ey, x0 + 1 + rw, min(y0 + h - 2, ey + rh)], fill=(14, 12, 18, 255))
-        draw.rectangle([x0 + w - 2 - rw, ey, x0 + w - 2, min(y0 + h - 2, ey + rh)], fill=(14, 12, 18, 255))
-        # Subtle inner eye glint
-        draw.point((x0 + 2, ey + 1), fill=(220, 45, 55, 255))
-        draw.point((x0 + w - 3, ey + 1), fill=(220, 45, 55, 255))
+        # Iconic Sachiel hollow-eyed bird-skull mask with deep pitch-black eye sockets & bone fracture lines
+        draw.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(232, 226, 212, 255), outline=(92, 86, 78, 255))
+        draw.line([(cx, y0 + 1), (cx, y0 + h - 2)], fill=(128, 122, 112, 255))
+        ey = y0 + max(1, int(h * 0.28))
+        rw = max(2, w // 3)
+        rh = max(2, h // 3)
+        draw.rectangle([x0 + 1, ey, min(cx - 1, x0 + rw), min(y0 + h - 2, ey + rh)], fill=(8, 6, 12, 255))
+        draw.rectangle([max(cx + 1, x0 + w - 1 - rw), ey, x0 + w - 2, min(y0 + h - 2, ey + rh)], fill=(8, 6, 12, 255))
+        # Eerie tiny red pinhole gleam deep in hollow sockets
+        draw.point((x0 + 2, ey + 1), fill=(255, 24, 38, 255))
+        draw.point((x0 + w - 3, ey + 1), fill=(255, 24, 38, 255))
+    elif emblem == "gaghiel_mask":
+        # Episode 8 Gaghiel eerie pale-bone Angel face-mask fused onto abyssal brow
+        draw.rectangle([x0 + 1, y0 + 1, x0 + w - 2, y0 + h - 2], fill=(216, 212, 198, 255), outline=(45, 50, 60, 255))
+        draw.line([(cx, y0 + 1), (cx, y0 + h - 2)], fill=(80, 84, 92, 255))
+        ey = y0 + max(1, int(h * 0.35))
+        draw.rectangle([x0 + 2, ey, max(x0 + 3, cx - 2), min(y0 + h - 2, ey + 2)], fill=(10, 8, 14, 255))
+        draw.rectangle([min(x0 + w - 4, cx + 2), ey, x0 + w - 3, min(y0 + h - 2, ey + 2)], fill=(10, 8, 14, 255))
+        draw.point((x0 + 3, ey + 1), fill=(255, 35, 35, 255))
+        draw.point((x0 + w - 4, ey + 1), fill=(255, 35, 35, 255))
     elif emblem == "seele_mask":
-        # Lilith's iconic 7-eyed purple SEELE mask (3 left, 3 right, 1 lower center + triangle lines)
-        draw.rectangle([x0 + 1, y0 + 1, x0 + w - 2, y0 + h - 2], fill=(225, 220, 238, 255), outline=(92, 48, 130, 255))
-        draw.line([(cx, y0 + 2), (cx, y0 + h - 3)], fill=(110, 52, 150, 255))
-        for ry in (0.24, 0.48, 0.72):
+        # Lilith's iconic 7-eyed SEELE mask: stark pale lilac-white slab, inverted dark triangle, 3+3+1 staring eyes!
+        draw.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(228, 224, 236, 255), outline=(58, 24, 78, 255))
+        draw.line([(x0 + 1, y0 + 1), (cx, y0 + h - 2)], fill=(78, 28, 108, 255))
+        draw.line([(x0 + w - 2, y0 + 1), (cx, y0 + h - 2)], fill=(78, 28, 108, 255))
+        draw.line([(cx, y0 + 1), (cx, y0 + h - 2)], fill=(78, 28, 108, 255))
+        for ry in (0.20, 0.44, 0.68):
             yy = y0 + max(1, int(h * ry))
-            draw.rectangle([x0 + 2, yy, x0 + 3, yy], fill=(140, 35, 185, 255))
-            draw.rectangle([x0 + w - 4, yy, x0 + w - 3, yy], fill=(140, 35, 185, 255))
-        draw.rectangle([cx - 1, y0 + h - 3, cx + 1, y0 + h - 2], fill=(185, 40, 60, 255))
+            draw.rectangle([x0 + 2, yy, x0 + 4, min(y0 + h - 2, yy + 1)], fill=(20, 8, 28, 255))
+            draw.point((x0 + 3, yy), fill=(210, 45, 240, 255))
+            draw.rectangle([x0 + w - 5, yy, x0 + w - 3, min(y0 + h - 2, yy + 1)], fill=(20, 8, 28, 255))
+            draw.point((x0 + w - 4, yy), fill=(210, 45, 240, 255))
+        draw.rectangle([cx - 1, y0 + h - 4, cx + 1, y0 + h - 2], fill=(20, 8, 28, 255))
+        draw.point((cx, y0 + h - 3), fill=(255, 32, 64, 255))
     elif emblem == "sahaquiel_eye":
         # Hypnotic concentric Sahaquiel eye (outer crimson -> yellow ring -> green iris -> black pupil)
         r = max(2, min(w, h) // 2 - 1)
@@ -626,15 +663,38 @@ def _rot_pt(p, rot_deg, pivot):
     return (x + pivot[0], y + pivot[1], z + pivot[2])
 
 
+def _solve_affine(dst_pts, src_pts):
+    """Solve 6-coeff inverse affine mapping dst(x,y) -> src(u,v) for 3 non-collinear points."""
+    (x0, y0), (x1, y1), (x2, y2) = dst_pts
+    (u0, v0), (u1, v1), (u2, v2) = src_pts
+    det = (x0 - x2) * (y1 - y2) - (x1 - x2) * (y0 - y2)
+    if abs(det) < 1e-6:
+        return None
+    a = ((u0 - u2) * (y1 - y2) - (u1 - u2) * (y0 - y2)) / det
+    b = ((x0 - x2) * (u1 - u2) - (x1 - x2) * (u0 - u2)) / det
+    c = u0 - a * x0 - b * y0
+    d = ((v0 - v2) * (y1 - y2) - (v1 - v2) * (y0 - y2)) / det
+    e = ((x0 - x2) * (v1 - v2) - (x1 - x2) * (v0 - v2)) / det
+    f = v0 - d * x0 - e * y0
+    return (a, b, c, d, e, f)
+
+
 def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
-                         yaw_deg: float = -32.0, pitch_deg: float = 16.0,
-                         bg=(14, 18, 30, 255), label: str = "") -> Image.Image:
-    """Projects every 3D cube in a Bedrock .geo.json with real UV-sampled face colors."""
+                         yaw_deg: float = -30.0, pitch_deg: float = 15.0,
+                         bg=(9, 11, 18, 255), label: str = "") -> Image.Image:
+    """Projects every 3D cube in a Bedrock .geo.json with PIXEL-EXACT Box-UV nearest-neighbor textures!"""
     out = Image.new("RGBA", size, bg)
     draw = ImageDraw.Draw(out)
-    desc = geo["minecraft:geometry"][0]["description"]
+    # Subtle dramatic dark-crimson Evangelion radial vignette in background
+    W, H = size
+    for band in range(6):
+        r = int(min(W, H) * (0.48 - band * 0.06))
+        col = (14 + band * 4, 12 + band * 2, 22 + band * 4, 255)
+        draw.ellipse([W // 2 - r, H // 2 - r, W // 2 + r, H // 2 + r], fill=col)
+
     bones = geo["minecraft:geometry"][0]["bones"]
     bone_map = {b["name"]: b for b in bones}
+    tex_rgba = tex_img.convert("RGBA")
 
     def bone_chain(bname):
         chain = []
@@ -644,7 +704,6 @@ def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
             cur = bone_map[cur].get("parent")
         return chain
 
-    # Collect all 3D transformed quads: (depth, 2d_pts, rgba_color)
     quads = []
     all_pts = []
     yaw = math.radians(yaw_deg)
@@ -653,28 +712,11 @@ def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
     def to_cam(pt):
         # Bedrock: -Z is front facing viewer; flip Z so front faces +Z camera
         x, y, z = pt[0], pt[1], -pt[2]
-        # Yaw around Y
         cx = x * math.cos(yaw) + z * math.sin(yaw)
         cz = -x * math.sin(yaw) + z * math.cos(yaw)
-        # Pitch around X
         cy = y * math.cos(pitch) - cz * math.sin(pitch)
         cz2 = y * math.sin(pitch) + cz * math.cos(pitch)
         return (cx, cy, cz2)
-
-    def sample_face(u, v, fw, fh):
-        x0 = max(0, min(tex_img.width - 1, int(u)))
-        y0 = max(0, min(tex_img.height - 1, int(v)))
-        x1 = max(x0 + 1, min(tex_img.width, int(u + max(1, fw))))
-        y1 = max(y0 + 1, min(tex_img.height, int(v + max(1, fh))))
-        crop = tex_img.crop((x0, y0, x1, y1))
-        # Compute average non-transparent color
-        data = [p for p in crop.getdata() if p[3] > 20]
-        if not data:
-            return None
-        r = sum(p[0] for p in data) // len(data)
-        g = sum(p[1] for p in data) // len(data)
-        b = sum(p[2] for p in data) // len(data)
-        return (r, g, b, 255)
 
     for b in bones:
         chain = bone_chain(b["name"])
@@ -688,16 +730,15 @@ def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
             uw, uh, ud = clamp_uv_dim(c["size"][0]), clamp_uv_dim(c["size"][1]), clamp_uv_dim(c["size"][2])
 
             corners = [
-                (ox, oy, oz),         # 0: front-bottom-right (-X, -Y, -Z)
-                (ox + w, oy, oz),     # 1: front-bottom-left  (+X, -Y, -Z)
-                (ox + w, oy + h, oz), # 2: front-top-left
-                (ox, oy + h, oz),     # 3: front-top-right
-                (ox, oy, oz + d),     # 4: back-bottom-right  (-X, -Y, +Z)
-                (ox + w, oy, oz + d), # 5: back-bottom-left
-                (ox + w, oy + h, oz + d),  # 6: back-top-left
-                (ox, oy + h, oz + d),      # 7: back-top-right
+                (ox, oy, oz),             # 0: front-bottom-right (-X, -Y, -Z)
+                (ox + w, oy, oz),         # 1: front-bottom-left  (+X, -Y, -Z)
+                (ox + w, oy + h, oz),     # 2: front-top-left
+                (ox, oy + h, oz),         # 3: front-top-right
+                (ox, oy, oz + d),         # 4: back-bottom-right  (-X, -Y, +Z)
+                (ox + w, oy, oz + d),     # 5: back-bottom-left
+                (ox + w, oy + h, oz + d), # 6: back-top-left
+                (ox, oy + h, oz + d),     # 7: back-top-right
             ]
-            # Cube local rotation then bone hierarchy rotations
             if "rotation" in c:
                 cpiv = c.get("pivot", b.get("pivot", [0, 0, 0]))
                 corners = [_rot_pt(p, c["rotation"], cpiv) for p in corners]
@@ -708,26 +749,33 @@ def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
             cam_pts = [to_cam(p) for p in corners]
             all_pts.extend(cam_pts)
 
+            # Face vertex order matches (top-left, top-right, bottom-right, bottom-left) in UV texture space!
             face_defs = [
-                ([0, 1, 2, 3], (u + ud, v + ud, uw, uh), 1.05),            # front (-Z)
-                ([5, 4, 7, 6], (u + 2 * ud + uw, v + ud, uw, uh), 0.85),   # back (+Z)
-                ([1, 5, 6, 2], (u + ud + uw, v + ud, ud, uh), 0.92),       # left (+X)
-                ([4, 0, 3, 7], (u, v + ud, ud, uh), 0.88),                 # right (-X)
-                ([3, 2, 6, 7], (u + ud, v, uw, ud), 1.15),                 # top (+Y)
-                ([4, 5, 1, 0], (u + ud + uw, v, uw, ud), 0.68),            # bottom (-Y)
+                ([3, 2, 1, 0], (u + ud, v + ud, uw, uh), 1.04),            # front (-Z)
+                ([6, 7, 4, 5], (u + 2 * ud + uw, v + ud, uw, uh), 0.78),   # back (+Z)
+                ([2, 6, 5, 1], (u + ud + uw, v + ud, ud, uh), 0.88),       # left (+X)
+                ([7, 3, 0, 4], (u, v + ud, ud, uh), 0.84),                 # right (-X)
+                ([7, 6, 2, 3], (u + ud, v, uw, ud), 1.14),                 # top (+Y)
+                ([0, 1, 5, 4], (u + ud + uw, v, uw, ud), 0.62),            # bottom (-Y)
             ]
             for idxs, uv_rect, shade_f in face_defs:
                 pts = [cam_pts[i] for i in idxs]
-                # Back-face culling via 2D screen cross product
+                # Back-face culling in 2D screen space (note Y is up in cam space -> flip sign for CCW)
                 ax, ay = pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]
                 bx, by = pts[2][0] - pts[0][0], pts[2][1] - pts[0][1]
-                if ax * by - ay * bx < 0:
+                if ax * by - ay * bx > 0:
                     continue
-                col = sample_face(*uv_rect)
-                if col is None:
+                ux, uy, fw, fh = uv_rect
+                x0 = max(0, min(tex_rgba.width - 1, int(ux)))
+                y0 = max(0, min(tex_rgba.height - 1, int(uy)))
+                x1 = max(x0 + 1, min(tex_rgba.width, int(ux + max(1, fw))))
+                y1 = max(y0 + 1, min(tex_rgba.height, int(uy + max(1, fh))))
+                crop = tex_rgba.crop((x0, y0, x1, y1))
+                # Skip completely transparent faces (e.g. empty NPC overlay slots)
+                if crop.getbbox() is None:
                     continue
                 depth = sum(p[2] for p in pts) / 4.0
-                quads.append((depth, pts, mul_col(col, shade_f)))
+                quads.append((depth, pts, crop, shade_f))
 
     if not all_pts:
         return out
@@ -737,22 +785,54 @@ def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
     min_x, max_x = min(xs), max(xs)
     min_y, max_y = min(ys), max(ys)
     span = max(max_x - min_x, max_y - min_y, 1.0)
-    pad = 22
-    scale = (min(size[0], size[1] - 18) - pad * 2) / span
+    pad = 18
+    scale = (min(W, H - 18) - pad * 2) / span
     mid_x = (min_x + max_x) / 2.0
     mid_y = (min_y + max_y) / 2.0
 
-    # Painter's algorithm: far -> near
+    # Painter's algorithm: far -> near with exact nearest-neighbor affine UV mapping!
     quads.sort(key=lambda q: q[0])
-    for _depth, pts, col in quads:
+    for _depth, pts, crop, shade_f in quads:
         poly = [
-            (size[0] / 2.0 + (p[0] - mid_x) * scale,
-             (size[1] - 12) / 2.0 - (p[1] - mid_y) * scale)
+            (W / 2.0 + (p[0] - mid_x) * scale,
+             (H - 12) / 2.0 - (p[1] - mid_y) * scale)
             for p in pts
         ]
-        draw.polygon(poly, fill=col, outline=mul_col(col, 0.58))
+        # Bounding box of this face on screen
+        bx0 = max(0, int(math.floor(min(p[0] for p in poly))) - 1)
+        by0 = max(0, int(math.floor(min(p[1] for p in poly))) - 1)
+        bx1 = min(W, int(math.ceil(max(p[0] for p in poly))) + 1)
+        by1 = min(H, int(math.ceil(max(p[1] for p in poly))) + 1)
+        bw, bh = bx1 - bx0, by1 - by0
+        if bw <= 0 or bh <= 0:
+            continue
+
+        # Shade face texture crisply while preserving alpha
+        if abs(shade_f - 1.0) > 0.02:
+            r, g, b, a = crop.split()
+            lut = [max(0, min(255, int(round(i * shade_f)))) for i in range(256)]
+            shaded = Image.merge("RGBA", (r.point(lut), g.point(lut), b.point(lut), a))
+        else:
+            shaded = crop
+
+        local_poly = [(p[0] - bx0, p[1] - by0) for p in poly]
+        cw, ch = shaded.size
+        coeffs = _solve_affine(
+            (local_poly[0], local_poly[1], local_poly[3]),
+            ((0.0, 0.0), (float(cw), 0.0), (0.0, float(ch))),
+        )
+        if coeffs is None:
+            continue
+        warped = shaded.transform((bw, bh), Image.Transform.AFFINE, coeffs, resample=Image.Resampling.NEAREST)
+        mask = Image.new("L", (bw, bh), 0)
+        ImageDraw.Draw(mask).polygon(local_poly, fill=255)
+        # Combine polygon clip mask with texture's own alpha channel (critical for 64x64 NPC outer layers!)
+        wa = warped.split()[3]
+        comb_a = Image.composite(wa, Image.new("L", (bw, bh), 0), mask)
+        warped.putalpha(comb_a)
+        out.alpha_composite(warped, (bx0, by0))
 
     if label:
-        draw.rectangle([0, size[1] - 16, size[0], size[1]], fill=(8, 12, 22, 230))
-        draw.text((6, size[1] - 14), label, fill=(220, 238, 255, 255))
+        draw.rectangle([0, H - 16, W, H], fill=(8, 10, 16, 235))
+        draw.text((6, H - 14), label, fill=(225, 238, 255, 255))
     return out
