@@ -570,6 +570,12 @@ def paint_anime_player_skin(skin_hex: str, hair_hex: str, eye_hex: str,
     draw.point((8, 13), fill=blend_col(skin, (255, 145, 155, 255), 0.35))
     draw.point((15, 13), fill=blend_col(skin, (255, 145, 155, 255), 0.35))
     draw.line([(11, 14), (12, 14)], fill=skin_sh)
+    if lab_coat:
+        # Dr. Ritsuko Akagi iconic anime details: dark brunette nape roots + beauty-mark mole below mouth!
+        draw.point((13, 14), fill=(72, 48, 36, 255))
+        draw.rectangle([24, 13, 31, 15], fill=(58, 42, 32, 255))
+        draw.rectangle([0, 13, 2, 15], fill=(58, 42, 32, 255))
+        draw.rectangle([21, 13, 23, 15], fill=(58, 42, 32, 255))
 
     # --- HEAD OUTER 3D HAIR / GLASSES OVERLAY (32,0)-(64,16) ---
     draw.rectangle([40, 0, 47, 7], fill=hair)
@@ -679,10 +685,66 @@ def _solve_affine(dst_pts, src_pts):
     return (a, b, c, d, e, f)
 
 
+def _eval_molang(expr, anim_time: float, move_dist: float = 0.0, move_speed: float = 1.0) -> float:
+    if isinstance(expr, (int, float)):
+        return float(expr)
+    if not isinstance(expr, str):
+        return 0.0
+    s = (expr
+         .replace("query.anim_time", f"({anim_time})")
+         .replace("query.modified_distance_moved", f"({move_dist})")
+         .replace("query.modified_move_speed", f"({move_speed})")
+         .replace("query.ground_speed", f"({move_speed})")
+         .replace("query.target_x_rotation", "0.0")
+         .replace("query.target_y_rotation", "0.0")
+         .replace("math.sin(", "_sin(")
+         .replace("math.cos(", "_cos(")
+         .replace("math.abs(", "abs(")
+         .replace("math.max(", "max(")
+         .replace("math.min(", "min("))
+    try:
+        return float(eval(s, {"__builtins__": {}}, {
+            "_sin": lambda d: math.sin(math.radians(d)),
+            "_cos": lambda d: math.cos(math.radians(d)),
+            "abs": abs, "max": max, "min": min,
+        }))
+    except Exception:
+        return 0.0
+
+
+def _eval_anim_vec3(spec, anim_time: float, move_dist: float, move_speed: float, default=(0.0, 0.0, 0.0)):
+    if not spec:
+        return default
+    if isinstance(spec, list):
+        return tuple(_eval_molang(x, anim_time, move_dist, move_speed) for x in spec)
+    if isinstance(spec, dict):
+        keys = sorted((float(k), k) for k in spec.keys())
+        if not keys:
+            return default
+        max_k = keys[-1][0] if keys[-1][0] > 0 else 1.0
+        lt = anim_time % max_k if anim_time > max_k else anim_time
+        k0, raw0 = keys[0]
+        k1, raw1 = keys[-1]
+        for i in range(len(keys) - 1):
+            if keys[i][0] <= lt <= keys[i + 1][0]:
+                k0, raw0 = keys[i]
+                k1, raw1 = keys[i + 1]
+                break
+        v0 = [_eval_molang(x, anim_time, move_dist, move_speed) for x in spec[raw0]]
+        v1 = [_eval_molang(x, anim_time, move_dist, move_speed) for x in spec[raw1]]
+        a = (lt - k0) / (k1 - k0) if k1 > k0 else 0.0
+        return tuple(v0[i] * (1 - a) + v1[i] * a for i in range(3))
+    return default
+
+
 def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
                          yaw_deg: float = -30.0, pitch_deg: float = 15.0,
-                         bg=(9, 11, 18, 255), label: str = "") -> Image.Image:
-    """Projects every 3D cube in a Bedrock .geo.json with PIXEL-EXACT Box-UV nearest-neighbor textures!"""
+                         bg=(9, 11, 18, 255), label: str = "",
+                         anim_bones: dict = None, anim_time: float = 0.0,
+                         move_dist: float = 0.0, move_speed: float = 1.0,
+                         hitbox: tuple = None, seat_y: float = None) -> Image.Image:
+    """Projects every 3D cube in a Bedrock .geo.json with PIXEL-EXACT Box-UV nearest-neighbor textures,
+    optional live Molang animation pose evaluation, and optional 1:1 green hitbox + cockpit seat overlay!"""
     out = Image.new("RGBA", size, bg)
     draw = ImageDraw.Draw(out)
     # Subtle dramatic dark-crimson Evangelion radial vignette in background
@@ -695,6 +757,7 @@ def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
     bones = geo["minecraft:geometry"][0]["bones"]
     bone_map = {b["name"]: b for b in bones}
     tex_rgba = tex_img.convert("RGBA")
+    abones = anim_bones or {}
 
     def bone_chain(bname):
         chain = []
@@ -743,8 +806,16 @@ def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
                 cpiv = c.get("pivot", b.get("pivot", [0, 0, 0]))
                 corners = [_rot_pt(p, c["rotation"], cpiv) for p in corners]
             for ancestor in chain:
-                if "rotation" in ancestor:
-                    corners = [_rot_pt(p, ancestor["rotation"], ancestor.get("pivot", [0, 0, 0])) for p in corners]
+                apiv = ancestor.get("pivot", [0, 0, 0])
+                base_rot = ancestor.get("rotation", [0, 0, 0])
+                ab = abones.get(ancestor["name"], {})
+                arot = _eval_anim_vec3(ab.get("rotation"), anim_time, move_dist, move_speed, (0.0, 0.0, 0.0))
+                apos = _eval_anim_vec3(ab.get("position"), anim_time, move_dist, move_speed, (0.0, 0.0, 0.0))
+                tot_rot = (base_rot[0] + arot[0], base_rot[1] + arot[1], base_rot[2] + arot[2])
+                if any(abs(v) > 1e-4 for v in tot_rot):
+                    corners = [_rot_pt(p, tot_rot, apiv) for p in corners]
+                if any(abs(v) > 1e-4 for v in apos):
+                    corners = [(p[0] + apos[0], p[1] + apos[1], p[2] + apos[2]) for p in corners]
 
             cam_pts = [to_cam(p) for p in corners]
             all_pts.extend(cam_pts)
@@ -831,6 +902,26 @@ def render_model_preview(geo: dict, tex_img: Image.Image, size=(220, 220),
         comb_a = Image.composite(wa, Image.new("L", (bw, bh), 0), mask)
         warped.putalpha(comb_a)
         out.alpha_composite(warped, (bx0, by0))
+
+    # Optional green 1:1 BP/Java Hitbox Wireframe Overlay + Orange EVA Entry Plug Seat Marker!
+    if hitbox is not None:
+        hw, hh = hitbox[0] * 8.0, hitbox[1] * 16.0
+        hpts = [
+            (-hw, 0, -hw), (hw, 0, -hw), (hw, hh, -hw), (-hw, hh, -hw),
+            (-hw, 0, hw),  (hw, 0, hw),  (hw, hh, hw),  (-hw, hh, hw),
+        ]
+        hp2 = [
+            (W / 2.0 + (to_cam(p)[0] - mid_x) * scale,
+             (H - 12) / 2.0 - (to_cam(p)[1] - mid_y) * scale)
+            for p in hpts
+        ]
+        for a_i, b_i in [(0,1),(1,2),(2,3),(3,0),(4,5),(5,6),(6,7),(7,4),(0,4),(1,5),(2,6),(3,7)]:
+            draw.line([hp2[a_i], hp2[b_i]], fill=(57, 255, 20, 210), width=2)
+    if seat_y is not None:
+        sc = to_cam((0.0, seat_y * 16.0, 0.0))
+        sx2 = W / 2.0 + (sc[0] - mid_x) * scale
+        sy2 = (H - 12) / 2.0 - (sc[1] - mid_y) * scale
+        draw.ellipse([sx2 - 6, sy2 - 6, sx2 + 6, sy2 + 6], fill=(255, 159, 28, 255), outline=(255, 255, 255, 255), width=2)
 
     if label:
         draw.rectangle([0, H - 16, W, H], fill=(8, 10, 16, 235))

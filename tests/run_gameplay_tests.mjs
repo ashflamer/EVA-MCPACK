@@ -5,7 +5,10 @@
  */
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { world, __mock, MockDimension } from "@minecraft/server";
+import { __uiMock } from "@minecraft/server-ui";
 import "../bedrock/behavior_pack/scripts/main.js";
 import {
   getWorldState,
@@ -19,10 +22,14 @@ import {
 import {
   getEvaCombatStats,
   boardEva,
+  ejectFromEva,
   severUmbilicalCable,
   tickPilotedEvaSecond,
   runLclSyncCalibration,
-  handleEvaControlItem
+  handleEvaControlItem,
+  handleDirectWeaponUse,
+  grantEvaHotbarControls,
+  openCockpitControlForm
 } from "../bedrock/behavior_pack/scripts/systems/evaSystem.js";
 import {
   spawnAngelEncounter,
@@ -30,6 +37,7 @@ import {
   damageActiveAngel,
   resolveIsrafelTwinKill,
   applyAngel9Choice,
+  presentAngel9MoralChoice,
   handlePilotCriticalHitInBattle
 } from "../bedrock/behavior_pack/scripts/systems/angelSystem.js";
 import {
@@ -39,7 +47,8 @@ import {
   collectLilithSample,
   performSpearSyncSacrifice,
   spawnSeeleHelicopterPatrol,
-  onSeeleHelicopterEscaped
+  onSeeleHelicopterEscaped,
+  openMagiTerminalMenu
 } from "../bedrock/behavior_pack/scripts/systems/storySystem.js";
 import {
   enqueueCityDestruction,
@@ -50,10 +59,16 @@ import {
   beginInstrumentalitySequence,
   submitLclAnswer,
   evaluateAllPlayersEnding,
-  startNewGamePlus
+  startNewGamePlus,
+  promptNextLclQuestionUI,
+  openInWorldClassifiedArchive
 } from "../bedrock/behavior_pack/scripts/systems/lclRealmSystem.js";
-import { handleDebugCommand } from "../bedrock/behavior_pack/scripts/systems/debugCommands.js";
-import { addNpcBond, tryTriggerMonologue } from "../bedrock/behavior_pack/scripts/systems/npcSystem.js";
+import {
+  handleDebugCommand,
+  openNervOperationsHub,
+  openAccessibilityConfigUI
+} from "../bedrock/behavior_pack/scripts/systems/debugCommands.js";
+import { addNpcBond, interactWithNpc, tryTriggerMonologue } from "../bedrock/behavior_pack/scripts/systems/npcSystem.js";
 
 function setupFreshWorld(playerCount = 2) {
   __mock.reset();
@@ -314,4 +329,131 @@ test("8. Bedrock 26.60 Native Custom Slash Commands (/ngtimpact:*) & First-Spawn
   assert.ok(dim.spawnedEntities.some(e => e.typeId === "ngtimpact:adam_egg"));
 });
 
-console.log(`\nALL ${passed} END-TO-END GAMEPLAY & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
+test("9. Full EVA Piloting Lifecycle, Bedrock WASD Riding Components & ALL 8 Cockpit Hotbar Controls", () => {
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+
+  // Verify real Bedrock entity definitions include WASD steering + jump + cockpit seats
+  for (const unit of ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${unit}.json`), "utf-8"));
+    const comps = bp["minecraft:entity"].components;
+    assert.ok(comps["minecraft:is_saddled"], `${unit} missing minecraft:is_saddled for Bedrock WASD steering!`);
+    assert.ok(comps["minecraft:input_ground_controlled"], `${unit} missing input_ground_controlled!`);
+    assert.ok(comps["minecraft:can_power_jump"], `${unit} missing can_power_jump!`);
+    assert.ok(comps["minecraft:horse.jump_strength"]?.value >= 0.8, `${unit} missing jump strength!`);
+    assert.equal(comps["minecraft:rideable"].controlling_seat, 0);
+    assert.ok(comps["minecraft:rideable"].seats[0].position[1] > 4.0, `${unit} cockpit seat too low!`);
+  }
+
+  // Board EVA-01, provision ALL 9 items (Progressive Knife + all 8 cockpit controls)
+  assert.equal(boardEva(p, "eva_unit_01").ok, true);
+  const granted = grantEvaHotbarControls(p);
+  assert.equal(granted, 9, "Expected Progressive Knife + all 8 cockpit controls granted");
+  assert.ok(p.inventoryItems.some(i => i.typeId === "ngtimpact:progressive_knife"));
+  assert.ok(p.inventoryItems.some(i => i.typeId === "ngtimpact:eva_ctrl_grapple"));
+  assert.ok(p.inventoryItems.some(i => i.typeId === "ngtimpact:eva_ctrl_positron_aim"));
+
+  // Spawn Sachiel and exercise EVERY single cockpit control module!
+  spawnAngelEncounter(1, dim, { x: 20, y: 70, z: 20 });
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_at_field", 100), true);
+  assert.equal(getPilotState(p).atFieldActive, true);
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_grapple", 105), true);
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_primary_strike", 110), true);
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_positron_aim", 115), true);
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_weapon_cycle", 120), true);
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_cable_toggle", 125), true);
+  assert.equal(getPilotState(p).umbilicalConnected, false);
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_cable_toggle", 130), true);
+  assert.equal(getPilotState(p).umbilicalConnected, true);
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_radio_panel", 135), true);
+  // Eject cleanly clears piloting state and AT Field
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_eject", 140), true);
+  assert.equal(getPilotState(p).pilotingEvaId, null);
+  assert.equal(getPilotState(p).atFieldActive, false);
+});
+
+test("10. 3D Progressive Knife (PKN-01C) & ALL 5 Direct Handheld 3D Weapons (On-Foot & In-EVA)", () => {
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  spawnAngelEncounter(1, dim, { x: 10, y: 70, z: 10 });
+
+  // 1) On-foot direct Progressive Knife use deals real HF damage & disrupts AT Field
+  const footRes = handleDirectWeaponUse(p, "ngtimpact:progressive_knife", 200);
+  assert.equal(footRes.ok, true);
+  assert.equal(footRes.weapon, "progressive_knife");
+  assert.equal(footRes.hitAngel, true);
+  assert.ok(footRes.damage >= 18, `Expected >=18 on-foot HF damage, got ${footRes.damage}`);
+
+  // 2) Inside EVA-01, Progressive Knife scales up with EVA Sync Rate + auto-equips!
+  boardEva(p, "eva_unit_01");
+  const evaKnife = handleDirectWeaponUse(p, "ngtimpact:progressive_knife", 220);
+  assert.equal(evaKnife.ok, true);
+  assert.ok(evaKnife.damage > footRes.damage, "EVA-scaled Progressive Knife must out-damage on-foot strike!");
+  assert.equal(getPilotState(p).equippedWeapon, "progressive_knife");
+
+  // 3) Verify ALL other 3D weapons work directly (Pallet Rifle, Positron Rifle, AT Field Blade, Spear of Longinus)
+  for (const wid of ["ngtimpact:pallet_rifle", "ngtimpact:positron_rifle", "ngtimpact:at_field_blade", "ngtimpact:spear_of_longinus"]) {
+    const r = handleDirectWeaponUse(p, wid, 250);
+    assert.equal(r.ok, true, `${wid} failed direct weapon use`);
+    assert.ok(r.damage > 0, `${wid} dealt 0 damage`);
+  }
+});
+
+test("11. ALL 8 @minecraft/server-ui 2.3.0 GUI/UI Forms (Hub, Config Modal, Cockpit, MAGI, Ritsuko NPC, Angel 9, LCL, Archive)", () => {
+  const { players } = setupFreshWorld(1);
+  const p = players[0];
+  __uiMock.reset();
+
+  boardEva(p, "eva_unit_01");
+  openNervOperationsHub(p, 100);
+  openAccessibilityConfigUI(p); // Enforces strict @minecraft/server-ui 2.3.0 { defaultValue } options object!
+  openCockpitControlForm(p, 110);
+  openMagiTerminalMenu(p, openInWorldClassifiedArchive);
+  interactWithNpc(p, "ritsuko");
+  interactWithNpc(p, "misato");
+  presentAngel9MoralChoice(p, () => {});
+  beginInstrumentalitySequence(200);
+  promptNextLclQuestionUI(p, 0, 200);
+  const ws = getWorldState();
+  ws.classifiedArchiveUnlocked = true;
+  saveWorldState(ws);
+  openInWorldClassifiedArchive(p);
+
+  const titles = __uiMock.shownForms.map(f => f.title);
+  assert.ok(__uiMock.shownForms.length >= 9, `Expected >=9 shown UI forms, got ${__uiMock.shownForms.length}`);
+  assert.ok(titles.some(t => t.includes("NERV OPERATIONS MANUAL")), "Missing NERV Operations Hub UI");
+  assert.ok(titles.some(t => t.includes("ACCESSIBILITY & PERFORMANCE")), "Missing Config ModalFormData UI");
+  assert.ok(titles.some(t => t.toUpperCase().includes("UNIT 01")), "Missing EVA Cockpit Panel UI");
+  assert.ok(titles.some(t => t.includes("MAGI")), "Missing MAGI Terminal UI");
+  assert.ok(titles.some(t => t.includes("Ritsuko")), "Missing Dr. Ritsuko Akagi NPC Dialogue UI!");
+  assert.ok(titles.some(t => t.includes("ANGEL 9")), "Missing Angel 9 Moral Choice UI");
+  assert.ok(titles.some(t => t.includes("THE VOICE")), "Missing LCL Void Interrogation UI");
+  assert.ok(titles.some(t => t.toUpperCase().includes("ARCHIVE")), "Missing Classified Archive UI");
+});
+
+test("12. Dr. Ritsuko Akagi Presence, Lilith Chest-Piercing Spear Geometry & EVA Walking Molang Kinematics", () => {
+  // 1) Verify Dr. Ritsuko Akagi exists across Bedrock BP, RP entity, 64x64 player skin & Java localization
+  const rBp = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/entities/npc_ritsuko.json"), "utf-8"));
+  assert.equal(rBp["minecraft:entity"].description.identifier, "ngtimpact:npc_ritsuko");
+  const rTex = path.resolve("bedrock/resource_pack/textures/entity/npc_ritsuko.png");
+  assert.ok(fs.existsSync(rTex) && fs.statSync(rTex).size > 500, "Missing Dr. Ritsuko Akagi 64x64 skin texture!");
+
+  // 2) Verify Lilith's Spear of Longinus physically pierces straight THROUGH her chest along the Z-axis!
+  const lilGeo = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/models/entity/lilith.geo.json"), "utf-8"));
+  const spearBone = lilGeo["minecraft:geometry"][0].bones.find(b => b.name === "spear_pierce");
+  assert.ok(spearBone && spearBone.cubes.length >= 10, "Lilith spear_pierce bone missing helix cubes!");
+  const zs = spearBone.cubes.flatMap(c => [c.origin[2], c.origin[2] + c.size[2]]);
+  const minZ = Math.min(...zs);
+  const maxZ = Math.max(...zs);
+  assert.ok(minZ < -30, `Lilith spear prongs must jut out FRONT of chest (minZ=${minZ})`);
+  assert.ok(maxZ > 15, `Lilith spear shaft must exit BACK through cross (maxZ=${maxZ})`);
+
+  // 3) Verify EVA walk Molang animation has smooth opposing leg swings & non-zero range (no static/broken walk!)
+  const evaAnim = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/animations/ngtimpact.animation.json"), "utf-8"));
+  const walk = evaAnim.animations["animation.ngtimpact.eva.walk"];
+  assert.ok(walk && walk.bones.leg_l && walk.bones.leg_r && walk.bones.arm_l && walk.bones.arm_r);
+  assert.ok(String(walk.bones.leg_l.rotation[0]).includes("math.sin"), "leg_l walk must use Molang stride");
+  assert.ok(String(walk.bones.leg_r.rotation[0]).includes("-"), "leg_r must oppose leg_l for natural stride");
+});
+
+console.log(`\nALL ${passed} END-TO-END GAMEPLAY, PILOTING, UI & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

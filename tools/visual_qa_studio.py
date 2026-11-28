@@ -754,15 +754,16 @@ def render_showcase_sheet(out_path: pathlib.Path):
         "eva_unit_01", "eva_unit_00", "eva_unit_02", "mp_eva_s2",
         "angel_sachiel", "angel_ramiel", "angel_shamshel", "angel_gaghiel",
         "angel_matarael", "angel_sahaquiel", "angel_bardiel_rogue", "lilith",
-        "npc_misato", "npc_kaworu", "seele_helicopter", "weapon_spear_of_longinus",
+        "npc_ritsuko", "npc_misato", "weapon_progressive_knife", "weapon_spear_of_longinus",
     ]
     by_id = {x["id"]: x for x in cat["items"]}
     # Fallback if attachable id is without weapon_ prefix
-    if "weapon_spear_of_longinus" not in by_id:
-        for k in by_id:
-            if "spear_of_longinus" in k:
-                picks[-1] = k
-                break
+    for idx_w, wkey in [(14, "progressive_knife"), (15, "spear_of_longinus")]:
+        if picks[idx_w] not in by_id:
+            for k in by_id:
+                if wkey in k:
+                    picks[idx_w] = k
+                    break
     cols, rows = 4, 4
     cw, ch = 360, 390
     header_h = 74
@@ -813,12 +814,12 @@ def render_horror_closeups(out_path: pathlib.Path):
     cat = build_catalog()
     by_id = {x["id"]: x for x in cat["items"]}
     cards = [
-        ("eva_unit_01", "EVA UNIT-01 - BERSERK PREDATOR", "Forward-hunched wasp-waist, jagged horn, parted fanged jaw, clawed hands", -24.0, 10.0),
-        ("mp_eva_s2", "MP-EVA S2 - END OF EVANGELION NIGHTMARE", "Eyeless porcelain skull, wide crimson fanged grin, bloody ribcage, vulture wings", -26.0, 12.0),
+        ("eva_unit_01", "EVA UNIT-01 - RAZOR-SHARP ANIME SCULPT", "Angled V-pectoral wedges, needle blade pylons, wedge skull, 3-tier horn, fanged jaw", -26.0, 10.0),
+        ("mp_eva_s2", "MP-EVA S2 - END OF EVANGELION NIGHTMARE", "Tapered porcelain vulture-beak, bloody ribcage, jagged stepped primary wing feathers", -26.0, 12.0),
         ("angel_sachiel", "3RD ANGEL: SACHIEL", "Emaciated charcoal skeleton, protruding bone ribs, hollow-eyed bird-skull mask", -22.0, 10.0),
-        ("angel_gaghiel", "6TH ANGEL: GAGHIEL (EPISODE 8 LEVIATHAN)", "Replaced cartoon shark: gaping 28-deg fanged maw, crimson throat core, Angel brow mask", -48.0, 14.0),
-        ("angel_bardiel_rogue", "13TH ANGEL: BARDIEL (CORRUPTED EVA-03)", "Ruptured black EVA, gaping fanged jaw, blood-violet writhing parasite tendrils", -24.0, 12.0),
-        ("lilith", "LILITH - TERMINAL DOGMA CRUCIFIXION", "7-eyed SEELE mask, hanging clusters of tiny pale legs, LCL blood, Spear of Longinus", -16.0, 8.0),
+        ("angel_gaghiel", "6TH ANGEL: GAGHIEL (EPISODE 8 LEVIATHAN)", "Terrifying abyssal leviathan: 28-deg fanged maw, crimson throat core, Angel brow mask", -48.0, 14.0),
+        ("angel_bardiel_rogue", "13TH ANGEL: BARDIEL (RAZOR-SHARP EVA-03)", "Shattered V-chest, bent blade pylons, unhinged fanged demon skull, clawed arms, tendrils", -26.0, 12.0),
+        ("lilith", "LILITH - SPEAR PIERCING THROUGH CHEST", "Double-helical Spear skewered THROUGH chest center -> entry wound + shaft out back", -36.0, 12.0),
     ]
     cols, rows = 3, 2
     cw, ch = 500, 540
@@ -826,8 +827,8 @@ def render_horror_closeups(out_path: pathlib.Path):
     sheet = Image.new("RGBA", (cols * cw, rows * ch + header_h), (7, 8, 14, 255))
     draw = ImageDraw.Draw(sheet)
     draw.rectangle([0, 0, cols * cw, header_h], fill=(18, 8, 14, 255))
-    draw.text((22, 16), "NEON GENESIS: THIRD IMPACT - TERRIFYING ANIME OVERHAUL (PIXEL-EXACT 3D CLOSE-UPS)", fill=(255, 68, 88, 255))
-    draw.text((22, 42), "Every tooth, glowing eye, exposed rib, SEELE 7-eyed mask & LCL bloodstain rendered pixel-exact from real pack textures", fill=(215, 200, 210, 255))
+    draw.text((22, 16), "NEON GENESIS: THIRD IMPACT - RAZOR-SHARP ANIME OVERHAUL (512x512 PIXEL-EXACT 3D CLOSE-UPS)", fill=(255, 68, 88, 255))
+    draw.text((22, 42), "Angled multi-plane EVA armor, razor Bardiel/EVA-03, chest-piercing Spear of Longinus & terrifying anime anatomy", fill=(215, 200, 210, 255))
 
     for idx, (pid, title, subtitle, yaw, pitch) in enumerate(cards):
         item = by_id.get(pid)
@@ -852,18 +853,130 @@ def render_horror_closeups(out_path: pathlib.Path):
     print(f"Rendered horror close-ups -> {out_path} ({sheet.width}x{sheet.height})")
 
 
+def render_motion_and_weapons(out_path: pathlib.Path):
+    """Render live Molang animation strips (walking + hitbox/seat, attack, berserk, flight, stalk) +
+    3D Progressive Knife & weapons + Dr. Ritsuko Akagi close-up verification sheet!"""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from PIL import Image, ImageDraw
+    from voxel_engine import render_model_preview
+
+    cat = build_catalog()
+    by_id = {x["id"]: x for x in cat["items"]}
+    anims = {}
+    for apath in sorted((RP / "animations").glob("*.animation.json")):
+        anims.update(json.loads(apath.read_text(encoding="utf-8")).get("animations", {}))
+
+    def get_anim_bones(anim_name: str):
+        a = anims.get(anim_name, {})
+        return a.get("bones", {})
+
+    def load_item(pid: str):
+        item = by_id.get(pid)
+        if not item:
+            for k, v in by_id.items():
+                if pid in k:
+                    item = v
+                    break
+        geo = json.loads((RP / item["geoUrl"].replace("/rp/", "")).read_text(encoding="utf-8"))
+        tex = Image.open(RP / item["texUrl"].replace("/rp/", "")).convert("RGBA")
+        return item, geo, tex
+
+    cols, rows = 4, 3
+    cw, ch = 390, 420
+    header_h = 80
+    sheet = Image.new("RGBA", (cols * cw, rows * ch + header_h), (8, 12, 22, 255))
+    draw = ImageDraw.Draw(sheet)
+    draw.rectangle([0, 0, cols * cw, header_h], fill=(12, 20, 38, 255))
+    draw.text((22, 16), "LIVE MOTION, HITBOXES, 3D PROGRESSIVE KNIFE & DR. RITSUKO AKAGI - FUNCTIONAL QA SHEET", fill=(56, 189, 248, 255))
+    draw.text((22, 44), "Row 1: Real Molang eva.walk frames + Green 1:1 Hitbox + Orange Entry Plug Seat | Row 2: Combat/Flight | Row 3: Weapons & Dr. Ritsuko", fill=(175, 195, 225, 255))
+
+    # ROW 1: 4 live frames of EVA Unit-01 WALKING (with green 1:1 hitbox wireframe + orange cockpit seat dot!)
+    eva_item, eva_geo, eva_tex = load_item("eva_unit_01")
+    hb_eva = (eva_item["hitbox"]["w"], eva_item["hitbox"]["h"])
+    seat_eva = eva_item["seatY"]
+    walk_bones = get_anim_bones("animation.ngtimpact.eva.walk")
+    walk_frames = [
+        (0.0, 0.0, "EVA.WALK FRAME 1 (d=0.0m)", "Left stride forward + right arm counter-swing"),
+        (0.45, 2.35, "EVA.WALK FRAME 2 (d=2.35m)", "Mid-step weight transfer + cable whip"),
+        (0.90, 4.70, "EVA.WALK FRAME 3 (d=4.70m)", "Right stride forward + left arm counter-swing"),
+        (1.35, 7.05, "EVA.WALK FRAME 4 (d=7.05m)", "Zero foot-sliding + 1:1 Hitbox & Seat lock"),
+    ]
+    for c, (at, md, title, sub) in enumerate(walk_frames):
+        x0, y0 = c * cw, header_h
+        tile = render_model_preview(
+            eva_geo, eva_tex, size=(cw - 16, ch - 68), yaw_deg=-42.0, pitch_deg=10.0,
+            bg=(10, 15, 28, 255), anim_bones=walk_bones, anim_time=at, move_dist=md, move_speed=1.0,
+            hitbox=hb_eva, seat_y=seat_eva
+        )
+        draw.rectangle([x0 + 6, y0 + 6, x0 + cw - 6, y0 + ch - 6], fill=(14, 22, 38, 255), outline=(45, 185, 85, 255), width=2)
+        sheet.alpha_composite(tile, (x0 + 8, y0 + 8))
+        draw.text((x0 + 14, y0 + ch - 52), title, fill=(235, 245, 255, 255))
+        draw.text((x0 + 14, y0 + ch - 32), sub, fill=(57, 255, 20, 255))
+
+    # ROW 2: Live Molang Combat / Berserk / Flight / Stalk animations!
+    action_specs = [
+        ("eva_unit_01", "animation.ngtimpact.eva.attack", 0.24, 0.0, -34.0, 10.0, "EVA.ATTACK (t=0.24s)", "Right arm slash + torso lunge + hitbox"),
+        ("eva_unit_01", "animation.ngtimpact.eva.berserk", 0.35, 0.0, -24.0, 10.0, "EVA.BERSERK (t=0.35s)", "Jaw unhinged roar + splayed predatory claws"),
+        ("mp_eva_s2", "animation.ngtimpact.mp_eva.fly", 0.45, 3.0, -30.0, 14.0, "MP_EVA.FLY (t=0.45s)", "Articulated vulture wingbeat + replica lance"),
+        ("angel_bardiel_rogue", "animation.ngtimpact.bardiel.stalk", 0.65, 2.5, -28.0, 12.0, "BARDIEL.STALK (t=0.65s)", "6 writhing parasite tendrils + razor claws"),
+    ]
+    for c, (pid, aname, at, md, yaw, pitch, title, sub) in enumerate(action_specs):
+        x0, y0 = c * cw, header_h + ch
+        it, geo, tex = load_item(pid)
+        hb = (it["hitbox"]["w"], it["hitbox"]["h"]) if it.get("hitbox") else None
+        tile = render_model_preview(
+            geo, tex, size=(cw - 16, ch - 68), yaw_deg=yaw, pitch_deg=pitch,
+            bg=(15, 10, 20, 255), anim_bones=get_anim_bones(aname), anim_time=at, move_dist=md, move_speed=1.0,
+            hitbox=hb, seat_y=it.get("seatY")
+        )
+        draw.rectangle([x0 + 6, y0 + 6, x0 + cw - 6, y0 + ch - 6], fill=(18, 12, 24, 255), outline=(220, 56, 86, 255), width=2)
+        sheet.alpha_composite(tile, (x0 + 8, y0 + 8))
+        draw.text((x0 + 14, y0 + ch - 52), title, fill=(255, 232, 238, 255))
+        draw.text((x0 + 14, y0 + ch - 32), sub, fill=(255, 165, 95, 255))
+
+    # ROW 3: 3D Progressive Knife, 3D Spear of Longinus, 3D Positron Rifle, & Dr. Ritsuko Akagi!
+    bottom_specs = [
+        ("progressive_knife", -58.0, 12.0, "3D PROGRESSIVE KNIFE (PKN-01C)", "Beveled titanium, sawback, needle tip, cyan HF edge", False),
+        ("spear_of_longinus", -32.0, 10.0, "3D SPEAR OF LONGINUS", "Twisted double-helix shaft + twin crimson prongs", False),
+        ("positron_rifle", -46.0, 14.0, "3D POSITRON SNIPER RIFLE", "Railgun barrel, cooling vents, glowing amber core", False),
+        ("npc_ritsuko", -24.0, 10.0, "DR. RITSUKO AKAGI (NERV CHIEF)", "Blonde bob, brunette roots, mole, lab coat + badge", True),
+    ]
+    for c, (pid, yaw, pitch, title, sub, is_npc) in enumerate(bottom_specs):
+        x0, y0 = c * cw, header_h + 2 * ch
+        it, geo, tex = load_item(pid)
+        tile = render_model_preview(geo, tex, size=(cw - 16, ch - 68), yaw_deg=yaw, pitch_deg=pitch, bg=(10, 16, 28, 255))
+        draw.rectangle([x0 + 6, y0 + 6, x0 + cw - 6, y0 + ch - 6], fill=(14, 22, 38, 255), outline=(56, 189, 248, 255), width=2)
+        sheet.alpha_composite(tile, (x0 + 8, y0 + 8))
+        if is_npc:
+            face = tex.crop((8, 8, 16, 16)).resize((88, 88), Image.Resampling.NEAREST)
+            hair = tex.crop((40, 8, 48, 16)).resize((88, 88), Image.Resampling.NEAREST)
+            face.alpha_composite(hair)
+            draw.rectangle([x0 + cw - 108, y0 + 14, x0 + cw - 14, y0 + 108], fill=(20, 30, 52, 255), outline=(255, 215, 70, 255), width=2)
+            sheet.alpha_composite(face, (x0 + cw - 105, y0 + 17))
+            draw.text((x0 + cw - 104, y0 + 112), "64x64 SKIN", fill=(255, 215, 70, 255))
+        draw.text((x0 + 14, y0 + ch - 52), title, fill=(235, 245, 255, 255))
+        draw.text((x0 + 14, y0 + ch - 32), sub, fill=(100, 220, 255, 255))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.convert("RGB").save(out_path)
+    print(f"Rendered motion & weapons sheet -> {out_path} ({sheet.width}x{sheet.height})")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--render-sheet", type=str, default="")
     ap.add_argument("--render-closeups", type=str, default="")
+    ap.add_argument("--render-motion", type=str, default="")
     args = ap.parse_args()
     if args.render_sheet:
         render_showcase_sheet(pathlib.Path(args.render_sheet))
     if args.render_closeups:
         render_horror_closeups(pathlib.Path(args.render_closeups))
-    if not args.render_sheet and not args.render_closeups:
+    if args.render_motion:
+        render_motion_and_weapons(pathlib.Path(args.render_motion))
+    if not args.render_sheet and not args.render_closeups and not args.render_motion:
         srv = ThreadingHTTPServer((args.host, args.port), StudioHandler)
         print(f"Visual QA Studio listening on http://{args.host}:{args.port}", flush=True)
         srv.serve_forever()

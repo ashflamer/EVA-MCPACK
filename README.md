@@ -8,10 +8,13 @@ Parallel **Minecraft Java Edition 26.3** (Fabric + NeoForge, Java 25) and **Mine
 
 ## Visual Showcase (Real 3D Pack Models & Pixel-Exact Box-UV Textures)
 
-### Terrifying Anime Overhaul — Horror Close-Ups
-![Terrifying Anime Overhaul Close-Ups](preview/visual_showcase_closeups.png)
+### Razor-Sharp Anime Overhaul — Close-Ups (EVAs, MP-EVA S2, Sachiel, Gaghiel, Bardiel/EVA-03 & Chest-Impaled Lilith)
+![Razor-Sharp Anime Overhaul Close-Ups](preview/visual_showcase_closeups.png)
 
-### Full Roster & 1:1 Matched Hitboxes (EVAs, Angels, NPCs, Specials & 3D Weapons)
+### Live Motion (Walking / Attack / Berserk / Flight / Stalk), 1:1 Hitboxes, 3D Progressive Knife & Dr. Ritsuko Akagi
+![Live Motion, 3D Progressive Knife and Dr. Ritsuko Akagi](preview/visual_motion_and_weapons.png)
+
+### Full Roster & 1:1 Matched Hitboxes (EVAs, Angels, Dr. Ritsuko Akagi & NPCs, Specials & 3D Weapons)
 ![Full 3D Voxel Roster Showcase](preview/visual_showcase_3d.png)
 
 > **Interactive Local 3D Viewer:** Run `python3 tools/visual_qa_studio.py` and open `http://localhost:8080` to rotate/zoom all 29 models, play animations, and toggle live 1:1 hitbox wireframes.
