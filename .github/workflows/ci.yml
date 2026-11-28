@@ -67,8 +67,9 @@ jobs:
             -e LEVEL_TYPE=FLAT \
             -e GAMEMODE=creative \
             -e ALLOW_CHEATS=true \
-            -e ENABLE_CONTENT_LOG_FILE=true \
-            -e CONTENT_LOG_LEVEL=info \
+            -e CONTENT_LOG_FILE_ENABLED=true \
+            -e CONTENT_LOG_CONSOLE_OUTPUT_ENABLED=true \
+            -e CONTENT_LOG_LEVEL=verbose \
             -v /tmp/bds_data:/data \
             itzg/minecraft-bedrock-server:latest <&3 > /tmp/bds_stdout.log 2>&1 &
           BDS_PID=$!
@@ -118,7 +119,7 @@ jobs:
           SUMMON_OK=$(grep -c "Object successfully summoned" /tmp/bds_stdout.log || true)
           BLOCK_OK=$(grep -c "Block placed" /tmp/bds_stdout.log || true)
           CMD_OK=$(grep -c "ngtimpact:menu" /tmp/bds_stdout.log || true)
-          ERR_LINES=$(grep -iE "\[Scripting\]\[error\]|ContentLog.*error|ScriptEngine.*error|Unable to parse|Invalid JSON|Failed to load|ERROR\]" /tmp/bds_stdout.log /tmp/bds_content.log | head -n 12 || true)
+          ERR_LINES=$(grep -iE "ContentLog|\[Entity\]|\[Blocks\]|\[Items\]|\[Recipes\]|\[Scripting\]|Unable to parse|Invalid|ERROR\]" /tmp/bds_stdout.log /tmp/bds_content.log | head -n 20 || true)
           CONTENT_SNIP=$(head -n 20 /tmp/bds_content.log | tr '\n' ' | ')
           TAIL_OUT=$(tail -n 30 /tmp/bds_stdout.log | tr '\n' ' | ')
 

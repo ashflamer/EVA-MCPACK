@@ -17,7 +17,8 @@ services:
       ALLOW_CHEATS: "true"
       LEVEL_NAME: "third_impact_test"
       LEVEL_TYPE: "FLAT"
-      ENABLE_CONTENT_LOG_FILE: "true"
+      CONTENT_LOG_FILE_ENABLED: "true"
+      CONTENT_LOG_CONSOLE_OUTPUT_ENABLED: "true"
       CONTENT_LOG_LEVEL: "info"
     ports:
       - "19132:19132/udp"
