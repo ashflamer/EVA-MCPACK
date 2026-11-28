@@ -763,6 +763,92 @@ def write_bedrock_attachables(weapon_ids):
         })
 
 
+def write_java_3d_item_models(weapons: dict):
+    """Exports native Minecraft Java 3D voxel `models/item/*.json` models (with real 3D elements + display transforms)."""
+    # Also add braided 3D umbilical cable segment item model for Java
+    all_3d = dict(weapons)
+    cm = VoxelModelBuilder("geometry.ngtimpact.item_umbilical_cable_segment", 64, 64, 2, 2, 1)
+    cm.bone("rightitem", pivot=(0, 0, 0))
+    for i in range(4):
+        cm.cube("rightitem", (-2, -8 + i * 4, -2), (4, 4, 4), "#1C2028", "cable",
+                accent="#FFB800" if i % 2 == 0 else "#00C8FF")
+    all_3d["umbilical_cable_segment"] = (cm.to_geo_json(), cm.img)
+    (JRES / "textures/entity").mkdir(parents=True, exist_ok=True)
+    cm.img.save(JRES / "textures/entity/weapon_umbilical_cable_segment.png")
+
+    item_model_dir = JRES / "models/item"
+    item_model_dir.mkdir(parents=True, exist_ok=True)
+
+    for wid, (wgeo, _wtex) in all_3d.items():
+        desc = wgeo["minecraft:geometry"][0]["description"]
+        tw, th = float(desc["texture_width"]), float(desc["texture_height"])
+        cubes = []
+        for b in wgeo["minecraft:geometry"][0]["bones"]:
+            cubes.extend(b.get("cubes", []))
+        # Normalize cube coordinates cleanly into Java's valid [-16..32] element space
+        xs, ys, zs = [], [], []
+        for c in cubes:
+            ox, oy, oz = c["origin"]
+            w, h, d = c["size"]
+            xs.extend([ox, ox + w])
+            ys.extend([oy, oy + h])
+            zs.extend([oz, oz + d])
+        span = max(max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs), 1.0)
+        scale = min(1.0, 26.0 / span)
+        mx = (min(xs) + max(xs)) / 2.0
+        my = (min(ys) + max(ys)) / 2.0
+        mz = (min(zs) + max(zs)) / 2.0
+
+        elements = []
+        for c in cubes:
+            ox, oy, oz = c["origin"]
+            w, h, d = c["size"]
+            x0 = round(8.0 + (ox - mx) * scale, 2)
+            y0 = round(8.0 + (oy - my) * scale, 2)
+            z0 = round(8.0 + (oz - mz) * scale, 2)
+            x1 = round(8.0 + (ox + w - mx) * scale, 2)
+            y1 = round(8.0 + (oy + h - my) * scale, 2)
+            z1 = round(8.0 + (oz + d - mz) * scale, 2)
+            u, v = c["uv"]
+            uw, uh, ud = max(1, int(abs(w))), max(1, int(abs(h))), max(1, int(abs(d)))
+            # Map Bedrock Box-UV pixels into Java 0..16 UV space
+            def uv16(px0, py0, pw, ph):
+                return [
+                    round(px0 * 16.0 / tw, 3),
+                    round(py0 * 16.0 / th, 3),
+                    round((px0 + pw) * 16.0 / tw, 3),
+                    round((py0 + ph) * 16.0 / th, 3),
+                ]
+            elements.append({
+                "from": [x0, y0, z0],
+                "to": [x1, y1, z1],
+                "faces": {
+                    "north": {"uv": uv16(u + ud, v + ud, uw, uh), "texture": "#0"},
+                    "south": {"uv": uv16(u + 2 * ud + uw, v + ud, uw, uh), "texture": "#0"},
+                    "east":  {"uv": uv16(u, v + ud, ud, uh), "texture": "#0"},
+                    "west":  {"uv": uv16(u + ud + uw, v + ud, ud, uh), "texture": "#0"},
+                    "up":    {"uv": uv16(u + ud, v, uw, ud), "texture": "#0"},
+                    "down":  {"uv": uv16(u + ud + uw, v, uw, ud), "texture": "#0"},
+                }
+            })
+
+        write_json(item_model_dir / f"{wid}.json", {
+            "textures": {
+                "0": f"ngtimpact:entity/weapon_{wid}",
+                "particle": f"ngtimpact:entity/weapon_{wid}"
+            },
+            "elements": elements,
+            "display": {
+                "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2, 1], "scale": [1.1, 1.1, 1.1]},
+                "thirdperson_lefthand":  {"rotation": [0, 0, 0], "translation": [0, 2, 1], "scale": [1.1, 1.1, 1.1]},
+                "firstperson_righthand": {"rotation": [-12, 8, 0], "translation": [1, 2, 0], "scale": [0.9, 0.9, 0.9]},
+                "firstperson_lefthand":  {"rotation": [-12, 8, 0], "translation": [1, 2, 0], "scale": [0.9, 0.9, 0.9]},
+                "gui": {"rotation": [24, 38, -14], "translation": [0, 0, 0], "scale": [0.72, 0.72, 0.72]},
+                "ground": {"translation": [0, 3, 0], "scale": [0.55, 0.55, 0.55]}
+            }
+        })
+
+
 # ===========================================================================
 # 5. FULL MULTI-BONE MOLANG ANIMATIONS + PER-ENTITY ANIMATION CONTROLLERS
 # ===========================================================================
@@ -1201,12 +1287,13 @@ def main():
         save_entity_asset(sid, geo, tex)
         previews.append((sid, geo, tex))
 
-    # --- 5. 5 FULL 3D PIXELATED ATTACHABLE WEAPONS ---
+    # --- 5. 5 FULL 3D PIXELATED ATTACHABLE WEAPONS (Bedrock + Native Java 3D Item Models!) ---
     weapons = build_3d_weapons()
     for wid, (wgeo, wtex) in weapons.items():
         save_entity_asset(f"weapon_{wid}", wgeo, wtex)
         previews.append((f"weapon_{wid}", wgeo, wtex))
     write_bedrock_attachables(list(weapons.keys()))
+    write_java_3d_item_models(weapons)
 
     # --- 6. FULL MULTI-STATE ANIMATIONS & ANIMATION CONTROLLERS ---
     anims = build_all_animations()

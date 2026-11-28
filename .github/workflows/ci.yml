@@ -20,7 +20,7 @@ jobs:
         run: |
           python3 tools/generate_bedrock.py
           python3 tools/generate_java_data.py
-      - name: Run Strict Spec, Schema, Texture & Audio Validator
+      - name: Run Strict Spec, Schema, Texture, UV-Bounds, Bone-to-Anim & Audio Validator
         run: python3 tools/validate_all.py
       - name: Run End-to-End Bedrock Gameplay & Aternos Tick-Budget Tests
         run: node --import ./tests/registerMock.mjs tests/run_gameplay_tests.mjs
@@ -35,6 +35,82 @@ jobs:
         with:
           name: third-impact-bedrock-26.60-packs
           path: dist/*.mc*
+
+  live-bedrock-server-test:
+    runs-on: ubuntu-latest
+    needs: validate-and-bedrock
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot Live Bedrock Dedicated Server (itzg/minecraft-bedrock-server) with BP + RP & Inspect Content Log
+        run: |
+          mkdir -p /tmp/bds_data/behavior_packs /tmp/bds_data/resource_packs /tmp/bds_data/worlds/third_impact_live
+          cp -r bedrock/behavior_pack /tmp/bds_data/behavior_packs/third_impact_bp
+          cp -r bedrock/resource_pack /tmp/bds_data/resource_packs/third_impact_rp
+          cat > /tmp/bds_data/worlds/third_impact_live/world_behavior_packs.json <<'EOF'
+          [
+            { "pack_id": "4e475449-2660-4b50-8001-000000000001", "version": [2, 1, 0] }
+          ]
+          EOF
+          cat > /tmp/bds_data/worlds/third_impact_live/world_resource_packs.json <<'EOF'
+          [
+            { "pack_id": "4e475449-2660-4c50-8002-000000000001", "version": [2, 1, 0] }
+          ]
+          EOF
+
+          docker run -d --name bds_live \
+            -e EULA=TRUE \
+            -e VERSION=LATEST \
+            -e LEVEL_NAME=third_impact_live \
+            -e LEVEL_TYPE=FLAT \
+            -e GAMEMODE=creative \
+            -e ALLOW_CHEATS=true \
+            -e ENABLE_CONTENT_LOG_FILE=true \
+            -e CONTENT_LOG_LEVEL=info \
+            -v /tmp/bds_data:/data \
+            itzg/minecraft-bedrock-server:latest
+
+          echo "Waiting for live Bedrock Dedicated Server to load world & packs..."
+          STARTED=0
+          for i in $(seq 1 60); do
+            if docker logs bds_live 2>&1 | grep -q "Server started."; then
+              STARTED=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$STARTED" -ne 1 ]; then
+            echo "::error::Bedrock Dedicated Server failed to start within 120s"
+            docker logs bds_live
+            exit 1
+          fi
+
+          # Execute real in-world summon & custom block placement commands via send-command
+          docker exec bds_live send-command "summon ngtimpact:eva_unit_01 0 64 0" || true
+          docker exec bds_live send-command "summon ngtimpact:angel_sachiel 10 64 10" || true
+          docker exec bds_live send-command "summon ngtimpact:angel_ramiel 16 70 16" || true
+          docker exec bds_live send-command "summon ngtimpact:npc_misato 2 64 2" || true
+          docker exec bds_live send-command "setblock 0 64 4 ngtimpact:magi_terminal" || true
+          docker exec bds_live send-command "setblock 0 64 5 ngtimpact:lcl_pool_block" || true
+          sleep 5
+          docker exec bds_live send-command "stop" || true
+          sleep 5
+
+          echo "========== LIVE BEDROCK SERVER LOG =========="
+          docker logs bds_live 2>&1 | tee /tmp/bds_stdout.log
+
+          echo "========== BEDROCK CONTENT LOG FILES =========="
+          find /tmp/bds_data -name "*ContentLog*" -o -name "*content*log*" | while read -r f; do
+            echo "--- $f ---"
+            cat "$f"
+          done | tee /tmp/bds_content.log
+
+          # Fail if any pack script crash or content error occurred in the live server!
+          if grep -iE "\[Scripting\]\[error\]|ContentLog.*error|ScriptEngine.*error|Unable to parse|Invalid JSON" /tmp/bds_stdout.log /tmp/bds_content.log; then
+            echo "::error::Live Bedrock Dedicated Server reported script/content errors!"
+            exit 1
+          fi
+          echo "LIVE BEDROCK DEDICATED SERVER TEST PASSED!"
 
   java-compile-check:
     runs-on: ubuntu-latest

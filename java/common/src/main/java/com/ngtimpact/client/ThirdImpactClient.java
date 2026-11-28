@@ -19,6 +19,7 @@ public final class ThirdImpactClient {
     private ThirdImpactClient() {}
 
     public static void initClient() {
+        EntityVisualCatalog.logLoadedSummary();
         ThirdImpactMod.LOGGER.info("[{}] Client HUD, unit-specific cockpit panels, LCL Void screen & Classified Archive ready.",
             ThirdImpactMod.MOD_ID);
     }

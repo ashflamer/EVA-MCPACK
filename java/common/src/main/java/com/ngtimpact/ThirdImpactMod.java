@@ -4,6 +4,7 @@ import com.ngtimpact.command.ThirdImpactCommands;
 import com.ngtimpact.config.ThirdImpactConfig;
 import com.ngtimpact.data.WorldStateData;
 import com.ngtimpact.network.NetworkPayloads;
+import com.ngtimpact.registry.ModEntityTypes;
 import com.ngtimpact.registry.ModRegistries;
 import com.ngtimpact.system.StoryProgressionManager;
 import com.ngtimpact.world.DestructionQueue;
@@ -34,6 +35,7 @@ public final class ThirdImpactMod {
         LOGGER.info("[{}] Initializing {} v2.1.0 on {} (MC 26.3 / Java 25)", MOD_ID, DISPLAY_NAME, loaderName);
         ThirdImpactConfig.load();
         ModRegistries.registerAll();
+        ModEntityTypes.registerAll();
         NetworkPayloads.registerPayloads();
 
         CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) ->
