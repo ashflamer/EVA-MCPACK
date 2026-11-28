@@ -157,8 +157,11 @@ def main():
         + [(i["id"], i["name"]) for i in materials["crafted_materials"]]
         + [(w["id"], w["name"]) for w in materials["weapons"]]
     )
+    voxel_3d_items = {"spear_of_longinus", "progressive_knife", "positron_rifle", "pallet_rifle", "at_field_blade", "umbilical_cable_segment"}
     for iid, iname in all_items:
         lang[f"item.{ns}.{iid}"] = iname
+        if iid in voxel_3d_items and (ASSETS / "models" / "item" / f"{iid}.json").exists():
+            continue
         write_json(ASSETS / "models" / "item" / f"{iid}.json", {
             "parent": "minecraft:item/generated",
             "textures": {"layer0": f"{ns}:item/{iid}"}
@@ -169,6 +172,14 @@ def main():
     lang[f"entity.{ns}.mp_eva_s2"] = "Mass-Production S2-Engine EVA"
     for a in angels["angels"]:
         lang[f"entity.{ns}.angel_{a['id']}"] = f"{a['name']} ({a['designation']})"
+    for nid, nname in [
+        ("npc_misato", "Misato Katsuragi"), ("npc_ritsuko", "Ritsuko Akagi"),
+        ("npc_kaworu", "Kaworu Nagisa"), ("npc_maya", "Maya Ibuki"),
+        ("npc_makoto", "Makoto Hyuga"), ("npc_shigeru", "Shigeru Aoba"),
+        ("lilith", "Lilith (Terminal Dogma)"), ("adam_egg", "Adam's Egg (Antarctica)"),
+        ("seele_helicopter", "SEELE Recon Helicopter"), ("training_drone", "NERV Sync Training Drone")
+    ]:
+        lang[f"entity.{ns}.{nid}"] = nname
 
     write_json(ASSETS / "lang" / "en_us.json", lang)
 
