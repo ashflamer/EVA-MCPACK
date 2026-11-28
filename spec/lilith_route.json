@@ -1,0 +1,25 @@
+{
+  "schema_version": "2.1.0",
+  "route_mode": "configurable_open_slot",
+  "description": "Default Terminal Dogma Lilith access route with pluggable custom hook and multiplayer softlock protection.",
+  "default_route": {
+    "required_angels_defeated": 2,
+    "required_research": "terminal_dogma_access",
+    "required_item": "terminal_dogma_keycard",
+    "extraction_tool": "empty_sample_vial",
+    "target_entity": "ngtimpact:lilith"
+  },
+  "custom_route_override": {
+    "enabled": false,
+    "custom_trigger_tag": "ngtimpact_custom_lilith_unlock",
+    "notes": "Server owners or storytellers can set enabled=true and grant tag ngtimpact_custom_lilith_unlock via quest/event/command to plug in any custom Lilith acquisition sequence."
+  },
+  "softlock_fallback": {
+    "enabled": true,
+    "offline_timeout_minutes": 45,
+    "allow_admin_reassignment": true,
+    "admin_command": "/ngtimpact admin reassign-lilith <player>",
+    "emergency_backup_vial_at_magi": true,
+    "behavior": "If the bonded Lilith pilot disconnects permanently or admin reassigns, NERV Command authorizes emergency neural transfer so Eva Unit 01 and the Spear of Longinus Sync Sacrifice can never softlock a multiplayer server."
+  }
+}

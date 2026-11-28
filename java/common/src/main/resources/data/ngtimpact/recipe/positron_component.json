@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:magi_circuit_fragment",
+    "ngtimpact:magi_circuit_fragment",
+    "ngtimpact:magi_circuit_fragment",
+    "ngtimpact:at_field_emitter",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot"
+  ],
+  "result": {
+    "id": "ngtimpact:positron_component",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "format_version": "1.16.100",
+  "minecraft:fog_settings": {
+    "description": {
+      "identifier": "ngtimpact:second_impact_fog"
+    },
+    "distance": {
+      "air": {
+        "fog_start": 32.0,
+        "fog_end": 180.0,
+        "fog_color": "#7A1E24",
+        "render_distance_type": "fixed"
+      }
+    }
+  }
+}

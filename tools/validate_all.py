@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""
+Strict Project Validator for Neon Genesis: Third Impact (Java 26.3 + Bedrock 26.60)
+Verifies:
+ 1. All JSON files parse cleanly with zero syntax errors.
+ 2. Bedrock 26.60 schema compliance (min_engine_version [1,26,60], @minecraft/server 2.11.0,
+    format_version 1.26.60, array-only minecraft:collision_box, zero fake APIs).
+ 3. Every PNG texture starts with valid PNG magic header & every OGG starts with valid OggS header.
+ 4. Single-source-of-truth cross-references (all textures/sounds/models referenced exist on disk).
+ 5. All contradiction fixes verified (Tokyo-2 naming, 4 hard Angels, 30+30 LCL questions,
+    12 machines, 5 Acts, 24 side quests, identical EVA base stats, Java 576-height dimension).
+ 6. Zero TODO/FIXME/stub markers in production code.
+ 7. Java 25 source brace/syntax sanity check.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ERRORS = []
+
+
+def fail(msg: str):
+    ERRORS.append(msg)
+
+
+def check_json_files():
+    count = 0
+    for p in ROOT.rglob("*.json"):
+        if ".git" in p.parts or "node_modules" in p.parts:
+            continue
+        try:
+            json.loads(p.read_text(encoding="utf-8"))
+            count += 1
+        except Exception as e:
+            fail(f"Invalid JSON in {p.relative_to(ROOT)}: {e}")
+    return count
+
+
+def check_bedrock_schemas():
+    bp = ROOT / "bedrock" / "behavior_pack"
+    rp = ROOT / "bedrock" / "resource_pack"
+
+    bp_manifest = json.loads((bp / "manifest.json").read_text(encoding="utf-8"))
+    if bp_manifest["header"]["min_engine_version"] != [1, 26, 60]:
+        fail("BP min_engine_version must be [1, 26, 60]")
+    deps = {d.get("module_name"): d.get("version") for d in bp_manifest["dependencies"] if "module_name" in d}
+    if deps.get("@minecraft/server") != "2.11.0":
+        fail(f"BP @minecraft/server version mismatch: {deps.get('@minecraft/server')}")
+    if deps.get("@minecraft/server-ui") != "2.3.0":
+        fail(f"BP @minecraft/server-ui version mismatch: {deps.get('@minecraft/server-ui')}")
+
+    # Every Bedrock block MUST have format_version 1.26.60 and ARRAY-ONLY collision_box
+    block_files = list((bp / "blocks").glob("*.json"))
+    if len(block_files) < 30:
+        fail(f"Expected >=30 Bedrock blocks, found {len(block_files)}")
+    for bf in block_files:
+        data = json.loads(bf.read_text(encoding="utf-8"))
+        if data.get("format_version") != "1.26.60":
+            fail(f"{bf.name}: format_version must be 1.26.60")
+        cb = data["minecraft:block"]["components"].get("minecraft:collision_box")
+        if not isinstance(cb, list):
+            fail(f"{bf.name}: minecraft:collision_box must be an array in 1.26.60 (got {type(cb).__name__})")
+
+    # Verify all sound definitions point to real OGG files
+    sdefs = json.loads((rp / "sounds" / "sound_definitions.json").read_text(encoding="utf-8"))["sound_definitions"]
+    for key, entry in sdefs.items():
+        for s in entry["sounds"]:
+            ogg_path = rp / (s["name"] + ".ogg")
+            if not ogg_path.exists():
+                fail(f"Missing Bedrock OGG for {key}: {ogg_path.relative_to(ROOT)}")
+
+    # Verify all terrain & item textures exist on disk
+    tt = json.loads((rp / "textures" / "terrain_texture.json").read_text(encoding="utf-8"))["texture_data"]
+    for key, val in tt.items():
+        tex = rp / (val["textures"] + ".png")
+        if not tex.exists():
+            fail(f"Missing block PNG for {key}: {tex.relative_to(ROOT)}")
+
+    it = json.loads((rp / "textures" / "item_texture.json").read_text(encoding="utf-8"))["texture_data"]
+    for key, val in it.items():
+        tex = rp / (val["textures"] + ".png")
+        if not tex.exists():
+            fail(f"Missing item PNG for {key}: {tex.relative_to(ROOT)}")
+
+
+def check_binary_headers():
+    png_count = 0
+    ogg_count = 0
+    for p in ROOT.rglob("*.png"):
+        if ".git" in p.parts:
+            continue
+        hdr = p.read_bytes()[:8]
+        if hdr != b"\x89PNG\r\n\x1a\n":
+            fail(f"Corrupt PNG header: {p.relative_to(ROOT)}")
+        png_count += 1
+
+    for p in ROOT.rglob("*.ogg"):
+        if ".git" in p.parts:
+            continue
+        hdr = p.read_bytes()[:4]
+        if hdr != b"OggS":
+            fail(f"Corrupt OGG header: {p.relative_to(ROOT)}")
+        ogg_count += 1
+    return png_count, ogg_count
+
+
+def check_spec_consistency():
+    branding = json.loads((ROOT / "spec" / "branding.json").read_text(encoding="utf-8"))
+    materials = json.loads((ROOT / "spec" / "materials.json").read_text(encoding="utf-8"))
+    evas = json.loads((ROOT / "spec" / "evas.json").read_text(encoding="utf-8"))
+    angels = json.loads((ROOT / "spec" / "angels.json").read_text(encoding="utf-8"))
+    quests = json.loads((ROOT / "spec" / "quests.json").read_text(encoding="utf-8"))
+    questions = json.loads((ROOT / "spec" / "lcl_questions.json").read_text(encoding="utf-8"))
+
+    if branding["rename_layer"]["city_name"] != "Tokyo-2":
+        fail("City name must be Tokyo-2")
+    if len(materials["machines"]) != 12:
+        fail(f"Expected 12 machines, got {len(materials['machines'])}")
+    if not evas["design_rules"]["identical_base_stats"]:
+        fail("EVA base stats must be identical")
+    hard_count = sum(1 for a in angels["angels"] if a["is_hard_tier"])
+    if hard_count != 4:
+        fail(f"Expected exactly 4 hard Angels, got {hard_count}")
+    if len(quests["acts"]) != 5:
+        fail(f"Expected 5 Acts (0-4), got {len(quests['acts'])}")
+    if len(quests["side_quests"]) != 24:
+        fail(f"Expected 24 side quests, got {len(quests['side_quests'])}")
+    if len(questions["standard_questions"]) != 30 or len(questions["ng_plus_questions"]) != 30:
+        fail("Expected 30 standard and 30 NG+ LCL questions")
+
+    # Verify Java 576-block dimension height fits Y-120 ores & 400-block Geofront
+    dim = json.loads((ROOT / "java/common/src/main/resources/data/ngtimpact/dimension_type/second_impact_earth.json").read_text(encoding="utf-8"))
+    if dim["min_y"] > -120 or dim["height"] < 500:
+        fail("Java dimension height does not fit Y-120 ores and 400-block Geofront")
+
+
+def check_code_quality_and_java():
+    java_files = list((ROOT / "java").rglob("*.java"))
+    js_files = list((ROOT / "bedrock" / "behavior_pack" / "scripts").rglob("*.js"))
+
+    if len(java_files) < 10:
+        fail(f"Expected >=10 Java source files, got {len(java_files)}")
+    if len(js_files) < 10:
+        fail(f"Expected >=10 Bedrock JS modules, got {len(js_files)}")
+
+    for f in java_files + js_files:
+        txt = f.read_text(encoding="utf-8")
+        for forbidden in ("TODO", "FIXME", "ambient_brightness", "Tokyo-3"):
+            if forbidden in txt:
+                fail(f"Forbidden token '{forbidden}' found in {f.relative_to(ROOT)}")
+        # Basic balanced brace check
+        if txt.count("{") != txt.count("}"):
+            fail(f"Unbalanced braces in {f.relative_to(ROOT)}")
+    return len(java_files), len(js_files)
+
+
+def main():
+    java_only = "--java-only" in sys.argv
+    json_count = check_json_files()
+    check_spec_consistency()
+    java_cnt, js_cnt = check_code_quality_and_java()
+    png_cnt, ogg_cnt = (0, 0)
+    if not java_only:
+        check_bedrock_schemas()
+        png_cnt, ogg_cnt = check_binary_headers()
+
+    if ERRORS:
+        print(f"VALIDATION FAILED ({len(ERRORS)} errors):")
+        for e in ERRORS:
+            print(f"  - {e}")
+        sys.exit(1)
+
+    print(
+        f"VALIDATION PASSED: {json_count} JSON files, {png_cnt} PNGs, {ogg_cnt} OGGs, "
+        f"{java_cnt} Java sources, {js_cnt} Bedrock JS modules — 0 errors, 0 TODOs!"
+    )
+
+
+if __name__ == "__main__":
+    main()

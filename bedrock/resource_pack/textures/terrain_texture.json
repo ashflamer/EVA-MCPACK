@@ -1,0 +1,107 @@
+{
+  "resource_pack_name": "ngtimpact",
+  "texture_name": "atlas.terrain",
+  "padding": 8,
+  "num_mip_levels": 4,
+  "texture_data": {
+    "ngtimpact_bakelite_ore": {
+      "textures": "textures/blocks/bakelite_ore"
+    },
+    "ngtimpact_at_crystal_ore": {
+      "textures": "textures/blocks/at_crystal_ore"
+    },
+    "ngtimpact_magi_mineral_ore": {
+      "textures": "textures/blocks/magi_mineral_ore"
+    },
+    "ngtimpact_soul_alloy_ore": {
+      "textures": "textures/blocks/soul_alloy_ore"
+    },
+    "ngtimpact_nervsteel_ore": {
+      "textures": "textures/blocks/nervsteel_ore"
+    },
+    "ngtimpact_lcl_mineral_ore": {
+      "textures": "textures/blocks/lcl_mineral_ore"
+    },
+    "ngtimpact_adam_excavation_trace": {
+      "textures": "textures/blocks/adam_excavation_trace"
+    },
+    "ngtimpact_magi_terminal": {
+      "textures": "textures/blocks/magi_terminal"
+    },
+    "ngtimpact_eva_assembly_core": {
+      "textures": "textures/blocks/eva_assembly_core"
+    },
+    "ngtimpact_lcl_tank": {
+      "textures": "textures/blocks/lcl_tank"
+    },
+    "ngtimpact_sync_rate_monitor": {
+      "textures": "textures/blocks/sync_rate_monitor"
+    },
+    "ngtimpact_at_field_projector": {
+      "textures": "textures/blocks/at_field_projector"
+    },
+    "ngtimpact_angel_containment_pod": {
+      "textures": "textures/blocks/angel_containment_pod"
+    },
+    "ngtimpact_umbilical_power_station": {
+      "textures": "textures/blocks/umbilical_power_station"
+    },
+    "ngtimpact_cryo_storage_chamber": {
+      "textures": "textures/blocks/cryo_storage_chamber"
+    },
+    "ngtimpact_positron_cannon_platform": {
+      "textures": "textures/blocks/positron_cannon_platform"
+    },
+    "ngtimpact_research_bench": {
+      "textures": "textures/blocks/research_bench"
+    },
+    "ngtimpact_monolith_display": {
+      "textures": "textures/blocks/monolith_display"
+    },
+    "ngtimpact_cage_hatch": {
+      "textures": "textures/blocks/cage_hatch"
+    },
+    "ngtimpact_nerv_plating": {
+      "textures": "textures/blocks/nerv_plating"
+    },
+    "ngtimpact_central_dogma_concrete": {
+      "textures": "textures/blocks/central_dogma_concrete"
+    },
+    "ngtimpact_geofront_grass": {
+      "textures": "textures/blocks/geofront_grass"
+    },
+    "ngtimpact_lcl_pool_block": {
+      "textures": "textures/blocks/lcl_pool_block"
+    },
+    "ngtimpact_armor_plating_block": {
+      "textures": "textures/blocks/armor_plating_block"
+    },
+    "ngtimpact_entry_plug_hatch": {
+      "textures": "textures/blocks/entry_plug_hatch"
+    },
+    "ngtimpact_angel_membrane": {
+      "textures": "textures/blocks/angel_membrane"
+    },
+    "ngtimpact_s2_engine_casing": {
+      "textures": "textures/blocks/s2_engine_casing"
+    },
+    "ngtimpact_core_fragment_block": {
+      "textures": "textures/blocks/core_fragment_block"
+    },
+    "ngtimpact_seele_monolith_block": {
+      "textures": "textures/blocks/seele_monolith_block"
+    },
+    "ngtimpact_scorched_earth": {
+      "textures": "textures/blocks/scorched_earth"
+    },
+    "ngtimpact_obsidian_ridge_stone": {
+      "textures": "textures/blocks/obsidian_ridge_stone"
+    },
+    "ngtimpact_toxic_flat_clay": {
+      "textures": "textures/blocks/toxic_flat_clay"
+    },
+    "ngtimpact_antarctic_lab_hull": {
+      "textures": "textures/blocks/antarctic_lab_hull"
+    }
+  }
+}

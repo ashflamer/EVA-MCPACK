@@ -1,0 +1,15 @@
+pluginManagement {
+    repositories {
+        maven { url = "https://maven.fabricmc.net/" }
+        maven { url = "https://maven.architectury.dev/" }
+        maven { url = "https://maven.neoforged.net/releases/" }
+        maven { url = "https://maven.kikugie.dev/releases" }
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = "neon-genesis-third-impact"
+
+include("common")
+include("fabric")
+include("neoforge")

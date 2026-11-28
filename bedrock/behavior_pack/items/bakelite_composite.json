@@ -1,0 +1,18 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ngtimpact:bakelite_composite",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ngtimpact_bakelite_composite",
+      "minecraft:max_stack_size": 64,
+      "minecraft:display_name": {
+        "value": "Bakelite Composite"
+      }
+    }
+  }
+}

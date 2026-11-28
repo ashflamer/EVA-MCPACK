@@ -1,0 +1,671 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "ngtimpact.music.bgm_01_wasteland": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_01_wasteland",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_02_geofront": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_02_geofront",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_03_angel_approach": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_03_angel_approach",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_04_combat": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_04_combat",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_05_boarding": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_05_boarding",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_06_berserk": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_06_berserk",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_07_kaworu": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_07_kaworu",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_08_lcl_void": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_08_lcl_void",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_09_questions": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_09_questions",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_10_breaking_free": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_10_breaking_free",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_11_credits": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_11_credits",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_12_hospital": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_12_hospital",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_13_instrumentality": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_13_instrumentality",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_14_third_impact_rev": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_14_third_impact_rev",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_15_kaworu_social": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_15_kaworu_social",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.music.bgm_16_seele": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/bgm_16_seele",
+          "stream": true
+        }
+      ]
+    },
+    "ngtimpact.sfx.alert_klaxon": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/alert_klaxon",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.angel_ambient_bardiel_rogue": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/angel_ambient_bardiel_rogue",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.angel_ambient_gaghiel": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/angel_ambient_gaghiel",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.angel_ambient_israfel": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/angel_ambient_israfel",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.angel_ambient_matarael": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/angel_ambient_matarael",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.angel_ambient_mp_eva_s2_assault": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/angel_ambient_mp_eva_s2_assault",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.angel_ambient_ramiel": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/angel_ambient_ramiel",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.angel_ambient_sachiel": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/angel_ambient_sachiel",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.angel_ambient_sahaquiel": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/angel_ambient_sahaquiel",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.angel_ambient_sandalphon": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/angel_ambient_sandalphon",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.angel_ambient_shamshel": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/angel_ambient_shamshel",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.at_field_deploy": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/at_field_deploy",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.berserk_roar": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/berserk_roar",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.cable_snap": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/cable_snap",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.city_collapse": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/city_collapse",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.core_shatter": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/core_shatter",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.cutscene_sting": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/cutscene_sting",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.entry_plug_hatch": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/entry_plug_hatch",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.eva_footstep": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/eva_footstep",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.eva_hum_tier0": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/eva_hum_tier0",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.eva_hum_tier1": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/eva_hum_tier1",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.eva_hum_tier2": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/eva_hum_tier2",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.eva_hum_tier3": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/eva_hum_tier3",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.eva_hum_tier4": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/eva_hum_tier4",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.eva_hum_trauma_muffled": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/eva_hum_trauma_muffled",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.heartbeat_fast": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/heartbeat_fast",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.heartbeat_slow": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/heartbeat_slow",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.helicopter_rotor": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/helicopter_rotor",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.hospital_monitor": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/hospital_monitor",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.lcl_flow": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/lcl_flow",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.magi_consensus": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/magi_consensus",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.positron_fire": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/positron_fire",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.prog_knife_extend": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/prog_knife_extend",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.radio_crackle": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/radio_crackle",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.seele_transmission": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/seele_transmission",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.spear_deploy": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/spear_deploy",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.sfx.sync_sacrifice_tear": {
+      "category": "hostile",
+      "sounds": [
+        {
+          "name": "sounds/sfx/sync_sacrifice_tear",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.radio_kaworu": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/radio_kaworu",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.radio_makoto": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/radio_makoto",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.radio_maya": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/radio_maya",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.radio_misato": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/radio_misato",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.radio_ritsuko": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/radio_ritsuko",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.radio_seele": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/radio_seele",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.radio_shigeru": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/radio_shigeru",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.radio_yui": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/radio_yui",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_angel_vocalizations": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_angel_vocalizations",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_eva_vocalizations": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_eva_vocalizations",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_kaworu": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_kaworu",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_magi_triad": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_magi_triad",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_makoto": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_makoto",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_maya": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_maya",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_misato": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_misato",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_nerv_pa_announcer": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_nerv_pa_announcer",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_ritsuko": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_ritsuko",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_seele": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_seele",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_shigeru": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_shigeru",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_voice_of_instrumentality": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_voice_of_instrumentality",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.voice_yui": {
+      "category": "voice",
+      "sounds": [
+        {
+          "name": "sounds/voice/voice_yui",
+          "stream": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "schema_version": "2.1.0",
+  "design_rules": {
+    "identical_base_stats": true,
+    "creation_room_dimensions": { "width": 32, "depth": 32, "height": 64, "validation_mode": "corner_beacons_and_controller" },
+    "scale_modes": {
+      "performance_default_blocks": 28,
+      "canonical_high_end_blocks": 48
+    },
+    "multipart_hitboxes": ["feet_left", "feet_right", "legs", "torso", "arm_left", "arm_right", "head_cockpit"]
+  },
+  "base_stats": {
+    "max_health": 400,
+    "base_armor": 20,
+    "base_speed": 0.42,
+    "jump_height": 4.5,
+    "at_field_capacity": 100,
+    "internal_battery_seconds": 300
+  },
+  "units": [
+    {
+      "id": "eva_unit_00",
+      "designation": "Prototype Unit 00",
+      "primary_color": "#1E90FF",
+      "secondary_color": "#F0F0F0",
+      "accent_color": "#FFD700",
+      "cockpit_panel": {
+        "theme_name": "PROTOTYPE-BLUE-AMBER",
+        "primary_hex": "#1E90FF",
+        "accent_hex": "#FFD700",
+        "layout": "dual_analog_diagnostic_bars"
+      },
+      "source_material": "adam_sample",
+      "build_recipe": {
+        "adam_sample": 3,
+        "soul_matrix": 6,
+        "bakelite_composite": 16,
+        "nervsteel_ingot": 12,
+        "at_shard": 6,
+        "crystallized_lcl": 4
+      },
+      "assembly_minutes": 4,
+      "finale_role": "deploys_first_with_02_against_mp_evas"
+    },
+    {
+      "id": "eva_unit_01",
+      "designation": "Test Type Unit 01",
+      "primary_color": "#4B2E83",
+      "secondary_color": "#39FF14",
+      "accent_color": "#1E90FF",
+      "cockpit_panel": {
+        "theme_name": "TEST-TYPE-BIO-RESONANCE",
+        "primary_hex": "#0A4D8C",
+        "accent_hex": "#00BFFF",
+        "layout": "tri_wave_neural_matrix"
+      },
+      "source_material": "lilith_sample",
+      "build_recipe": {
+        "lilith_sample": 1,
+        "soul_matrix": 6,
+        "bakelite_composite": 16,
+        "nervsteel_ingot": 12,
+        "at_shard": 6,
+        "crystallized_lcl": 4
+      },
+      "assembly_minutes": 4,
+      "lilith_exclusive_perks": {
+        "activates_when_unpowered": true,
+        "sync_floor": 50,
+        "sync_start": 70,
+        "emergency_battery_tiers": [
+          { "tier": 1, "name": "STANDARD INTERNAL", "duration_seconds": 300, "color": "#FFD700", "effect": "Normal operation on internal cells" },
+          { "tier": 2, "name": "EMERGENCY RESERVE", "duration_seconds": 120, "color": "#FF7518", "effect": "Rerouted auxiliary capacitors; red pulse alert; +10% attack speed" },
+          { "tier": 3, "name": "CRITICAL OVERDRIVE", "duration_seconds": 45, "color": "#FF1A1A", "effect": "Neural bio-feedback surge; +25% damage; warning klaxon" },
+          { "tier": 4, "name": "UNPOWERED AUTONOMOUS ACTIVATION", "duration_seconds": -1, "color": "#FFFFFF", "effect": "Unit 01 moves even at 0:00 power; eyes ignite white; Yui resonance protects pilot" }
+        ],
+        "per_angel_emergency_cutscene_slots": {
+          "enabled": true,
+          "sequence": "black_screen_to_hospital_bed",
+          "bonus_hearts_after_first_hospital": 10,
+          "cooldown_minutes_normal": 30,
+          "cooldown_minutes_trauma4": 60
+        }
+      },
+      "finale_role": "deploys_last_ascends_suspended_in_air"
+    },
+    {
+      "id": "eva_unit_02",
+      "designation": "Production Model Unit 02",
+      "primary_color": "#B22222",
+      "secondary_color": "#FF7518",
+      "accent_color": "#1E90FF",
+      "cockpit_panel": {
+        "theme_name": "PRODUCTION-CRIMSON-TACTICAL",
+        "primary_hex": "#FF1A1A",
+        "accent_hex": "#1E90FF",
+        "layout": "quad_optic_combat_grid"
+      },
+      "source_material": "adam_sample",
+      "build_recipe": {
+        "adam_sample": 3,
+        "soul_matrix": 6,
+        "bakelite_composite": 16,
+        "nervsteel_ingot": 12,
+        "at_shard": 6,
+        "crystallized_lcl": 4
+      },
+      "assembly_minutes": 4,
+      "finale_role": "deploys_first_with_00_against_mp_evas"
+    }
+  ],
+  "mp_eva_enemy_unit": {
+    "id": "mp_eva_s2",
+    "designation": "Mass-Production S2-Engine EVA",
+    "primary_color": "#F0F0F0",
+    "secondary_color": "#1C1C1C",
+    "accent_color": "#8B0000",
+    "has_s2_engine": true,
+    "infinite_power": true,
+    "winged_flight": true,
+    "weapon": "Heavy Replica Double-Blade",
+    "squad_count_multiplayer": 5,
+    "squad_count_solo": 3
+  },
+  "specialities": [
+    {
+      "id": "prog_blade_mastery",
+      "name": "Close-Quarters Prog-Blade Mastery",
+      "unlock": "training:combat_sim",
+      "description": "Unlocks 3-hit Progressive Knife combo, parry window, and core-finisher plunge."
+    },
+    {
+      "id": "at_field_projection",
+      "name": "A.T. Field Barrier & Offensive Projection",
+      "unlock": "training:at_field_drill",
+      "description": "Reduces neutralization time from 10s to 7s and unlocks directional A.T. Field shockwave push."
+    },
+    {
+      "id": "positron_ballistics",
+      "name": "Long-Range Positron Ballistics",
+      "unlock": "training:precision_positron",
+      "description": "Stabilizes Positron Rifle aim sway and reduces capacitor recharge time by 30%."
+    },
+    {
+      "id": "heavy_grapple_intercept",
+      "name": "Heavy Grapple & Aerial Intercept",
+      "unlock": "quest:angel_autopsy",
+      "description": "Improves Angel grapple hold duration and doubles orbital catch stabilization vs Sahaquiel."
+    },
+    {
+      "id": "umbilical_power_engineering",
+      "name": "Umbilical & Emergency Power Management",
+      "unlock": "quest:lcl_purification",
+      "description": "Extends internal battery reserve by +60s and enables rapid cable hot-swap mid-combat."
+    },
+    {
+      "id": "synchronized_formation",
+      "name": "Synchronized Dual-Unit Formation",
+      "unlock": "quest:dual_sync_protocol",
+      "description": "When two EVAs (or pilot + NERV AI Support Unit) coordinate within 35 blocks, both gain +15% damage and sync stability."
+    }
+  ],
+  "sync_rate_tiers": [
+    { "min": 0, "max": 29, "label": "CRITICAL DESYNC", "speed_mult": 0.6, "damage_mult": 0.65, "specials": false },
+    { "min": 30, "max": 49, "label": "MINIMAL LINK", "speed_mult": 0.85, "damage_mult": 0.85, "specials": false },
+    { "min": 50, "max": 69, "label": "NOMINAL", "speed_mult": 1.0, "damage_mult": 1.0, "specials": true },
+    { "min": 70, "max": 89, "label": "OPTIMAL", "speed_mult": 1.15, "damage_mult": 1.2, "specials": true },
+    { "min": 90, "max": 109, "label": "HIGH RESONANCE", "speed_mult": 1.28, "damage_mult": 1.35, "specials": true },
+    { "min": 110, "max": 299, "label": "BORDERLINE OVER-SYNC", "speed_mult": 1.4, "damage_mult": 1.55, "pain_transfer": true, "specials": true },
+    { "min": 300, "max": 400, "label": "TRANSCENDENT THRESHOLD", "speed_mult": 1.55, "damage_mult": 1.85, "pain_transfer": true, "berserk_risk": true, "specials": true }
+  ],
+  "trauma_rules": {
+    "max_tier": 5,
+    "max_increase_per_act": 1,
+    "regular_death_adds_trauma": false,
+    "triggers": ["berserk_episode", "emergency_hospital_cutscene", "dummy_system_guilt", "seele_critical_sabotage", "prolonged_oversync_300"]
+  }
+}

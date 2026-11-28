@@ -1,0 +1,110 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.ngtimpact.angel_shamshel",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 18,
+        "visible_bounds_height": 18,
+        "visible_bounds_offset": [
+          0,
+          8,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            22,
+            0
+          ]
+        },
+        {
+          "name": "torso",
+          "parent": "root",
+          "pivot": [
+            0,
+            22,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7,
+                10,
+                -7
+              ],
+              "size": [
+                14,
+                34,
+                14
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "whip_l",
+          "parent": "torso",
+          "pivot": [
+            7,
+            26,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                7,
+                24,
+                -18
+              ],
+              "size": [
+                3,
+                3,
+                22
+              ],
+              "uv": [
+                24,
+                40
+              ]
+            }
+          ]
+        },
+        {
+          "name": "whip_r",
+          "parent": "torso",
+          "pivot": [
+            -7,
+            26,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -10,
+                24,
+                -18
+              ],
+              "size": [
+                3,
+                3,
+                22
+              ],
+              "uv": [
+                24,
+                40
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

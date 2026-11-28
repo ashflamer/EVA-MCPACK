@@ -1,0 +1,29 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ngtimpact:angel_sachiel",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/angel_sachiel"
+      },
+      "geometry": {
+        "default": "geometry.ngtimpact.angel_sachiel"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ],
+      "animations": {
+        "hover": "animation.ngtimpact.angel.hover",
+        "ctrl": "controller.animation.ngtimpact.angel"
+      },
+      "scripts": {
+        "animate": [
+          "ctrl"
+        ]
+      }
+    }
+  }
+}

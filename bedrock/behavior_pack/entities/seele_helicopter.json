@@ -1,0 +1,45 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "ngtimpact:seele_helicopter",
+      "is_spawnable": true,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "seele",
+          "helicopter",
+          "flying"
+        ]
+      },
+      "minecraft:health": {
+        "value": 160,
+        "max": 160
+      },
+      "minecraft:collision_box": {
+        "width": 4.0,
+        "height": 3.0
+      },
+      "minecraft:movement": {
+        "value": 0.32
+      },
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": true
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:knockback_resistance": {
+        "value": 0.9
+      },
+      "minecraft:loot": {
+        "table": "loot_tables/entities/seele_helicopter.json"
+      }
+    }
+  }
+}

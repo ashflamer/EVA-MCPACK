@@ -1,0 +1,39 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Neon Genesis: Third Impact \u2014 Resource Pack (26.60)",
+    "description": "Original textures, shared 3D geo models, Molang animations, pre-baked audio & HUD overlays.",
+    "uuid": "4e475449-2660-4c50-8002-000000000001",
+    "version": [
+      2,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      60
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "4e475449-2660-4c50-8002-000000000002",
+      "version": [
+        2,
+        1,
+        0
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "4e475449-2660-4b50-8001-000000000001",
+      "version": [
+        2,
+        1,
+        0
+      ]
+    }
+  ]
+}

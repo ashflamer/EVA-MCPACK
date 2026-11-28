@@ -1,0 +1,18 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ngtimpact:terminal_dogma_keycard",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ngtimpact_terminal_dogma_keycard",
+      "minecraft:max_stack_size": 1,
+      "minecraft:display_name": {
+        "value": "Terminal Dogma Keycard (Level 4)"
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "com.ngtimpact.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "minVersion": "0.8.7",
+  "mixins": [
+    "VanillaSpawnSuppressionMixin"
+  ],
+  "client": [
+    "CaveLightMixin",
+    "SkyAtmosphereMixin",
+    "CameraRigMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

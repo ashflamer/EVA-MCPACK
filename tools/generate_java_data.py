@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""
+Java 26.3 Common Datapack + Asset Metadata Generator from spec/
+Generates:
+ - Custom dimensions:
+   * ngtimpact:second_impact_earth (576 blocks tall: min_y=-192, height=576 -> fits Y-120 ores AND 400-block Geofront!)
+   * ngtimpact:lcl_realm (pitch-black void dimension)
+ - All 5 custom Post-2nd-Impact biomes (Scorched Wasteland, Dead Sea Shore, Obsidian Ridge, Toxic Flats, Tokyo-2 Plateau)
+ - Blockstates, Block/Item Models, Recipes, Loot Tables, Sound registry (sounds.json), en_us.json lang
+ - Embedded unified spec/ copy under data/ngtimpact/spec/ for runtime SpecLoader
+"""
+
+import json
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SPEC_DIR = ROOT / "spec"
+RES = ROOT / "java" / "common" / "src" / "main" / "resources"
+ASSETS = RES / "assets" / "ngtimpact"
+DATA = RES / "data" / "ngtimpact"
+
+
+def load_spec(name: str):
+    return json.loads((SPEC_DIR / name).read_text(encoding="utf-8"))
+
+
+def write_json(path: Path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def main():
+    branding = load_spec("branding.json")
+    materials = load_spec("materials.json")
+    evas = load_spec("evas.json")
+    angels = load_spec("angels.json")
+    ns = branding["namespace"]
+
+    # Copy spec files into Java resources so SpecLoader reads the exact single source of truth
+    spec_out = DATA / "spec"
+    spec_out.mkdir(parents=True, exist_ok=True)
+    for sf in SPEC_DIR.glob("*.json"):
+        shutil.copy2(sf, spec_out / sf.name)
+
+    # 1. Custom Dimension Types & Dimensions (Java 26.3: 576-block height -192..384!)
+    write_json(DATA / "dimension_type" / "second_impact_earth.json", {
+        "ultrawarm": False,
+        "natural": False,
+        "piglin_safe": False,
+        "respawn_anchor_works": False,
+        "bed_works": True,
+        "has_raids": False,
+        "has_skylight": True,
+        "has_ceiling": False,
+        "coordinate_scale": 1.0,
+        "ambient_light": 0.45,
+        "fixed_time": 12800,
+        "logical_height": 576,
+        "infiniburn": "#minecraft:infiniburn_overworld",
+        "effects": "minecraft:overworld",
+        "min_y": -192,
+        "height": 576,
+        "monster_spawn_light_level": 0,
+        "monster_spawn_block_light_limit": 0
+    })
+
+    write_json(DATA / "dimension_type" / "lcl_realm.json", {
+        "ultrawarm": False,
+        "natural": False,
+        "piglin_safe": False,
+        "respawn_anchor_works": False,
+        "bed_works": False,
+        "has_raids": False,
+        "has_skylight": False,
+        "has_ceiling": False,
+        "coordinate_scale": 1.0,
+        "ambient_light": 0.0,
+        "fixed_time": 18000,
+        "logical_height": 256,
+        "infiniburn": "#minecraft:infiniburn_end",
+        "effects": "minecraft:the_end",
+        "min_y": 0,
+        "height": 256,
+        "monster_spawn_light_level": 0,
+        "monster_spawn_block_light_limit": 0
+    })
+
+    # 2. All 5 Custom Biomes (zero vanilla hostile/passive mob spawns!)
+    biomes = [
+        ("scorched_wasteland", 0x8B1A1A, 0x6E2B1E, 0x8B0000, 0xA6422A),
+        ("dead_sea_shore", 0x7A1C24, 0x5E1919, 0x8B0000, 0x006994),
+        ("obsidian_ridge", 0x3A1424, 0x22101A, 0x6E1818, 0x1E2028),
+        ("toxic_flats", 0x4A4E54, 0x3D4248, 0x525860, 0x4E565E),
+        ("tokyo2_plateau", 0x0A4D8C, 0x5A2028, 0x006994, 0x1E90FF),
+        ("lcl_void", 0x000000, 0x000000, 0x000000, 0x000000)
+    ]
+    for b_id, sky, fog, water, water_fog in biomes:
+        write_json(DATA / "worldgen" / "biome" / f"{b_id}.json", {
+            "has_precipitation": False,
+            "temperature": 0.9,
+            "downfall": 0.0,
+            "effects": {
+                "sky_color": sky,
+                "fog_color": fog,
+                "water_color": water,
+                "water_fog_color": water_fog
+            },
+            "spawners": {
+                "monster": [],
+                "creature": [],
+                "ambient": [],
+                "water_creature": [],
+                "underground_water_creature": [],
+                "water_ambient": [],
+                "misc": []
+            },
+            "spawn_costs": {},
+            "carvers": {},
+            "features": []
+        })
+
+    # 3. Blockstates, Models, Lang, Sounds, Recipes
+    lang = {
+        "itemGroup.ngtimpact.main": branding["rename_layer"]["display_name"],
+        "key.category.ngtimpact": "Neon Genesis: Third Impact",
+        "key.ngtimpact.at_field": "Deploy A.T. Field",
+        "key.ngtimpact.weapon_switch": "Switch EVA Weapon",
+        "key.ngtimpact.positron_aim": "Positron Rifle Aim",
+        "key.ngtimpact.cable_toggle": "Umbilical Cable Toggle",
+        "key.ngtimpact.special_move": "EVA Speciality Ability",
+        "key.ngtimpact.camera_toggle": "Toggle 1st/3rd Person Cockpit",
+        "key.ngtimpact.radio_chat": "Open Pilot Radio Channel",
+        "key.ngtimpact.emergency_eject": "Emergency Entry Plug Eject"
+    }
+
+    all_blocks = (
+        [(o["id"], o["name"]) for o in materials["ores"]]
+        + [(m["id"], m["name"]) for m in materials["machines"]]
+        + [(b["id"], b["name"]) for b in materials["structural_blocks"]]
+    )
+    for bid, bname in all_blocks:
+        lang[f"block.{ns}.{bid}"] = bname
+        write_json(ASSETS / "blockstates" / f"{bid}.json", {
+            "variants": {"": {"model": f"{ns}:block/{bid}"}}
+        })
+        write_json(ASSETS / "models" / "block" / f"{bid}.json", {
+            "parent": "minecraft:block/cube_all",
+            "textures": {"all": f"{ns}:block/{bid}"}
+        })
+        write_json(ASSETS / "models" / "item" / f"{bid}.json", {
+            "parent": f"{ns}:block/{bid}"
+        })
+
+    all_items = (
+        [(i["id"], i["name"]) for i in materials["unique_story_items"]]
+        + [(i["id"], i["name"]) for i in materials["crafted_materials"]]
+        + [(w["id"], w["name"]) for w in materials["weapons"]]
+    )
+    for iid, iname in all_items:
+        lang[f"item.{ns}.{iid}"] = iname
+        write_json(ASSETS / "models" / "item" / f"{iid}.json", {
+            "parent": "minecraft:item/generated",
+            "textures": {"layer0": f"{ns}:item/{iid}"}
+        })
+
+    for u in evas["units"]:
+        lang[f"entity.{ns}.{u['id']}"] = u["designation"]
+    lang[f"entity.{ns}.mp_eva_s2"] = "Mass-Production S2-Engine EVA"
+    for a in angels["angels"]:
+        lang[f"entity.{ns}.angel_{a['id']}"] = f"{a['name']} ({a['designation']})"
+
+    write_json(ASSETS / "lang" / "en_us.json", lang)
+
+    # Java sounds.json
+    sounds_json = {}
+    for folder in ("music", "sfx", "voice"):
+        sdir = ASSETS / "sounds" / folder
+        if sdir.exists():
+            for ogg in sorted(sdir.glob("*.ogg")):
+                key = f"{folder}.{ogg.stem}"
+                sounds_json[key] = {
+                    "subtitle": f"subtitles.{ns}.{ogg.stem}",
+                    "sounds": [{"name": f"{ns}:{folder}/{ogg.stem}", "stream": folder == "music"}]
+                }
+                lang[f"subtitles.{ns}.{ogg.stem}"] = ogg.stem.replace("_", " ").title()
+    write_json(ASSETS / "sounds.json", sounds_json)
+    write_json(ASSETS / "lang" / "en_us.json", lang)
+
+    # Java 26.3 Datapack Recipes (balanced)
+    for it in materials["crafted_materials"] + materials["weapons"]:
+        if "recipe" not in it:
+            continue
+        ings = []
+        for k, qty in it["recipe"].items():
+            for _ in range(min(qty, 9 - len(ings))):
+                ings.append(f"{ns}:{k}")
+        write_json(DATA / "recipe" / f"{it['id']}.json", {
+            "type": "minecraft:crafting_shapeless",
+            "ingredients": ings,
+            "result": {"id": f"{ns}:{it['id']}", "count": it.get("output_count", 1)}
+        })
+
+    # City block tag (used by DestructionQueue)
+    city_blocks = [f"{ns}:{b['id']}" for b in materials["structural_blocks"] if b.get("city_block")]
+    write_json(DATA / "tags" / "block" / "tokyo2_city_blocks.json", {
+        "replace": False,
+        "values": city_blocks + ["minecraft:concrete", "minecraft:stone_bricks", "minecraft:iron_block"]
+    })
+
+    print(f"Generated Java 26.3 datapack & assets: {len(all_blocks)} blocks, {len(all_items)} items, {len(sounds_json)} sounds, 2 custom dimensions (576-block height).")
+
+
+if __name__ == "__main__":
+    main()

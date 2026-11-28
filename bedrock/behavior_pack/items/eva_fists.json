@@ -1,0 +1,22 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ngtimpact:eva_fists",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ngtimpact_eva_fists",
+      "minecraft:max_stack_size": 1,
+      "minecraft:display_name": {
+        "value": "EVA Heavy Strike (Fists)"
+      },
+      "minecraft:damage": {
+        "value": 24
+      },
+      "minecraft:hand_equipped": true
+    }
+  }
+}

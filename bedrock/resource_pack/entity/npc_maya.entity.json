@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ngtimpact:npc_maya",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/npc_maya"
+      },
+      "geometry": {
+        "default": "geometry.ngtimpact.nerv_npc"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ]
+    }
+  }
+}

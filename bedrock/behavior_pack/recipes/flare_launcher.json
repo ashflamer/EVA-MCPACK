@@ -1,0 +1,23 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_flare_launcher"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      }
+    ],
+    "result": {
+      "item": "ngtimpact:flare_launcher",
+      "count": 4
+    }
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "resource_pack_name": "ngtimpact",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "ngtimpact_adam_sample": {
+      "textures": "textures/items/adam_sample"
+    },
+    "ngtimpact_lilith_sample": {
+      "textures": "textures/items/lilith_sample"
+    },
+    "ngtimpact_lilith_sample_residue": {
+      "textures": "textures/items/lilith_sample_residue"
+    },
+    "ngtimpact_empty_sample_vial": {
+      "textures": "textures/items/empty_sample_vial"
+    },
+    "ngtimpact_terminal_dogma_keycard": {
+      "textures": "textures/items/terminal_dogma_keycard"
+    },
+    "ngtimpact_seele_keycard": {
+      "textures": "textures/items/seele_keycard"
+    },
+    "ngtimpact_seele_document": {
+      "textures": "textures/items/seele_document"
+    },
+    "ngtimpact_dead_sea_scroll_fragment": {
+      "textures": "textures/items/dead_sea_scroll_fragment"
+    },
+    "ngtimpact_nerv_field_guide": {
+      "textures": "textures/items/nerv_field_guide"
+    },
+    "ngtimpact_eva_coolant_module": {
+      "textures": "textures/items/eva_coolant_module"
+    },
+    "ngtimpact_flare_launcher": {
+      "textures": "textures/items/flare_launcher"
+    },
+    "ngtimpact_angel_tissue_sample": {
+      "textures": "textures/items/angel_tissue_sample"
+    },
+    "ngtimpact_bakelite_plate": {
+      "textures": "textures/items/bakelite_plate"
+    },
+    "ngtimpact_at_shard": {
+      "textures": "textures/items/at_shard"
+    },
+    "ngtimpact_magi_circuit_fragment": {
+      "textures": "textures/items/magi_circuit_fragment"
+    },
+    "ngtimpact_soul_alloy_ingot": {
+      "textures": "textures/items/soul_alloy_ingot"
+    },
+    "ngtimpact_nervsteel_ingot": {
+      "textures": "textures/items/nervsteel_ingot"
+    },
+    "ngtimpact_crystallized_lcl": {
+      "textures": "textures/items/crystallized_lcl"
+    },
+    "ngtimpact_bakelite_composite": {
+      "textures": "textures/items/bakelite_composite"
+    },
+    "ngtimpact_at_field_emitter": {
+      "textures": "textures/items/at_field_emitter"
+    },
+    "ngtimpact_soul_matrix": {
+      "textures": "textures/items/soul_matrix"
+    },
+    "ngtimpact_eva_armor_segment": {
+      "textures": "textures/items/eva_armor_segment"
+    },
+    "ngtimpact_positron_component": {
+      "textures": "textures/items/positron_component"
+    },
+    "ngtimpact_umbilical_cable_segment": {
+      "textures": "textures/items/umbilical_cable_segment"
+    },
+    "ngtimpact_plugsuit_standard": {
+      "textures": "textures/items/plugsuit_standard"
+    },
+    "ngtimpact_plugsuit_eva01": {
+      "textures": "textures/items/plugsuit_eva01"
+    },
+    "ngtimpact_progressive_knife": {
+      "textures": "textures/items/progressive_knife"
+    },
+    "ngtimpact_pallet_rifle": {
+      "textures": "textures/items/pallet_rifle"
+    },
+    "ngtimpact_positron_rifle": {
+      "textures": "textures/items/positron_rifle"
+    },
+    "ngtimpact_at_field_blade": {
+      "textures": "textures/items/at_field_blade"
+    },
+    "ngtimpact_spear_of_longinus": {
+      "textures": "textures/items/spear_of_longinus"
+    },
+    "ngtimpact_eva_fists": {
+      "textures": "textures/items/eva_fists"
+    },
+    "ngtimpact_eva_ctrl_at_field": {
+      "textures": "textures/items/eva_ctrl_at_field"
+    },
+    "ngtimpact_eva_ctrl_primary_strike": {
+      "textures": "textures/items/eva_ctrl_primary_strike"
+    },
+    "ngtimpact_eva_ctrl_grapple": {
+      "textures": "textures/items/eva_ctrl_grapple"
+    },
+    "ngtimpact_eva_ctrl_weapon_cycle": {
+      "textures": "textures/items/eva_ctrl_weapon_cycle"
+    },
+    "ngtimpact_eva_ctrl_positron_aim": {
+      "textures": "textures/items/eva_ctrl_positron_aim"
+    },
+    "ngtimpact_eva_ctrl_cable_toggle": {
+      "textures": "textures/items/eva_ctrl_cable_toggle"
+    },
+    "ngtimpact_eva_ctrl_radio_panel": {
+      "textures": "textures/items/eva_ctrl_radio_panel"
+    },
+    "ngtimpact_eva_ctrl_eject": {
+      "textures": "textures/items/eva_ctrl_eject"
+    }
+  }
+}

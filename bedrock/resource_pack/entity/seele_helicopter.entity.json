@@ -1,0 +1,29 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ngtimpact:seele_helicopter",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/seele_helicopter"
+      },
+      "geometry": {
+        "default": "geometry.ngtimpact.seele_helicopter"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ],
+      "animations": {
+        "rotor": "animation.ngtimpact.helicopter.rotor",
+        "ctrl": "controller.animation.ngtimpact.helicopter"
+      },
+      "scripts": {
+        "animate": [
+          "ctrl"
+        ]
+      }
+    }
+  }
+}

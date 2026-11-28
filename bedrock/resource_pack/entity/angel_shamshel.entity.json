@@ -1,0 +1,29 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ngtimpact:angel_shamshel",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/angel_shamshel"
+      },
+      "geometry": {
+        "default": "geometry.ngtimpact.angel_shamshel"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ],
+      "animations": {
+        "hover": "animation.ngtimpact.angel.hover",
+        "ctrl": "controller.animation.ngtimpact.angel"
+      },
+      "scripts": {
+        "animate": [
+          "ctrl"
+        ]
+      }
+    }
+  }
+}

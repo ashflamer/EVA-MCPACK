@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ngtimpact:block/central_dogma_concrete"
+    }
+  }
+}

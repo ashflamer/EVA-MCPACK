@@ -1,0 +1,58 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "ngtimpact:eva_unit_02",
+      "is_spawnable": true,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "eva",
+          "nerv",
+          "eva_unit_02"
+        ]
+      },
+      "minecraft:health": {
+        "value": 400,
+        "max": 400
+      },
+      "minecraft:collision_box": {
+        "width": 4.2,
+        "height": 11.0
+      },
+      "minecraft:movement": {
+        "value": 0.32
+      },
+      "minecraft:physics": {
+        "has_gravity": true,
+        "has_collision": true
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:knockback_resistance": {
+        "value": 0.9
+      },
+      "minecraft:rideable": {
+        "seat_count": 1,
+        "family_types": [
+          "player"
+        ],
+        "interact_text": "Board Entry Plug",
+        "seats": [
+          {
+            "position": [
+              0.0,
+              7.92,
+              0.0
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

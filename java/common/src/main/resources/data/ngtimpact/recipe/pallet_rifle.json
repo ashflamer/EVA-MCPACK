@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:bakelite_plate",
+    "ngtimpact:bakelite_plate"
+  ],
+  "result": {
+    "id": "ngtimpact:pallet_rifle",
+    "count": 1
+  }
+}

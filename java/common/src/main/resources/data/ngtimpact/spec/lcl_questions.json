@@ -1,0 +1,313 @@
+{
+  "schema_version": "2.1.0",
+  "evaluation_rules": {
+    "questions_per_player": 5,
+    "identity_breakthrough_threshold_percent": 65,
+    "description": "ANSWER RIGHT -> BREAK FREE: Each question has 3 choices scored on self_axis (0-10), acceptance_axis (0-10), and identity_affirmation (0-100). Players whose average identity_affirmation across their 5 questions meets or exceeds 65% earn the Breakthrough to break free (True End). Players below 65% slip toward dissolution (Instrumentality End / Third Impact End), with one final desperate resolve check if teammates pull them back."
+  },
+  "standard_questions": [
+    {
+      "id": "Q01", "weight_tag": "universal",
+      "prompt": "If your memories were erased and placed in another body, would that person still be you?",
+      "choices": [
+        { "label": "Yes — identity is the choices I make right now, even carrying scars I can't name.", "self": 9, "accept": 8, "affirm": 90 },
+        { "label": "No — without the exact memories of who hurt and loved me, I cease to exist.", "self": 6, "accept": 4, "affirm": 55 },
+        { "label": "It doesn't matter; nobody is truly separate anyway.", "self": 1, "accept": 2, "affirm": 15 }
+      ]
+    },
+    {
+      "id": "Q02", "weight_tag": "universal",
+      "prompt": "You stand in a room full of allies yet feel completely unreachable. Is human connection real?",
+      "choices": [
+        { "label": "It is real precisely because crossing the gap between minds takes courage.", "self": 8, "accept": 9, "affirm": 95 },
+        { "label": "It is a fragile truce we invent to survive the silence.", "self": 6, "accept": 5, "affirm": 60 },
+        { "label": "No — every boundary is a wall we should tear down forever.", "self": 1, "accept": 2, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q03", "weight_tag": "universal",
+      "prompt": "If you could erase grief, loneliness, and fear from your life forever, would you?",
+      "choices": [
+        { "label": "No — erasing pain would erase the proof that anything ever mattered to me.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "Only the worst nights, if I could keep who I am.", "self": 6, "accept": 6, "affirm": 65 },
+        { "label": "Yes — I would give up my name just to stop hurting.", "self": 1, "accept": 1, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q04", "weight_tag": "universal",
+      "prompt": "Are you more afraid of dying, or of having lived without ever choosing for yourself?",
+      "choices": [
+        { "label": "Of never choosing for myself — I want my life to be mine, flaws included.", "self": 9, "accept": 8, "affirm": 90 },
+        { "label": "Of dying before I finish protecting what was entrusted to me.", "self": 7, "accept": 6, "affirm": 70 },
+        { "label": "Of both — I'd rather sleep in the dark where neither can reach me.", "self": 2, "accept": 1, "affirm": 15 }
+      ]
+    },
+    {
+      "id": "Q05", "weight_tag": "universal",
+      "prompt": "If the world could be made painless by erasing every trace of your existence, would you agree?",
+      "choices": [
+        { "label": "No — a painless world built on erasing people is just an empty ocean.", "self": 9, "accept": 8, "affirm": 90 },
+        { "label": "I would hesitate, because my life counts alongside theirs.", "self": 7, "accept": 7, "affirm": 75 },
+        { "label": "Yes — take my place and end the noise.", "self": 1, "accept": 2, "affirm": 15 }
+      ]
+    },
+    {
+      "id": "Q06", "weight_tag": "universal",
+      "prompt": "The pilots who fought beside you — did you trust them, or simply need their armor?",
+      "choices": [
+        { "label": "I trusted them even knowing they could fail me, because trust requires risk.", "self": 8, "accept": 9, "affirm": 90 },
+        { "label": "We survived together; maybe trust grows slowly out of shared scars.", "self": 7, "accept": 7, "affirm": 75 },
+        { "label": "Nobody can really be trusted while minds stay separate.", "self": 2, "accept": 2, "affirm": 20 }
+      ]
+    },
+    {
+      "id": "Q07", "weight_tag": "trauma_high",
+      "prompt": "You have endured cracks across your screen and silence after screaming. When does survival stop being strength?",
+      "choices": [
+        { "label": "When you forget you are allowed to ask for help and still stay yourself.", "self": 8, "accept": 9, "affirm": 95 },
+        { "label": "Survival is never wasted as long as I keep standing up.", "self": 8, "accept": 6, "affirm": 75 },
+        { "label": "It was never strength — I was just too stubborn to dissolve.", "self": 2, "accept": 2, "affirm": 20 }
+      ]
+    },
+    {
+      "id": "Q08", "weight_tag": "kaworu_high",
+      "prompt": "You spoke gently with someone who stood on the other side of humanity's fate. Can caring for someone you must lose still be love?",
+      "choices": [
+        { "label": "Yes — brevity does not make kindness a lie.", "self": 8, "accept": 10, "affirm": 95 },
+        { "label": "It hurts too much to name it, yet I don't regret meeting them.", "self": 7, "accept": 7, "affirm": 75 },
+        { "label": "No — caring only sharpens the blade when they leave.", "self": 2, "accept": 2, "affirm": 20 }
+      ]
+    },
+    {
+      "id": "Q09", "weight_tag": "dummy_option_a",
+      "prompt": "You authorized the Dummy System because the telemetry demanded it. When does efficiency become cruelty?",
+      "choices": [
+        { "label": "The moment we treat a living person as a rounding error — I have to own that mistake.", "self": 9, "accept": 9, "affirm": 90 },
+        { "label": "War leaves no clean hands, only choices we must live with.", "self": 6, "accept": 6, "affirm": 65 },
+        { "label": "Cruelty disappears once everyone merges into one mind.", "self": 1, "accept": 2, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q10", "weight_tag": "dummy_option_b",
+      "prompt": "You refused the easy override and bled for the harder path. Would you still choose it if you had lost?",
+      "choices": [
+        { "label": "Yes — how we fight defines whether the world we save is worth living in.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "I don't know, but I couldn't look away while a machine did my dirty work.", "self": 8, "accept": 7, "affirm": 80 },
+        { "label": "Maybe it was foolish pride; surrendering is quieter.", "self": 2, "accept": 2, "affirm": 20 }
+      ]
+    },
+    {
+      "id": "Q11", "weight_tag": "city_builder",
+      "prompt": "You rebuilt Tokyo-2 block by block knowing another Angel would smash it. Why build what can break?",
+      "choices": [
+        { "label": "Because shelter matters today, even in a world that refuses to stay unbroken.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "To prove to myself that my hands can make something, not only destroy.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "Habit — in the end every wall turns to dust.", "self": 2, "accept": 3, "affirm": 25 }
+      ]
+    },
+    {
+      "id": "Q12", "weight_tag": "oversync",
+      "prompt": "At 300% sync, the border between your pulse and the EVA blurred. Did you want to stay inside that power?",
+      "choices": [
+        { "label": "It tempted me, but I am a person, not a weapon.", "self": 9, "accept": 8, "affirm": 90 },
+        { "label": "Only long enough to protect the people behind me.", "self": 7, "accept": 7, "affirm": 75 },
+        { "label": "Yes — being vast and numb was better than being small.", "self": 1, "accept": 2, "affirm": 15 }
+      ]
+    },
+    {
+      "id": "Q13", "weight_tag": "universal",
+      "prompt": "What is an A.T. Field to you now — a shield that saves you, or a cage that isolates you?",
+      "choices": [
+        { "label": "Both — it is the outline that lets me say 'here I am' and still reach out.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "A necessary armor until I learn who I can lower it for.", "self": 7, "accept": 7, "affirm": 75 },
+        { "label": "Only a cage; melt it away.", "self": 1, "accept": 1, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q14", "weight_tag": "universal",
+      "prompt": "When nobody is giving you orders from the bridge, who are you?",
+      "choices": [
+        { "label": "Someone still learning what I want to build once the sirens stop.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "A tired survivor trying to remember ordinary mornings.", "self": 7, "accept": 7, "affirm": 75 },
+        { "label": "Nothing at all — without a mission I vanish.", "self": 1, "accept": 2, "affirm": 15 }
+      ]
+    },
+    {
+      "id": "Q15", "weight_tag": "universal",
+      "prompt": "Why did you pilot the giant?",
+      "choices": [
+        { "label": "Because someone had to stand between the sky and the people below, and I chose to stay.", "self": 9, "accept": 8, "affirm": 90 },
+        { "label": "At first because I was told to; by the end, because I wanted to see tomorrow.", "self": 8, "accept": 9, "affirm": 90 },
+        { "label": "Because nobody needed me outside the entry plug.", "self": 2, "accept": 2, "affirm": 20 }
+      ]
+    },
+    {
+      "id": "Q16", "weight_tag": "universal",
+      "prompt": "If someone hates you for what you could not save, can you still forgive yourself?",
+      "choices": [
+        { "label": "Forgiveness is hard, but carrying responsibility is better than disappearing.", "self": 8, "accept": 9, "affirm": 90 },
+        { "label": "I don't know yet — I need time in the real world to earn it.", "self": 7, "accept": 8, "affirm": 80 },
+        { "label": "No — if they hate me, I don't deserve a separate body.", "self": 1, "accept": 1, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q17", "weight_tag": "universal",
+      "prompt": "In the silence between battles, what frightened you more: the Angels, or your own thoughts?",
+      "choices": [
+        { "label": "My own thoughts — and facing them is the only battle that truly frees me.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "Both, yet neither gets to decide who I become.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "My thoughts — please quiet them forever.", "self": 1, "accept": 1, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q18", "weight_tag": "universal",
+      "prompt": "If tomorrow is ordinary, cold, and imperfect — no glory, no prophecy — do you still want it?",
+      "choices": [
+        { "label": "More than anything. An ordinary morning is what we fought for.", "self": 9, "accept": 10, "affirm": 95 },
+        { "label": "Yes, even if it feels strange after so much red sky.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "No — ordinary life is just slow disappointment.", "self": 2, "accept": 2, "affirm": 20 }
+      ]
+    },
+    {
+      "id": "Q19", "weight_tag": "universal",
+      "prompt": "Can two people ever truly understand each other?",
+      "choices": [
+        { "label": "Never completely — and trying anyway is what makes conversation sacred.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "Enough to stand side by side when it counts.", "self": 7, "accept": 8, "affirm": 80 },
+        { "label": "Only when all minds merge into one sea.", "self": 1, "accept": 2, "affirm": 15 }
+      ]
+    },
+    {
+      "id": "Q20", "weight_tag": "universal",
+      "prompt": "When you look at the version of yourself from Antarctica — before the water turned red — what do you say?",
+      "choices": [
+        { "label": "We made mistakes we couldn't foresee, and we will still rebuild what comes next.", "self": 9, "accept": 9, "affirm": 90 },
+        { "label": "I wish I could warn you, yet I won't abandon where we ended up.", "self": 7, "accept": 8, "affirm": 80 },
+        { "label": "I wish we had never woken up from the ice.", "self": 1, "accept": 1, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q21", "weight_tag": "universal",
+      "prompt": "You watched Units 00 and 02 fall before the sky opened. Does defeat mean their fight was meaningless?",
+      "choices": [
+        { "label": "Never — they bought the seconds that made a choice possible.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "It hurts terribly, and remembering them is my duty now.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "If everything ends in loss, fighting was pointless.", "self": 1, "accept": 2, "affirm": 15 }
+      ]
+    },
+    {
+      "id": "Q22", "weight_tag": "universal",
+      "prompt": "What do you owe the people who didn't make it to the shore?",
+      "choices": [
+        { "label": "To live honestly in the world they protected, not to vanish in guilt.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "To remember their names when the sirens fade.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "To join them in the quiet.", "self": 1, "accept": 2, "affirm": 15 }
+      ]
+    },
+    {
+      "id": "Q23", "weight_tag": "universal",
+      "prompt": "Is loneliness a flaw in humanity, or the price of having a heart of your own?",
+      "choices": [
+        { "label": "The price of having a heart of my own — and a price I'm willing to pay.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "It aches, yet it teaches me to treasure warmth when I find it.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "A design flaw that Instrumentality corrects.", "self": 1, "accept": 1, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q24", "weight_tag": "universal",
+      "prompt": "If you return, you will be misunderstood again, hurt again, tired again. Why walk back into the rain?",
+      "choices": [
+        { "label": "Because joy, music, and real hands to hold only exist out there in the rain.", "self": 9, "accept": 10, "affirm": 95 },
+        { "label": "Because even a bruised reality is better than an artificial dream.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "I can't face the rain anymore.", "self": 1, "accept": 1, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q25", "weight_tag": "universal",
+      "prompt": "Who holds the right to decide humanity's next form — SEELE, the Angels, or ordinary flawed people?",
+      "choices": [
+        { "label": "Every single person, one messy choice at a time.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "Nobody gets to force a single answer onto billions of souls.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "Anyone who can finally stop the conflict.", "self": 2, "accept": 2, "affirm": 20 }
+      ]
+    },
+    {
+      "id": "Q26", "weight_tag": "universal",
+      "prompt": "When you surrendered your Sync Rate to forge the Spear, what remained when the meter read zero?",
+      "choices": [
+        { "label": "Me — the pilot beneath the numbers.", "self": 10, "accept": 9, "affirm": 95 },
+        { "label": "A quieter strength that didn't depend on a machine.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "Just emptiness.", "self": 1, "accept": 2, "affirm": 15 }
+      ]
+    },
+    {
+      "id": "Q27", "weight_tag": "universal",
+      "prompt": "Do you believe you are worthy of existing even when you are not useful to anyone?",
+      "choices": [
+        { "label": "Yes — my existence is not a debt I have to pay off in combat.", "self": 10, "accept": 9, "affirm": 95 },
+        { "label": "I struggle to believe it, but I want to learn how.", "self": 7, "accept": 8, "affirm": 80 },
+        { "label": "No — if I'm not needed, I shouldn't take up space.", "self": 1, "accept": 1, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q28", "weight_tag": "universal",
+      "prompt": "What sound do you want to hear first if this black void cracks open?",
+      "choices": [
+        { "label": "The voices of my friends arguing over what to rebuild first.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "Wind over real water, with no klaxons anywhere.", "self": 8, "accept": 9, "affirm": 85 },
+        { "label": "Nothing at all — keep the silence.", "self": 1, "accept": 1, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q29", "weight_tag": "universal",
+      "prompt": "If your reflection in the water looks broken, do you shatter the mirror or keep looking?",
+      "choices": [
+        { "label": "Keep looking — I can't heal what I refuse to see.", "self": 9, "accept": 9, "affirm": 95 },
+        { "label": "Take a breath and accept that scars are part of my face now.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "Sink beneath the water so there is no reflection left.", "self": 1, "accept": 1, "affirm": 10 }
+      ]
+    },
+    {
+      "id": "Q30", "weight_tag": "universal",
+      "prompt": "One final truth before the dark decides: do you choose to remain yourself?",
+      "choices": [
+        { "label": "Yes. I am myself — bounded, imperfect, and alive.", "self": 10, "accept": 10, "affirm": 100 },
+        { "label": "I am afraid, yet I still reach for my own name.", "self": 8, "accept": 8, "affirm": 85 },
+        { "label": "No. Let the borders dissolve.", "self": 0, "accept": 1, "affirm": 0 }
+      ]
+    }
+  ],
+  "ng_plus_questions": [
+    { "id": "NG01", "prompt": "You came back for a second cycle knowing how Units 00 and 02 fall. Is repetition hope or obsession?", "choices": [ { "label": "Hope — every cycle lets us meet pain with clearer eyes.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "A promise to carry everyone further than before.", "self": 8, "accept": 7, "affirm": 80 }, { "label": "Obsession — I don't know how to leave the war behind.", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG02", "prompt": "Knowing the Angels learn from your habits, what part of yourself still refuses to change?", "choices": [ { "label": "My refusal to abandon the people beside me.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "My fear of failing them when the sky opens.", "self": 7, "accept": 7, "affirm": 75 }, { "label": "Nothing — I am hollow beneath the armor.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG03", "prompt": "If time looped forever in Antarctica, would you still open the chamber?", "choices": [ { "label": "No — wisdom means refusing pride dressed as destiny.", "self": 9, "accept": 9, "affirm": 90 }, { "label": "Even if it happened anyway, I would face the aftermath honestly.", "self": 8, "accept": 8, "affirm": 80 }, { "label": "Let the loop swallow everything.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG04", "prompt": "You knew Kaworu earlier this time, yet the end still came. Was more time a gift or a curse?", "choices": [ { "label": "A gift — grief is only the shadow cast by real warmth.", "self": 9, "accept": 10, "affirm": 95 }, { "label": "Both, and I would still sit beside him again.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "A curse — knowing earlier only doubled the wound.", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG05", "prompt": "SEELE started at Scenario 5, stealing your quiet days. What survives when time is taken from you?", "choices": [ { "label": "The clarity of what truly matters right now.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "The bonds forged under pressure.", "self": 8, "accept": 8, "affirm": 80 }, { "label": "Only exhaustion.", "self": 1, "accept": 1, "affirm": 15 } ] },
+    { "id": "NG06", "prompt": "If your Trauma Tier reached 5 and every glass edge fractured, why did you not eject for good?", "choices": [ { "label": "Because broken glass still lets light through.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "Because someone still needed a shield in Tokyo-2.", "self": 8, "accept": 7, "affirm": 80 }, { "label": "Because I forgot what life outside the plug looks like.", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG07", "prompt": "When the Voice asks whether you exist, are you answering the Voice — or convincing yourself?", "choices": [ { "label": "Convincing myself — and choosing to believe my own answer.", "self": 10, "accept": 9, "affirm": 95 }, { "label": "Both; certainty is something we practice daily.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "Neither — I am only reciting words.", "self": 1, "accept": 1, "affirm": 15 } ] },
+    { "id": "NG08", "prompt": "Is mercy for an enemy weakness or the highest proof of humanity?", "choices": [ { "label": "Proof that power didn't erase our conscience.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "A line we draw so we recognize ourselves after victory.", "self": 8, "accept": 8, "affirm": 80 }, { "label": "A luxury the weak can't afford.", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG09", "prompt": "If everyone else chose the Ocean and only you stepped onto the dawn shore, would you still go?", "choices": [ { "label": "Yes — and I would keep a lantern lit in case anyone wants to return.", "self": 10, "accept": 9, "affirm": 95 }, { "label": "It would be terrifying, yet one living voice still matters.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "No — alone on the shore is worse than dissolving.", "self": 1, "accept": 2, "affirm": 15 } ] },
+    { "id": "NG10", "prompt": "Do you fear being forgotten more than being misunderstood?", "choices": [ { "label": "Neither defines my worth; living sincerely does.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "Being misunderstood hurts, yet I can keep speaking.", "self": 8, "accept": 8, "affirm": 80 }, { "label": "I want to be forgotten completely.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG11", "prompt": "If the MAGI voted two against one that you should dissolve, would you obey the math?", "choices": [ { "label": "Never — a human soul is not a majority vote.", "self": 10, "accept": 9, "affirm": 95 }, { "label": "Machines measure odds, not meaning.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "If the logic is absolute, maybe they are right.", "self": 1, "accept": 2, "affirm": 15 } ] },
+    { "id": "NG12", "prompt": "What part of the old world before Second Impact do you miss most, even if you never saw it?", "choices": [ { "label": "A blue sky with ordinary clouds and unafraid children.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "The chance to build without sirens in the background.", "self": 8, "accept": 8, "affirm": 80 }, { "label": "Nothing — the old world deserved to end.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG13", "prompt": "When Unit 01 moved at zero power, did you feel protected or possessed?", "choices": [ { "label": "Protected — and reminded that love outlives batteries.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "Both, which taught me to stay awake inside the link.", "self": 8, "accept": 8, "affirm": 80 }, { "label": "Possessed — I was never really in control.", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG14", "prompt": "Can guilt ever build anything, or only corrode?", "choices": [ { "label": "When faced honestly, guilt becomes care and accountability.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "It reminds us not to repeat the same cold choice.", "self": 8, "accept": 8, "affirm": 80 }, { "label": "It only rots until nothing is left.", "self": 1, "accept": 1, "affirm": 15 } ] },
+    { "id": "NG15", "prompt": "If your closest ally begged you to stay in the LCL Void with them, what would you answer?", "choices": [ { "label": "I love you too much to trap either of us in a dream — come back to the shore with me.", "self": 9, "accept": 10, "affirm": 95 }, { "label": "I will hold your hand, but I must walk toward the dawn.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "I'll stay with you in the dark forever.", "self": 1, "accept": 2, "affirm": 15 } ] },
+    { "id": "NG16", "prompt": "What makes a promise real when the sky itself can crack?", "choices": [ { "label": "Keeping it in the small moments while we breathe.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "Choosing honesty even when we can't guarantee tomorrow.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "Nothing — promises are comforting lies.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG17", "prompt": "Why does the heartbeat speed up when your Sync Rate was high?", "choices": [ { "label": "Because I was fighting with everything I had to stay anchored in myself.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "Because fear and courage share the exact same pulse.", "self": 8, "accept": 9, "affirm": 85 }, { "label": "Because I was already losing my mind to the signal.", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG18", "prompt": "If the Spear of Longinus could pierce one truth in your own heart, what would it break?", "choices": [ { "label": "The lie that I have to carry every burden alone.", "self": 9, "accept": 10, "affirm": 95 }, { "label": "The habit of hiding behind duty.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "The illusion that I want to survive.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG19", "prompt": "Why do humans build memorials over craters?", "choices": [ { "label": "So loss becomes a promise to cherish who is still here.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "To mark that we endured and refused to forget.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "Because we are addicted to our own grief.", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG20", "prompt": "Is hope rational in a post-Impact world?",
+      "choices": [ { "label": "Hope isn't a spreadsheet — it's a decision to act as if tomorrow can be kinder.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "Rational or not, it is the only engine that keeps Tokyo-2 standing.", "self": 8, "accept": 8, "affirm": 80 }, { "label": "No — hope only delays the inevitable collapse.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG21", "prompt": "What if the person you are protecting doesn't know your name?", "choices": [ { "label": "Their life still matters just as much as mine.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "Protection shouldn't demand applause.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "Then why bleed for strangers?", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG22", "prompt": "When the red ocean reflects the moon, do you see an ending or a coastline?", "choices": [ { "label": "A coastline — even scarred oceans eventually meet land.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "A reminder of how far we've already swum.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "An ending waiting to swallow the shore.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG23", "prompt": "Could you lay down the Progressive Knife if peace arrived tomorrow?", "choices": [ { "label": "Gladly — weapons are meant to become obsolete.", "self": 9, "accept": 10, "affirm": 95 }, { "label": "My hands might shake at first, yet I want to learn peace.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "No — fighting is the only language I speak now.", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG24", "prompt": "What separates courage from numbness?", "choices": [ { "label": "Courage feels every ounce of fear and still steps forward for love.", "self": 9, "accept": 10, "affirm": 95 }, { "label": "Caring about the outcome even when it hurts.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "Nothing — both just keep walking until they break.", "self": 1, "accept": 2, "affirm": 15 } ] },
+    { "id": "NG25", "prompt": "If your story were locked inside a Classified Archive, what single sentence would you leave at the bottom?", "choices": [ { "label": "We were afraid, we were imperfect, and we chose to live anyway.", "self": 10, "accept": 10, "affirm": 95 }, { "label": "Remember Tokyo-2, and build gentler things than we had to.", "self": 8, "accept": 9, "affirm": 85 }, { "label": "Do not open this file.", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG26", "prompt": "When you hear static on the radio and nobody answers, what keeps you transmitting?", "choices": [ { "label": "The belief that someone on the other end might still be listening.", "self": 9, "accept": 9, "affirm": 95 }, { "label": "Refusing to let silence have the final word.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "Nothing — I switch the radio off.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG27", "prompt": "Is it selfish to want to live when others fell so you could stand here?", "choices": [ { "label": "No — living fully is the truest way to honor their sacrifice.", "self": 9, "accept": 10, "affirm": 95 }, { "label": "It feels heavy, yet throwing away the life they saved would be worse.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "Yes — I shouldn't be the one left standing.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG28", "prompt": "If the S2-Engine offers endless power without a tether, why keep the Umbilical Cable at all?", "choices": [ { "label": "Because needing others is not a weakness; tethers keep us human.", "self": 9, "accept": 10, "affirm": 95 }, { "label": "Limits remind us who we are fighting for.", "self": 8, "accept": 8, "affirm": 85 }, { "label": "Cut every tether — dependence only gets you killed.", "self": 2, "accept": 2, "affirm": 20 } ] },
+    { "id": "NG29", "prompt": "You already know the dawn awaits past this darkness. Why did you listen to my questions again?", "choices": [ { "label": "Because choosing life is not a one-time victory; you choose it every day.", "self": 10, "accept": 10, "affirm": 100 }, { "label": "To see if my answer grew kinder the second time around.", "self": 8, "accept": 9, "affirm": 85 }, { "label": "Because I'm not sure I want the dawn this time.", "self": 1, "accept": 1, "affirm": 10 } ] },
+    { "id": "NG30", "prompt": "Final NG+ Reckoning: Knowing every scar ahead, do you claim your own name once more?", "choices": [ { "label": "Yes — I already knew the answer. I choose to live.", "self": 10, "accept": 10, "affirm": 100 }, { "label": "With every fracture still visible, yes.", "self": 9, "accept": 9, "affirm": 90 }, { "label": "No — close the book.", "self": 0, "accept": 0, "affirm": 0 } ] }
+  ]
+}

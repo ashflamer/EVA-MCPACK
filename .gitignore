@@ -1,0 +1,9 @@
+.gradle/
+java/.gradle/
+java/build/
+java/*/build/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/

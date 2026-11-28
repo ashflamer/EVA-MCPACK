@@ -1,0 +1,50 @@
+{
+  "format_version": "1.10.0",
+  "animation_controllers": {
+    "controller.animation.ngtimpact.eva": {
+      "initial_state": "idle",
+      "states": {
+        "idle": {
+          "animations": [
+            "idle"
+          ],
+          "transitions": [
+            {
+              "walk": "query.ground_speed > 0.1"
+            }
+          ]
+        },
+        "walk": {
+          "animations": [
+            "walk"
+          ],
+          "transitions": [
+            {
+              "idle": "query.ground_speed <= 0.1"
+            }
+          ]
+        }
+      }
+    },
+    "controller.animation.ngtimpact.angel": {
+      "initial_state": "hover",
+      "states": {
+        "hover": {
+          "animations": [
+            "hover"
+          ]
+        }
+      }
+    },
+    "controller.animation.ngtimpact.helicopter": {
+      "initial_state": "fly",
+      "states": {
+        "fly": {
+          "animations": [
+            "rotor"
+          ]
+        }
+      }
+    }
+  }
+}

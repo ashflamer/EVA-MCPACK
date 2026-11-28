@@ -1,0 +1,72 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.ngtimpact.angel_sahaquiel",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 18,
+        "visible_bounds_height": 18,
+        "visible_bounds_offset": [
+          0,
+          8,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            36,
+            0
+          ]
+        },
+        {
+          "name": "orbital_disc",
+          "parent": "root",
+          "pivot": [
+            0,
+            36,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -36,
+                30,
+                -18
+              ],
+              "size": [
+                72,
+                12,
+                36
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -12,
+                24,
+                -12
+              ],
+              "size": [
+                24,
+                12,
+                24
+              ],
+              "uv": [
+                20,
+                24
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

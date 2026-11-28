@@ -1,0 +1,25 @@
+{
+  "format_version": "1.26.60",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "item",
+          "name": "ngtimpact:core_fragment_block",
+          "weight": 1
+        },
+        {
+          "type": "item",
+          "name": "ngtimpact:angel_tissue_sample",
+          "weight": 2
+        },
+        {
+          "type": "item",
+          "name": "ngtimpact:angel_membrane",
+          "weight": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": "2.1.0",
+  "rendering_modes": {
+    "java": "3D camera rig mixin + custom HUD letterbox/fade overlay with accessibility toggles",
+    "bedrock": "Native player.camera.setCamera API choreography + fade/title/subtitle chains + accessibility guards"
+  },
+  "cutscenes": [
+    { "id": "CS-01", "name": "Second Impact Prologue & Collapse", "trigger": "Act 0 Antarctica Adam's Egg activation", "duration_sec": 28, "camera": "overhead_lab_shake_to_white", "flash_safe_alt": "smooth_crimson_fade", "bgm": "bgm_01_wasteland" },
+    { "id": "CS-02", "name": "Geofront First Descent", "trigger": "First entry into Geofront cavern", "duration_sec": 14, "camera": "sweeping_orbit_central_dogma", "bgm": "bgm_02_geofront" },
+    { "id": "CS-03", "name": "NERV HQ Power Restoration", "trigger": "Geofront power grid restored", "duration_sec": 12, "camera": "command_bridge_pan", "bgm": "bgm_02_geofront" },
+    { "id": "CS-04", "name": "Pattern Blue — Angel Arrival", "trigger": "Angel spawn (customized per Angel silhouette/vector)", "duration_sec": 9, "camera": "low_angle_angel_reveal", "bgm": "bgm_03_angel_approach" },
+    { "id": "CS-05", "name": "Target Neutralized", "trigger": "Angel core shattered", "duration_sec": 8, "camera": "core_shatter_slow_orbit", "bgm": "bgm_05_boarding" },
+    { "id": "CS-06", "name": "EVA Creation Chamber Ignition", "trigger": "EVA assembly complete inside 32x32x64 hangar", "duration_sec": 12, "camera": "vertical_hangar_reveal", "bgm": "bgm_05_boarding" },
+    { "id": "CS-07", "name": "Entry Plug LCL Immersion", "trigger": "First EVA boarding", "duration_sec": 10, "camera": "cockpit_first_person_fill", "bgm": "bgm_05_boarding" },
+    { "id": "CS-08", "name": "Terminal Dogma — Lilith Resonance", "trigger": "Lilith Sample extracted via Empty Sample Vial", "duration_sec": 12, "camera": "crucifix_zoom_slow", "flash_safe_alt": "soft_violet_fade", "bgm": "bgm_08_lcl_void" },
+    { "id": "CS-09", "name": "Unit 01 Unpowered Activation", "trigger": "Lilith pilot Tier-4 unpowered emergency activation", "duration_sec": 16, "camera": "eva01_eye_ignition_orbit", "bgm": "bgm_06_berserk" },
+    { "id": "CS-10", "name": "Medical Bay Awakening (Hospital)", "trigger": "Lilith emergency slot / Angel 9 aftermath", "duration_sec": 20, "camera": "ceiling_first_person_bed", "bgm": "bgm_12_hospital" },
+    { "id": "CS-11", "name": "Kaworu Arrival (Optional Act 3 Interlude)", "trigger": "Act 3 interlude start", "duration_sec": 12, "camera": "shoreline_profile_pan", "bgm": "bgm_07_kaworu" },
+    { "id": "CS-12", "name": "SEELE Helicopter Breach Alert", "trigger": "First SEELE patrol detected", "duration_sec": 8, "camera": "skyline_rotor_track", "bgm": "bgm_16_seele" },
+    { "id": "CS-13", "name": "Final Assault Phase 1 — Units 00 & 02 Fall", "trigger": "MP-EVA S2 Squadron overwhelms Eva-00 and Eva-02", "duration_sec": 18, "camera": "battlefield_wide_descent", "bgm": "bgm_04_combat" },
+    { "id": "CS-14", "name": "Final Assault Phase 2 — Unit 01 Suspended Ascension", "trigger": "Eva-01 launches last, rises suspended in air encircled by S2 EVAs", "duration_sec": 22, "camera": "spiral_ascent_sky_canopy", "bgm": "bgm_16_seele" },
+    { "id": "CS-15", "name": "LCL Void Entry — Pure Darkness", "trigger": "Transition into pitch-black LCL Void", "duration_sec": 10, "camera": "static_black_void", "bgm": "bgm_08_lcl_void" },
+    { "id": "CS-16", "name": "The Voice of Instrumentality (5 Questions)", "trigger": "Psychological interrogation inside pitch-black void", "duration_sec": 60, "camera": "static_black_void", "bgm": "bgm_09_questions" },
+    { "id": "CS-17", "name": "Breaking Free — Identity Affirmed", "trigger": "Player passes Identity Threshold (answers right)", "duration_sec": 14, "camera": "void_crack_to_dawn_shore", "flash_safe_alt": "warm_sunrise_fade", "bgm": "bgm_10_breaking_free" },
+    { "id": "CS-18", "name": "True End — Congratulations & Credits", "trigger": "Ending A triggered", "duration_sec": 35, "camera": "tokyo2_dawn_coastline", "bgm": "bgm_11_credits" },
+    { "id": "CS-19", "name": "Instrumentality End — The Ocean", "trigger": "Ending B triggered (partial return / partial dissolution)", "duration_sec": 28, "camera": "calm_horizon_fade", "bgm": "bgm_13_instrumentality" },
+    { "id": "CS-20", "name": "Third Impact End — The World Unmade", "trigger": "Ending C triggered (all dissolve or city <20% or defeat)", "duration_sec": 30, "camera": "dissolving_sky_reverse_credits", "bgm": "bgm_14_third_impact_rev" },
+    { "id": "CS-21", "name": "Sync Sacrifice — Forging Longinus", "trigger": "Lilith pilot sacrifices Sync Rate to 0%", "duration_sec": 12, "camera": "magi_chamber_golden_shimmer", "flash_safe_alt": "amber_pulse_fade", "bgm": "bgm_10_breaking_free" },
+    { "id": "CS-22", "name": "Sahaquiel Intercepted — Tokyo-2 Cheers", "trigger": "Angel 8 defeated before crater impact", "duration_sec": 12, "camera": "city_skyline_sunrise_sweep", "bgm": "bgm_10_breaking_free" },
+    { "id": "CS-23", "name": "Angel 9 — Option A: Dummy System Override", "trigger": "Unanimous vote to activate Dummy System", "duration_sec": 24, "camera": "rigid_robotic_telemetry_cam", "bgm": "bgm_06_berserk" },
+    { "id": "CS-24", "name": "Angel 9 — Option B: The Harder Path", "trigger": "Manual victory after refusing Dummy System", "duration_sec": 12, "camera": "bridge_ritsuko_closeup", "bgm": "bgm_12_hospital" },
+    { "id": "CS-25", "name": "NG+ Secret Ending — Already Known", "trigger": "NG+ all Bonds 80+, Trauma 5, answers right under 60s", "duration_sec": 24, "camera": "starlight_dawn_pan", "bgm": "bgm_11_credits" },
+    { "id": "CS-E01_TO_E10", "name": "Per-Angel Emergency Cutscene Slots (Lilith Pilot)", "trigger": "Unit 01 Lilith Pilot critical hit during any Angel 1-10 encounter", "duration_sec": 15, "camera": "black_screen_to_hospital_bed", "bgm": "bgm_12_hospital", "note": "Parameterized slot per Angel (CS-E01 through CS-E10) with Angel-specific Misato/Ritsuko wake-up line." }
+  ]
+}

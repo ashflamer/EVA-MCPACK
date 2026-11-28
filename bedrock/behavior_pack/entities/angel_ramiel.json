@@ -1,0 +1,45 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "ngtimpact:angel_ramiel",
+      "is_spawnable": true,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "angel",
+          "monster",
+          "ramiel"
+        ]
+      },
+      "minecraft:health": {
+        "value": 980,
+        "max": 980
+      },
+      "minecraft:collision_box": {
+        "width": 5.5,
+        "height": 13.0
+      },
+      "minecraft:movement": {
+        "value": 0.32
+      },
+      "minecraft:physics": {
+        "has_gravity": true,
+        "has_collision": true
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:knockback_resistance": {
+        "value": 0.9
+      },
+      "minecraft:loot": {
+        "table": "loot_tables/entities/angel_ramiel.json"
+      }
+    }
+  }
+}

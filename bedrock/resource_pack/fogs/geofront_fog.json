@@ -1,0 +1,16 @@
+{
+  "format_version": "1.16.100",
+  "minecraft:fog_settings": {
+    "description": {
+      "identifier": "ngtimpact:geofront_fog"
+    },
+    "distance": {
+      "air": {
+        "fog_start": 48.0,
+        "fog_end": 220.0,
+        "fog_color": "#133A2A",
+        "render_distance_type": "fixed"
+      }
+    }
+  }
+}

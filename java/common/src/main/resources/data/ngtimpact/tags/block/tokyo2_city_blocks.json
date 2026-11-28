@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "ngtimpact:nerv_plating",
+    "ngtimpact:central_dogma_concrete",
+    "ngtimpact:armor_plating_block",
+    "minecraft:concrete",
+    "minecraft:stone_bricks",
+    "minecraft:iron_block"
+  ]
+}

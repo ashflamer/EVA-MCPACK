@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ngtimpact:block/monolith_display"
+    }
+  }
+}

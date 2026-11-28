@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ngtimpact:npc_makoto",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/npc_makoto"
+      },
+      "geometry": {
+        "default": "geometry.ngtimpact.nerv_npc"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ]
+    }
+  }
+}

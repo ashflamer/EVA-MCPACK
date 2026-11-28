@@ -1,0 +1,382 @@
+{
+  "schema_version": "2.1.0",
+  "ores": [
+    {
+      "id": "bakelite_ore",
+      "name": "Bakelite Ore",
+      "min_y": -10,
+      "max_y": 48,
+      "vein_size": 8,
+      "veins_per_chunk": 10,
+      "drop": "bakelite_plate",
+      "drop_min": 1,
+      "drop_max": 2,
+      "color_primary": "#3A3D42",
+      "color_accent": "#E6ECEF",
+      "use": "EVA armor plating and structural seals"
+    },
+    {
+      "id": "at_crystal_ore",
+      "name": "A.T. Crystal",
+      "min_y": -48,
+      "max_y": 16,
+      "vein_size": 5,
+      "veins_per_chunk": 7,
+      "drop": "at_shard",
+      "drop_min": 1,
+      "drop_max": 2,
+      "color_primary": "#1A1822",
+      "color_accent": "#FFD700",
+      "use": "A.T. Field generators and EVA core stabilizers"
+    },
+    {
+      "id": "magi_mineral_ore",
+      "name": "Magi Mineral",
+      "min_y": -72,
+      "max_y": -16,
+      "vein_size": 6,
+      "veins_per_chunk": 7,
+      "drop": "magi_circuit_fragment",
+      "drop_min": 1,
+      "drop_max": 2,
+      "color_primary": "#0D2B38",
+      "color_accent": "#00BFFF",
+      "use": "MAGI supercomputer logic and research stations"
+    },
+    {
+      "id": "soul_alloy_ore",
+      "name": "Soul Alloy Deposit",
+      "min_y": -96,
+      "max_y": -36,
+      "vein_size": 5,
+      "veins_per_chunk": 6,
+      "drop": "soul_alloy_ingot",
+      "drop_min": 1,
+      "drop_max": 1,
+      "color_primary": "#3D2B35",
+      "color_accent": "#F4C2D7",
+      "use": "EVA core housing and neural matrix containment"
+    },
+    {
+      "id": "nervsteel_ore",
+      "name": "NervSteel Vein",
+      "min_y": -60,
+      "max_y": 24,
+      "vein_size": 9,
+      "veins_per_chunk": 12,
+      "drop": "nervsteel_ingot",
+      "drop_min": 1,
+      "drop_max": 2,
+      "color_primary": "#262B34",
+      "color_accent": "#5A7D9A",
+      "use": "EVA endoskeleton frames and reinforced bunkers"
+    },
+    {
+      "id": "lcl_mineral_ore",
+      "name": "LCL Mineral",
+      "min_y": -112,
+      "max_y": -52,
+      "vein_size": 6,
+      "veins_per_chunk": 7,
+      "drop": "crystallized_lcl",
+      "drop_min": 1,
+      "drop_max": 3,
+      "color_primary": "#382214",
+      "color_accent": "#FF7518",
+      "use": "LCL tanks, immersion fluid, and umbilical conduits"
+    },
+    {
+      "id": "adam_excavation_trace",
+      "name": "Deep Adam Trace Deposit",
+      "min_y": -148,
+      "max_y": -96,
+      "vein_size": 3,
+      "veins_per_chunk": 2,
+      "drop": "adam_sample",
+      "drop_min": 1,
+      "drop_max": 1,
+      "color_primary": "#1E1C24",
+      "color_accent": "#FFF2B2",
+      "use": "Supplementary biological samples alongside Antarctic Lab samples (balanced: 14 total needed across all units)"
+    }
+  ],
+  "unique_story_items": [
+    {
+      "id": "adam_sample",
+      "name": "Adam Biological Sample",
+      "color": "#FFF2B2",
+      "source": "Antarctica Prologue Lab Cache + Deep Adam Trace Deposits + Angel Tissue Research",
+      "stack_size": 16
+    },
+    {
+      "id": "lilith_sample",
+      "name": "Lilith Sample Vial",
+      "color": "#E6D0FF",
+      "source": "Collected directly from Lilith entity in Terminal Dogma using Empty Sample Vial (never a mineable ore)",
+      "stack_size": 1
+    },
+    {
+      "id": "lilith_sample_residue",
+      "name": "Lilith Sample Residue",
+      "color": "#C9A0FF",
+      "source": "Retained by the Chosen Pilot after assembling Eva Unit 01; consumed during Sync Sacrifice",
+      "stack_size": 1
+    },
+    {
+      "id": "empty_sample_vial",
+      "name": "Empty Sample Vial",
+      "color": "#D6F5FF",
+      "source": "Crafted for biological extraction from Lilith or Angel remains",
+      "stack_size": 16
+    },
+    {
+      "id": "terminal_dogma_keycard",
+      "name": "Terminal Dogma Keycard (Level 4)",
+      "color": "#1E90FF",
+      "source": "Craftable after MAGI Level 4 Clearance research",
+      "stack_size": 1
+    },
+    {
+      "id": "seele_keycard",
+      "name": "SEELE Encrypted Keycard",
+      "color": "#8B0000",
+      "source": "Dropped by intercepted SEELE Patrol Helicopters",
+      "stack_size": 4
+    },
+    {
+      "id": "seele_document",
+      "name": "SEELE Classified Dossier",
+      "color": "#1C1C1C",
+      "source": "SEELE Helicopter wreckage and Monolith rooms",
+      "stack_size": 16
+    },
+    {
+      "id": "dead_sea_scroll_fragment",
+      "name": "Dead Sea Scroll Fragment",
+      "color": "#D8C090",
+      "source": "Rare Dead Sea Shore ruin caches",
+      "stack_size": 16
+    },
+    {
+      "id": "nerv_field_guide",
+      "name": "NERV Operations Manual",
+      "color": "#0A4D8C",
+      "source": "Starter item (native built-in guidebook; optional Patchouli hook)",
+      "stack_size": 1
+    },
+    {
+      "id": "eva_coolant_module",
+      "name": "Magma Coolant Module (D-Type)",
+      "color": "#00BFFF",
+      "source": "Crafted for Sandalphon volcanic dive",
+      "stack_size": 4
+    },
+    {
+      "id": "flare_launcher",
+      "name": "Tactical Illumination Flare",
+      "color": "#FF7518",
+      "source": "Crafted for Matarael blackout combat",
+      "stack_size": 16
+    },
+    {
+      "id": "angel_tissue_sample",
+      "name": "Angel Tissue Sample",
+      "color": "#AA2244",
+      "source": "Dropped by defeated Angels for Containment Pod study",
+      "stack_size": 16
+    }
+  ],
+  "crafted_materials": [
+    {
+      "id": "bakelite_plate",
+      "name": "Bakelite Plate",
+      "color": "#D4DCE2",
+      "stack_size": 64
+    },
+    {
+      "id": "at_shard",
+      "name": "A.T. Shard",
+      "color": "#FFD700",
+      "stack_size": 64
+    },
+    {
+      "id": "magi_circuit_fragment",
+      "name": "Magi Circuit Board",
+      "color": "#00BFFF",
+      "stack_size": 64
+    },
+    {
+      "id": "soul_alloy_ingot",
+      "name": "Soul Alloy Ingot",
+      "color": "#F2B8D0",
+      "stack_size": 64
+    },
+    {
+      "id": "nervsteel_ingot",
+      "name": "NervSteel Ingot",
+      "color": "#5A7D9A",
+      "stack_size": 64
+    },
+    {
+      "id": "crystallized_lcl",
+      "name": "Crystallized LCL",
+      "color": "#FF7518",
+      "stack_size": 64
+    },
+    {
+      "id": "bakelite_composite",
+      "name": "Bakelite Composite",
+      "color": "#9AA8B6",
+      "stack_size": 64,
+      "recipe": { "bakelite_plate": 2, "nervsteel_ingot": 2 },
+      "output_count": 2
+    },
+    {
+      "id": "at_field_emitter",
+      "name": "A.T. Field Emitter",
+      "color": "#FFB800",
+      "stack_size": 16,
+      "recipe": { "at_shard": 4, "magi_circuit_fragment": 1 },
+      "output_count": 1
+    },
+    {
+      "id": "soul_matrix",
+      "name": "Soul Matrix",
+      "color": "#F5A0C8",
+      "stack_size": 16,
+      "recipe": { "soul_alloy_ingot": 2, "crystallized_lcl": 2, "at_shard": 1 },
+      "output_count": 1,
+      "note": "Balanced: does NOT consume an Adam Sample per matrix; Adam Samples are inserted directly into the EVA Creation Chamber"
+    },
+    {
+      "id": "eva_armor_segment",
+      "name": "EVA Armor Segment",
+      "color": "#4A607A",
+      "stack_size": 16,
+      "recipe": { "bakelite_composite": 3, "nervsteel_ingot": 2 },
+      "output_count": 1
+    },
+    {
+      "id": "positron_component",
+      "name": "Positron Rifle Component",
+      "color": "#1E90FF",
+      "stack_size": 8,
+      "requires_research": "positron_optics",
+      "recipe": { "magi_circuit_fragment": 3, "at_field_emitter": 1, "nervsteel_ingot": 3 },
+      "output_count": 1
+    },
+    {
+      "id": "umbilical_cable_segment",
+      "name": "Umbilical Cable Segment",
+      "color": "#384654",
+      "stack_size": 64,
+      "recipe": { "bakelite_plate": 2, "crystallized_lcl": 1, "nervsteel_ingot": 1 },
+      "output_count": 10
+    },
+    {
+      "id": "plugsuit_standard",
+      "name": "NERV Plugsuit (Standard)",
+      "color": "#1E90FF",
+      "stack_size": 1,
+      "recipe": { "bakelite_composite": 3, "crystallized_lcl": 2, "magi_circuit_fragment": 1 },
+      "output_count": 1
+    },
+    {
+      "id": "plugsuit_eva01",
+      "name": "Plugsuit (Unit 01 Lilith Resonance)",
+      "color": "#4B2E83",
+      "stack_size": 1,
+      "locked_until_endgame": true
+    }
+  ],
+  "weapons": [
+    {
+      "id": "progressive_knife",
+      "name": "Progressive Knife",
+      "damage": 18,
+      "at_pierce": 0.25,
+      "unlock": "start",
+      "color": "#B8C7D9",
+      "recipe": { "nervsteel_ingot": 3, "at_shard": 2 }
+    },
+    {
+      "id": "pallet_rifle",
+      "name": "Combat Pallet Rifle",
+      "damage": 14,
+      "range": 64,
+      "at_pierce": 0.1,
+      "unlock": "start",
+      "color": "#3B424D",
+      "recipe": { "nervsteel_ingot": 4, "bakelite_plate": 2 }
+    },
+    {
+      "id": "positron_rifle",
+      "name": "Prototype Positron Rifle",
+      "damage": 85,
+      "range": 140,
+      "at_pierce": 0.65,
+      "unlock": "research:positron_optics",
+      "color": "#1E90FF",
+      "recipe": { "positron_component": 3, "nervsteel_ingot": 4, "at_field_emitter": 1 }
+    },
+    {
+      "id": "at_field_blade",
+      "name": "Offensive A.T. Field Projection",
+      "damage": 38,
+      "range": 18,
+      "at_pierce": 0.85,
+      "unlock": "sync:90",
+      "color": "#FFD700"
+    },
+    {
+      "id": "spear_of_longinus",
+      "name": "Spear of Longinus",
+      "damage": 999,
+      "range": 160,
+      "at_pierce": 1.0,
+      "unlock": "angel8_defeated_and_sync_sacrifice",
+      "color": "#CC0000",
+      "recipe": { "core_fragment_block": 1, "adam_sample": 1, "nervsteel_ingot": 12, "at_shard": 8 },
+      "note": "Fixed chicken-and-egg contradiction: unlockable after Angel 8 + Divine Artifact research + Lilith Pilot Sync Sacrifice so it can be forged and deployed in the Finale."
+    },
+    {
+      "id": "eva_fists",
+      "name": "EVA Heavy Strike (Fists)",
+      "damage": 24,
+      "aoe_radius": 6,
+      "at_pierce": 0.15,
+      "unlock": "start",
+      "color": "#5E6B78"
+    }
+  ],
+  "machines": [
+    { "id": "magi_terminal", "name": "MAGI Supercomputer Terminal", "blast_resistance": 12, "color": "#0A4D8C", "accent": "#00BFFF", "function": "Research tree, Quest log, Personnel Records, SEELE Countdown, In-world Classified Archive" },
+    { "id": "eva_assembly_core", "name": "EVA Creation Chamber Controller", "blast_resistance": 18, "color": "#1B2E4B", "accent": "#FFD700", "function": "Validates the 32x32x64 EVA Creation Hangar via corner beacons and runs construction/repair" },
+    { "id": "lcl_tank", "name": "LCL Immersion Tank", "blast_resistance": 8, "color": "#5A3820", "accent": "#FF7518", "function": "Interactive anti-AFK neural sync calibration (pulse alignment prompts)" },
+    { "id": "sync_rate_monitor", "name": "Sync Rate Monitor", "blast_resistance": 8, "color": "#0D2438", "accent": "#00BFFF", "function": "Displays pilot sync waveform; watchtower placement grants 60s Angel radar warning" },
+    { "id": "at_field_projector", "name": "A.T. Field City Projector", "blast_resistance": 20, "color": "#443A18", "accent": "#FFD700", "function": "Reduces Angel destruction radius in Tokyo-2 by 40% while powered" },
+    { "id": "angel_containment_pod", "name": "Angel Containment Pod", "blast_resistance": 15, "color": "#2A1525", "accent": "#FF1A1A", "function": "Analyzes Angel tissue and core samples to unlock combat specialities" },
+    { "id": "umbilical_power_station", "name": "Umbilical Power Station", "blast_resistance": 14, "color": "#263340", "accent": "#FF7518", "function": "Supplies unlimited external power to EVAs connected via Umbilical Cables" },
+    { "id": "cryo_storage_chamber", "name": "CryoStorage Chamber", "blast_resistance": 14, "color": "#14384D", "accent": "#D6F5FF", "function": "Preserves Adam Samples, Lilith Residue, and Angel specimens" },
+    { "id": "positron_cannon_platform", "name": "Positron Cannon Platform", "blast_resistance": 18, "color": "#12263A", "accent": "#1E90FF", "function": "5x5 capacitor array powering Positron Rifle shots (solo-drone assisted if 1 player)" },
+    { "id": "research_bench", "name": "NERV Research Bench", "blast_resistance": 8, "color": "#343E4A", "accent": "#00BFFF", "function": "Analyzes minerals, Dead Sea Scrolls, and SEELE dossiers" },
+    { "id": "monolith_display", "name": "SEELE Monolith Display", "blast_resistance": 24, "color": "#0A0A0A", "accent": "#8B0000", "function": "Emits distorted SEELE transmissions and stores decoded Monolith fragments" },
+    { "id": "cage_hatch", "name": "EVA Launch Cage Hatch", "blast_resistance": 20, "color": "#3B444E", "accent": "#FFD700", "function": "Animated launch shaft hatch connecting Geofront EVA Hangars to Tokyo-2 surface" }
+  ],
+  "structural_blocks": [
+    { "id": "nerv_plating", "name": "NERV Structural Plating", "blast_resistance": 12, "color": "#48525E", "accent": "#1E90FF", "city_block": true },
+    { "id": "central_dogma_concrete", "name": "Central Dogma Concrete", "blast_resistance": 14, "color": "#24282E", "accent": "#3C4450", "city_block": true },
+    { "id": "geofront_grass", "name": "Geofront Bioluminescent Turf", "blast_resistance": 4, "color": "#1E5B3A", "accent": "#42D48A", "city_block": false },
+    { "id": "lcl_pool_block", "name": "LCL Immersion Fluid", "blast_resistance": 100, "color": "#FF7518", "accent": "#FFAA55", "passable": true, "city_block": false, "note": "Java uses custom fluid + block; Bedrock uses passable custom block with script immersion/breathing/regen" },
+    { "id": "armor_plating_block", "name": "Tokyo-2 Armor Plating", "blast_resistance": 36, "color": "#2C3540", "accent": "#FFD700", "city_block": true, "blast_multiplier": 3 },
+    { "id": "entry_plug_hatch", "name": "Entry Plug Boarding Hatch", "blast_resistance": 16, "color": "#F0F0F0", "accent": "#0A4D8C", "city_block": false },
+    { "id": "angel_membrane", "name": "Angel Membrane", "blast_resistance": 10, "color": "#2A1228", "accent": "#8B0000", "city_block": false },
+    { "id": "s2_engine_casing", "name": "S2 Engine Casing", "blast_resistance": 24, "color": "#E6E6EA", "accent": "#FF1A1A", "city_block": false },
+    { "id": "core_fragment_block", "name": "Angel Core Fragment", "blast_resistance": 22, "color": "#8B0000", "accent": "#FF1A1A", "city_block": false },
+    { "id": "seele_monolith_block", "name": "SEELE Monolith", "blast_resistance": 30, "color": "#0A0A0A", "accent": "#FF1A1A", "city_block": false },
+    { "id": "scorched_earth", "name": "Scorched Wasteland Soil", "blast_resistance": 4, "color": "#6E2B1E", "accent": "#A6422A", "city_block": false },
+    { "id": "obsidian_ridge_stone", "name": "Obsidian Ridge Basalt", "blast_resistance": 18, "color": "#14131A", "accent": "#FF4500", "city_block": false },
+    { "id": "toxic_flat_clay", "name": "Toxic Flats Silt", "blast_resistance": 5, "color": "#5C6166", "accent": "#7A8288", "city_block": false },
+    { "id": "antarctic_lab_hull", "name": "Antarctic Expedition Hull", "blast_resistance": 14, "color": "#D8E4EE", "accent": "#0A4D8C", "city_block": false }
+  ]
+}

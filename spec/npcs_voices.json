@@ -1,0 +1,179 @@
+{
+  "schema_version": "2.1.0",
+  "voice_bible_policy": "All audio is 100% original synthesized/procedural vocal-formant and ambient sound design with simultaneous subtitles. Zero voice-actor cloning or copyrighted audio.",
+  "characters": [
+    {
+      "id": "misato",
+      "name": "Misato Katsuragi",
+      "role": "NERV Tactical Operations Commander",
+      "timbre": "warm_commanding_alto",
+      "color": "#1E90FF",
+      "bond_effects": { "tier50": "Tactical battle radio callouts & flank tips", "tier80": "+1% passive sync per operational cycle" },
+      "lines": {
+        "briefing": "This isn't just a battle — it's the fate of everyone left in Tokyo-2.",
+        "angel_flank": "Eva Unit 01, its A.T. Field is weakest from the right flank!",
+        "city_warning": "Tokyo-2 structural integrity is dropping. Keep the fight away from the central grid!",
+        "city_critical": "If we lose the city, we lose everything. The pilots are on their own.",
+        "bond80_victory": "Good work today. Really. I'm glad you came back in one piece.",
+        "hospital_wake": "You're in the medical bay. You survived. Don't push yourself yet.",
+        "seele_20": "They're almost ready. Whatever SEELE is planning — it's coming soon.",
+        "dummy_warning": "If we activate the Dummy System, Unit 01 will tear that frame apart automatically. Someone may still be inside."
+      }
+    },
+    {
+      "id": "ritsuko",
+      "name": "Ritsuko Akagi",
+      "role": "NERV Chief Scientist",
+      "timbre": "cool_analytical_mezzo",
+      "color": "#00BFFF",
+      "bond_effects": { "tier50": "-25% MAGI research time & 60s SEELE pre-warning", "tier80": "Unlocks Classified Gehirn Archive node" },
+      "lines": {
+        "briefing": "The Evas are not machines. Never forget that when you step inside the entry plug.",
+        "battery_2min": "Internal battery at two minutes. Reconnect the Umbilical Cable immediately!",
+        "blackout": "Emergency power only. The MAGI are running on backup capacitors.",
+        "seele_hack": "SEELE accessed our network externally. One research node has been compromised.",
+        "dummy_push": "There is no other option. The telemetry numbers are clear.",
+        "option_b_aftermath": "You chose the harder path. The numbers don't care. But I understand why.",
+        "monologue_dogma": "I've been down here before. I know what is hanging on that cross. I'll tell you when it's time."
+      }
+    },
+    {
+      "id": "makoto",
+      "name": "Makoto Hyuga",
+      "role": "Tactical Bridge Operator",
+      "timbre": "crisp_urgent_tenor",
+      "color": "#4682B4",
+      "lines": {
+        "approach": "Angel approaching at vector 42. Time to Tokyo-2 perimeter: 8 minutes.",
+        "hp50": "Target at fifty percent! Core shielding is fracturing — keep pressing!",
+        "radar_tower": "Watchtower sync relays online. We've got a 60-second early-warning margin."
+      }
+    },
+    {
+      "id": "maya",
+      "name": "Maya Ibuki",
+      "role": "Bio-Sync & Telemetry Operator",
+      "timbre": "clear_empathetic_soprano",
+      "color": "#87CEFA",
+      "lines": {
+        "sync_spike": "Pilot sync exceeding 90 percent — neural feedback rising, be careful!",
+        "cable_cut": "Umbilical Cable severed! Switching to internal battery reserves!",
+        "unit01_tier4": "Impossible! Power reads zero-point-zero... Unit 01 is moving on its own!",
+        "sync_rising": "Sync rate climbing... 68... 70... they're holding the link!"
+      }
+    },
+    {
+      "id": "shigeru",
+      "name": "Shigeru Aoba",
+      "role": "Communications & Electronic Warfare Operator",
+      "timbre": "dry_steady_baritone",
+      "color": "#708090",
+      "lines": {
+        "pattern_blue": "Pattern Blue confirmed across all arrays. It's definitely an Angel.",
+        "comms_jammed": "Radio interference spiking — SEELE monolith signature detected on encrypted band.",
+        "mp_eva_drop": "Nine—wait, multiple white bio-signatures dropping from altitude! They carry S2 Engines!"
+      }
+    },
+    {
+      "id": "kaworu",
+      "name": "Kaworu Nagisa",
+      "role": "Enigmatic Act 3 Visitor (Optional Philosophical Bond Arc)",
+      "timbre": "serene_resonant_tenor",
+      "color": "#E6E6FA",
+      "bond_effects": { "tier50": "Deep philosophical lore unlocked", "tier80": "Appears briefly beside the Voice in the LCL Void" },
+      "lines": {
+        "arrival": "Humans... so fragile, so desperate to keep their borders intact. I find it beautiful.",
+        "philosophy": "If you never let another person touch your A.T. Field, you never get hurt — and you never truly live.",
+        "lcl_cameo": "You fought well. Live well too."
+      }
+    },
+    {
+      "id": "seele",
+      "name": "SEELE Council (Sound Only)",
+      "role": "Antagonist Shadow Council",
+      "timbre": "distorted_choral_bass_monolith",
+      "color": "#8B0000",
+      "lines": {
+        "scenario": "Scenario 23 is proceeding according to the Dead Sea Scrolls. NERV has served its purpose.",
+        "s2_deploy": "Deploy the Mass-Production S2-Engine series. Clear Units 00 and 02. Leave Unit 01 intact for the Rite.",
+        "instrumentality": "All boundaries shall dissolve. Humanity returns to its single origin."
+      }
+    },
+    {
+      "id": "yui",
+      "name": "Yui (Unit 01 Resonance)",
+      "role": "Soul Within Eva Unit 01",
+      "timbre": "gentle_ethereal_whisper",
+      "color": "#F0F0F0",
+      "lines": {
+        "lilith_found": "You've found me.",
+        "tier4_unpowered": "You are not alone. Even when the power dies, I am here. I will always be here.",
+        "sync_sacrifice": "You gave something up to carry that lance. I'll hold the weight for you."
+      }
+    }
+  ],
+  "system_and_entity_voices": [
+    {
+      "id": "nerv_pa_announcer",
+      "name": "NERV Facility PA Announcer",
+      "timbre": "echoing_clinical_intercom",
+      "lines": {
+        "alert_red": "Attention. Condition Red. All non-essential personnel report immediately to Geofront Shelter Level 3.",
+        "launch_sequence": "Eva Unit launch rail unlocked. Electromagnetic catapult charged. Launching in 3... 2... 1.",
+        "blackout_pa": "Main power offline. Switching to auxiliary chemical lighting."
+      }
+    },
+    {
+      "id": "magi_triad",
+      "name": "MAGI Supercomputer (Melchior / Balthasar / Casper)",
+      "timbre": "tri_tone_synthetic_chime",
+      "lines": {
+        "vote_pass": "MAGI Triad Consensus: Melchior APPROVED. Balthasar APPROVED. Casper APPROVED.",
+        "intrusion": "Warning. External logic breach detected in Casper-3. Counter-intrusion required.",
+        "scenario_update": "Classified Scenario Index incremented. Reviewing Dead Sea Scroll correlation."
+      }
+    },
+    {
+      "id": "eva_vocalizations",
+      "name": "EVA Bio-Unit Vocalizations (00 / 01 / 02 / MP-Series)",
+      "timbre": "layered_mechanical_organic_roar",
+      "variants": ["unit00_hydraulic_pulse", "unit01_berserk_howl", "unit02_combat_resonate", "mp_eva_choral_screech"]
+    },
+    {
+      "id": "angel_vocalizations",
+      "name": "Angel Resonance Signatures (All 10 Angels)",
+      "timbre": "crystalline_subbass_harmonic",
+      "variants": [
+        "sachiel_low_chant",
+        "shamshel_electric_hiss",
+        "ramiel_geometric_choir",
+        "gaghiel_abyssal_sonar",
+        "israfel_dual_bell_harmony",
+        "sandalphon_magma_tremor",
+        "matarael_acid_chitter",
+        "sahaquiel_orbital_drone",
+        "bardiel_distorted_static_scream",
+        "mp_eva_wing_resonance"
+      ]
+    },
+    {
+      "id": "voice_of_instrumentality",
+      "name": "The Voice of Instrumentality",
+      "timbre": "calm_genderless_echo_void",
+      "color": "#F0F0F0",
+      "lines": {
+        "universal_prompt": "The choice is yours. It has always been yours. To return to a bounded self, you must answer honestly — and choose to endure being you.",
+        "break_free": "You have answered with your own voice. You refuse to dissolve. Congratulations.",
+        "ocean": "Then rest. Let the borders go. You have earned the quiet of the ocean.",
+        "third_impact": "You could not hold it back. Perhaps it was always going to return to nothing."
+      }
+    }
+  ],
+  "unprompted_monologues": [
+    { "id": "mono_01", "trigger": "after_angel_1", "npc": "misato", "text": "You did better than I had any right to ask. I've lost people to explosions like Second Impact before... I'm proud of you, and I'm terrified of sending you back up there." },
+    { "id": "mono_02", "trigger": "after_terminal_dogma", "npc": "ritsuko", "text": "I've stood on that catwalk before. I know what is hanging on that cross down there. When the time comes, don't ask me why we kept it secret — ask yourself if you could have fought knowing." },
+    { "id": "mono_03", "trigger": "after_angel_9", "npc": "misato", "text": "On September 13th, my father shoved me into an escape capsule and stayed behind in the red water. Every time I order an Eva to launch, I hear that hatch lock again." },
+    { "id": "mono_04", "trigger": "on_kaworu_arrival", "npc": "ritsuko", "text": "(Whispering near the MAGI) He's here. SEELE moved early. It's starting." },
+    { "id": "mono_05", "trigger": "before_act4_bridge", "npc": "none", "text": "[The Command Bridge stands completely silent. No operators remain at the consoles. Only Misato's blue tactical jacket rests folded on her chair.]" }
+  ]
+}

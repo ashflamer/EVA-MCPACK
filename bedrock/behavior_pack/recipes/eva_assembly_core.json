@@ -1,0 +1,44 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_eva_assembly_core"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:at_field_emitter"
+      },
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      }
+    ],
+    "result": {
+      "item": "ngtimpact:eva_assembly_core",
+      "count": 1
+    }
+  }
+}
