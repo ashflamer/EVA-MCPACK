@@ -13,9 +13,7 @@
       "minecraft:display_name": {
         "value": "Combat Pallet Rifle"
       },
-      "minecraft:damage": {
-        "value": 14
-      },
+      "minecraft:damage": 14,
       "minecraft:hand_equipped": true
     }
   }

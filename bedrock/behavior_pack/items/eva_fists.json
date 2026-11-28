@@ -13,9 +13,7 @@
       "minecraft:display_name": {
         "value": "EVA Heavy Strike (Fists)"
       },
-      "minecraft:damage": {
-        "value": 24
-      },
+      "minecraft:damage": 24,
       "minecraft:hand_equipped": true
     }
   }

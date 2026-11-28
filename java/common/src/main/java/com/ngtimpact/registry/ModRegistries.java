@@ -4,6 +4,7 @@ import com.ngtimpact.ThirdImpactMod;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.BlockItem;
@@ -51,16 +52,19 @@ public final class ModRegistries {
     public static void registerAll() {
         for (String id : ALL_BLOCK_IDS) {
             float blast = id.equals("armor_plating_block") ? 36.0f : 12.0f;
+            ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id(id));
+            ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id(id));
             RegistrySupplier<Block> blk = BLOCKS.register(id, () ->
-                new Block(BlockBehaviour.Properties.of().strength(3.0f, blast))
+                new Block(BlockBehaviour.Properties.of().setId(blockKey).strength(3.0f, blast))
             );
             REGISTERED_BLOCKS.put(id, blk);
-            ITEMS.register(id, () -> new BlockItem(blk.get(), new Item.Properties()));
+            ITEMS.register(id, () -> new BlockItem(blk.get(), new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
         }
 
         for (String id : ALL_ITEM_IDS) {
             int maxStack = (id.contains("plugsuit") || id.contains("knife") || id.contains("rifle") || id.contains("spear") || id.equals("lilith_sample")) ? 1 : 64;
-            REGISTERED_ITEMS.put(id, ITEMS.register(id, () -> new Item(new Item.Properties().stacksTo(maxStack))));
+            ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id(id));
+            REGISTERED_ITEMS.put(id, ITEMS.register(id, () -> new Item(new Item.Properties().setId(itemKey).stacksTo(maxStack))));
         }
 
         BLOCKS.register();

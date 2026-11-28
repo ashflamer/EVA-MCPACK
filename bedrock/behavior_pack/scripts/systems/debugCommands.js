@@ -6,7 +6,7 @@
  */
 
 import { world } from "@minecraft/server";
-import { ModalFormData } from "@minecraft/server-ui";
+import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import {
   getWorldState,
   saveWorldState,
@@ -19,6 +19,50 @@ import { spawnAngelEncounter, neutralizeAngelAtField, damageActiveAngel, applyAn
 import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice } from "./storySystem.js";
 import { beginInstrumentalitySequence, resolveEnding, openInWorldClassifiedArchive } from "./lclRealmSystem.js";
 import { boardEva } from "./evaSystem.js";
+
+export function openNervOperationsHub(player, currentTick = 0) {
+  const ws = getWorldState();
+  const ps = getPilotState(player);
+  const form = new ActionFormData()
+    .title("NERV OPERATIONS MANUAL — TOKYO-2")
+    .body(
+      `Act ${ws.act} | Tokyo-2 Integrity: ${ws.cityIntegrity}% | Angels: ${ws.angelsDefeated.length}/10\n` +
+      `Sync Rate: ${ps.syncRate}% | Trauma: ${ps.traumaTier}/5 | Low-End Mode: ${ws.config.lowEndMode ? "ON" : "OFF"}`
+    )
+    .button("Open MAGI Supercomputer Terminal")
+    .button("Accessibility & Low-End / Aternos Settings")
+    .button("Deploy / Board EVA Unit")
+    .button("Trigger Next Angel Encounter")
+    .button("Classified Archive Reading Room");
+
+  form.show(player).then(res => {
+    if (res.canceled) return;
+    if (res.selection === 0) {
+      openMagiTerminalMenu(player, openInWorldClassifiedArchive);
+    } else if (res.selection === 1) {
+      openAccessibilityConfigUI(player);
+    } else if (res.selection === 2) {
+      const evaId = ps.isLilithPilot ? "eva_unit_01" : "eva_unit_00";
+      try {
+        player.dimension.spawnEntity(`ngtimpact:${evaId}`, {
+          x: Math.floor(player.location.x) + 4,
+          y: Math.floor(player.location.y),
+          z: Math.floor(player.location.z) + 4
+        });
+      } catch {}
+      boardEva(player, evaId);
+    } else if (res.selection === 3) {
+      const nextNum = Math.min(10, ws.angelsDefeated.length + 1);
+      spawnAngelEncounter(nextNum, player.dimension, {
+        x: Math.floor(player.location.x) + 24,
+        y: Math.floor(player.location.y),
+        z: Math.floor(player.location.z) + 24
+      });
+    } else if (res.selection === 4) {
+      openInWorldClassifiedArchive(player);
+    }
+  }).catch(() => {});
+}
 
 export function openAccessibilityConfigUI(player) {
   const ws = getWorldState();

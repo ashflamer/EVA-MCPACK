@@ -1,5 +1,5 @@
 {
-  "format_version": "1.21.50",
+  "format_version": "1.26.60",
   "minecraft:recipe_shapeless": {
     "description": {
       "identifier": "ngtimpact:recipe_umbilical_power_station"
@@ -31,6 +31,11 @@
       },
       {
         "item": "ngtimpact:magi_circuit_fragment"
+      }
+    ],
+    "unlock": [
+      {
+        "context": "AlwaysUnlocked"
       }
     ],
     "result": {

@@ -13,9 +13,7 @@
       "minecraft:display_name": {
         "value": "Offensive A.T. Field Projection"
       },
-      "minecraft:damage": {
-        "value": 38
-      },
+      "minecraft:damage": 38,
       "minecraft:hand_equipped": true
     }
   }

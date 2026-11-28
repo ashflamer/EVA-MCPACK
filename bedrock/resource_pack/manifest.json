@@ -13,22 +13,13 @@
       1,
       26,
       60
-    ]
+    ],
+    "pack_scope": "world"
   },
   "modules": [
     {
       "type": "resources",
       "uuid": "4e475449-2660-4c50-8002-000000000002",
-      "version": [
-        2,
-        1,
-        0
-      ]
-    }
-  ],
-  "dependencies": [
-    {
-      "uuid": "4e475449-2660-4b50-8001-000000000001",
       "version": [
         2,
         1,

@@ -87,7 +87,8 @@ def main():
             "description": "Original textures, shared 3D geo models, Molang animations, pre-baked audio & HUD overlays.",
             "uuid": UUID_RP_HEADER,
             "version": [2, 1, 0],
-            "min_engine_version": [1, 26, 60]
+            "min_engine_version": [1, 26, 60],
+            "pack_scope": "world"
         },
         "modules": [
             {
@@ -95,9 +96,6 @@ def main():
                 "uuid": UUID_RP_RES,
                 "version": [2, 1, 0]
             }
-        ],
-        "dependencies": [
-            {"uuid": UUID_BP_HEADER, "version": [2, 1, 0]}
         ]
     })
 
@@ -117,12 +115,12 @@ def main():
         all_blocks.append((b["id"], b["name"], float(b["blast_resistance"]), bool(b.get("passable", False)), None, "structural"))
 
     for bid, bname, blast, passable, ore_drop, bkind in all_blocks:
-        terrain_textures[f"{ns}_{bid}"] = {"textures": f"textures/blocks/{bid}"}
+        terrain_textures[f"{ns}_{bid}"] = {"textures": [f"textures/blocks/{bid}"]}
         lang_lines.append(f"tile.{ns}:{bid}.name={bname}")
 
-        collision_arr = [] if passable else [{"origin": [-8, 0, -8], "size": [16, 16, 16]}]
+        collision_val = False if passable else [{"origin": [-8, 0, -8], "size": [16, 16, 16]}]
         components = {
-            "minecraft:collision_box": collision_arr,
+            "minecraft:collision_box": collision_val,
             "minecraft:selection_box": {"origin": [-8, 0, -8], "size": [16, 16, 16]},
             "minecraft:destructible_by_mining": {"seconds_to_destroy": 2.4 if bkind != "machine" else 3.5},
             "minecraft:destructible_by_explosion": {"explosion_resistance": blast},
@@ -135,13 +133,14 @@ def main():
             },
             "minecraft:display_name": bname
         }
+        if passable:
+            components["minecraft:light_dampening"] = 0
         if bkind == "machine" or bid in ("lcl_pool_block", "core_fragment_block", "geofront_grass"):
             components["minecraft:light_emission"] = 7
 
         if ore_drop:
             components["minecraft:loot"] = f"loot_tables/blocks/{bid}.json"
             write_json(BP / "loot_tables" / "blocks" / f"{bid}.json", {
-                "format_version": "1.26.60",
                 "pools": [{
                     "rolls": 1,
                     "entries": [{
@@ -194,7 +193,7 @@ def main():
     all_items.extend(eva_control_items)
 
     for iid, iname, stack, dmg in all_items:
-        item_textures[f"{ns}_{iid}"] = {"textures": f"textures/items/{iid}"}
+        item_textures[f"{ns}_{iid}"] = {"textures": [f"textures/items/{iid}"]}
         lang_lines.append(f"item.{ns}:{iid}={iname}")
         comps = {
             "minecraft:icon": f"{ns}_{iid}",
@@ -202,7 +201,7 @@ def main():
             "minecraft:display_name": {"value": iname}
         }
         if dmg > 1:
-            comps["minecraft:damage"] = {"value": min(dmg, 100)}
+            comps["minecraft:damage"] = min(dmg, 100)
             comps["minecraft:hand_equipped"] = True
         write_json(BP / "items" / f"{iid}.json", {
             "format_version": "1.26.60",
@@ -258,11 +257,12 @@ def main():
         if not ingredients:
             continue
         write_json(BP / "recipes" / f"{out_id}.json", {
-            "format_version": "1.21.50",
+            "format_version": "1.26.60",
             "minecraft:recipe_shapeless": {
                 "description": {"identifier": f"{ns}:recipe_{out_id}"},
                 "tags": ["crafting_table"],
                 "ingredients": ingredients,
+                "unlock": [{"context": "AlwaysUnlocked"}],
                 "result": {"item": f"{ns}:{out_id}", "count": out_cnt}
             }
         })
@@ -297,33 +297,60 @@ def main():
 
     def register_entity(eid: str, display: str, hp: int, width: float, height: float, families: list, geo: str, tex: str, rideable: bool = False, anim_ctrl: str = None, anim_map: dict = None, loot_table: str = None):
         lang_lines.append(f"entity.{ns}:{eid}.name={display}")
+        is_flying = "flying" in families
+        is_angel = "angel" in families
+        is_npc = "nerv_npc" in families
         comps = {
             "minecraft:type_family": {"family": families},
             "minecraft:health": {"value": hp, "max": hp},
             "minecraft:collision_box": {"width": width, "height": height},
-            "minecraft:movement": {"value": 0.32},
-            "minecraft:physics": {"has_gravity": "flying" not in families, "has_collision": True},
+            "minecraft:movement": {"value": 0.36 if rideable else 0.28},
+            "minecraft:physics": {"has_gravity": not is_flying, "has_collision": True},
             "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
             "minecraft:knockback_resistance": {"value": 0.9}
         }
+        if is_flying:
+            comps["minecraft:movement.fly"] = {}
+            comps["minecraft:navigation.fly"] = {"can_path_over_water": True, "can_path_from_air": True}
+            comps["minecraft:behavior.float"] = {"priority": 0}
+        else:
+            comps["minecraft:movement.basic"] = {}
+            comps["minecraft:jump.static"] = {}
+            comps["minecraft:navigation.walk"] = {"can_path_over_water": True, "avoid_damage_blocks": True}
+
         if rideable:
+            comps["minecraft:input_ground_controlled"] = {}
+            comps["minecraft:can_climb"] = {}
             comps["minecraft:rideable"] = {
                 "seat_count": 1,
                 "family_types": ["player"],
                 "interact_text": "Board Entry Plug",
                 "seats": [{"position": [0.0, height * 0.72, 0.0]}]
             }
+        if is_angel:
+            comps["minecraft:attack"] = {"damage": 16}
+            comps["minecraft:behavior.nearest_attackable_target"] = {
+                "priority": 1,
+                "within_radius": 64.0,
+                "entity_types": [
+                    {"filters": {"test": "is_family", "subject": "other", "value": "eva"}, "max_dist": 64},
+                    {"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 64}
+                ]
+            }
+            comps["minecraft:behavior.melee_attack"] = {"priority": 2, "speed_multiplier": 1.15, "track_target": True}
+            comps["minecraft:behavior.random_stroll"] = {"priority": 4, "speed_multiplier": 0.8}
+        if is_npc:
+            comps["minecraft:behavior.look_at_player"] = {"priority": 1, "look_distance": 12.0}
         if loot_table:
             comps["minecraft:loot"] = {"table": loot_table}
 
         write_json(BP / "entities" / f"{eid}.json", {
-            "format_version": "1.21.60",
+            "format_version": "1.26.60",
             "minecraft:entity": {
                 "description": {
                     "identifier": f"{ns}:{eid}",
                     "is_spawnable": True,
-                    "is_summonable": True,
-                    "is_experimental": False
+                    "is_summonable": True
                 },
                 "components": comps
             }
@@ -340,7 +367,7 @@ def main():
             rp_desc["animations"] = anim_map
             rp_desc["scripts"] = {"animate": [anim_ctrl]}
         write_json(RP / "entity" / f"{eid}.entity.json", {
-            "format_version": "1.10.0",
+            "format_version": "1.26.60",
             "minecraft:client_entity": {"description": rp_desc}
         })
 
@@ -368,13 +395,12 @@ def main():
     for a in angels["angels"]:
         lt_rel = f"loot_tables/entities/angel_{a['id']}.json"
         write_json(BP / lt_rel, {
-            "format_version": "1.26.60",
             "pools": [{
-                "rolls": 1,
+                "rolls": 2,
                 "entries": [
-                    {"type": "item", "name": f"{ns}:core_fragment_block", "weight": 1},
-                    {"type": "item", "name": f"{ns}:angel_tissue_sample", "weight": 2},
-                    {"type": "item", "name": f"{ns}:angel_membrane", "weight": 2}
+                    {"type": "item", "name": f"{ns}:angel_tissue_sample", "weight": 3},
+                    {"type": "item", "name": f"{ns}:at_shard", "weight": 2},
+                    {"type": "item", "name": f"{ns}:adam_sample", "weight": 1}
                 ]
             }]
         })
@@ -399,7 +425,6 @@ def main():
         )
 
     write_json(BP / "loot_tables" / "entities" / "seele_helicopter.json", {
-        "format_version": "1.26.60",
         "pools": [{
             "rolls": 1,
             "entries": [
@@ -428,7 +453,7 @@ def main():
     }
     for fid, fcfg in fogs.items():
         write_json(RP / "fogs" / f"{fid}.json", {
-            "format_version": "1.16.100",
+            "format_version": "1.26.60",
             "minecraft:fog_settings": {
                 "description": {"identifier": f"{ns}:{fid}"},
                 "distance": {
@@ -458,7 +483,7 @@ def main():
                     "identifier": f"{ns}:{pid}",
                     "basic_render_parameters": {
                         "material": "particles_alpha",
-                        "texture": "textures/particle/particles"
+                        "texture": "textures/particles/ngtimpact_particle"
                     }
                 },
                 "components": {
@@ -471,8 +496,9 @@ def main():
         })
 
     # 8. Sound Definitions (all 16 BGM + 30+ SFX + pre-baked radio/trauma/sync variants)
+    # Note: Bedrock sound_definitions category enum is ambient|block|bottle|bucket|hostile|music|neutral|player|record|ui|weather
     sound_defs = {}
-    for folder, cat in [("music", "music"), ("sfx", "hostile"), ("voice", "voice")]:
+    for folder, cat in [("music", "music"), ("sfx", "hostile"), ("voice", "player")]:
         sdir = RP / "sounds" / folder
         if sdir.exists():
             for ogg in sorted(sdir.glob("*.ogg")):
@@ -486,30 +512,10 @@ def main():
         "sound_definitions": sound_defs
     })
 
-    # 9. Bedrock Localization & Custom UI Manifest
+    # 9. Bedrock Localization (HUD uses native onScreenDisplay & camera.fade — no Cooperative-AddOn-incompatible ui/ overrides)
     (RP / "texts").mkdir(parents=True, exist_ok=True)
     (RP / "texts" / "languages.json").write_text(json.dumps(["en_US"], indent=2), encoding="utf-8")
     (RP / "texts" / "en_US.lang").write_text("\n".join(lang_lines) + "\n", encoding="utf-8")
-
-    write_json(RP / "ui" / "_ui_defs.json", {"ui_defs": ["ui/ngtimpact_hud.json"]})
-    write_json(RP / "ui" / "ngtimpact_hud.json", {
-        "namespace": "ngtimpact_hud",
-        "nerv_banner": {
-            "type": "panel",
-            "size": ["100%", "100%"],
-            "controls": [
-                {
-                    "header_strip": {
-                        "type": "image",
-                        "texture": "textures/ui/cockpit_eva_unit_01",
-                        "size": ["100%", "100%"],
-                        "alpha": 0.18,
-                        "layer": 1
-                    }
-                }
-            ]
-        }
-    })
 
     # 10. Auto-generate Bedrock ES6 Spec Module (`scripts/data/specData.js`) from `spec/`
     spec_bundle = {

@@ -479,7 +479,7 @@
       ]
     },
     "ngtimpact.voice.radio_kaworu": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/radio_kaworu",
@@ -488,7 +488,7 @@
       ]
     },
     "ngtimpact.voice.radio_makoto": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/radio_makoto",
@@ -497,7 +497,7 @@
       ]
     },
     "ngtimpact.voice.radio_maya": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/radio_maya",
@@ -506,7 +506,7 @@
       ]
     },
     "ngtimpact.voice.radio_misato": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/radio_misato",
@@ -515,7 +515,7 @@
       ]
     },
     "ngtimpact.voice.radio_ritsuko": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/radio_ritsuko",
@@ -524,7 +524,7 @@
       ]
     },
     "ngtimpact.voice.radio_seele": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/radio_seele",
@@ -533,7 +533,7 @@
       ]
     },
     "ngtimpact.voice.radio_shigeru": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/radio_shigeru",
@@ -542,7 +542,7 @@
       ]
     },
     "ngtimpact.voice.radio_yui": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/radio_yui",
@@ -551,7 +551,7 @@
       ]
     },
     "ngtimpact.voice.voice_angel_vocalizations": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_angel_vocalizations",
@@ -560,7 +560,7 @@
       ]
     },
     "ngtimpact.voice.voice_eva_vocalizations": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_eva_vocalizations",
@@ -569,7 +569,7 @@
       ]
     },
     "ngtimpact.voice.voice_kaworu": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_kaworu",
@@ -578,7 +578,7 @@
       ]
     },
     "ngtimpact.voice.voice_magi_triad": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_magi_triad",
@@ -587,7 +587,7 @@
       ]
     },
     "ngtimpact.voice.voice_makoto": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_makoto",
@@ -596,7 +596,7 @@
       ]
     },
     "ngtimpact.voice.voice_maya": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_maya",
@@ -605,7 +605,7 @@
       ]
     },
     "ngtimpact.voice.voice_misato": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_misato",
@@ -614,7 +614,7 @@
       ]
     },
     "ngtimpact.voice.voice_nerv_pa_announcer": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_nerv_pa_announcer",
@@ -623,7 +623,7 @@
       ]
     },
     "ngtimpact.voice.voice_ritsuko": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_ritsuko",
@@ -632,7 +632,7 @@
       ]
     },
     "ngtimpact.voice.voice_seele": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_seele",
@@ -641,7 +641,7 @@
       ]
     },
     "ngtimpact.voice.voice_shigeru": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_shigeru",
@@ -650,7 +650,7 @@
       ]
     },
     "ngtimpact.voice.voice_voice_of_instrumentality": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_voice_of_instrumentality",
@@ -659,7 +659,7 @@
       ]
     },
     "ngtimpact.voice.voice_yui": {
-      "category": "voice",
+      "category": "player",
       "sounds": [
         {
           "name": "sounds/voice/voice_yui",

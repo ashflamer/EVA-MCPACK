@@ -392,7 +392,7 @@ def make_simple_entity_geo(identifier: str, kind: str):
 
 def make_shared_animations():
     return {
-        "format_version": "1.8.0",
+        "format_version": "1.10.0",
         "animations": {
             "animation.ngtimpact.eva.idle": {
                 "loop": True,
@@ -703,6 +703,11 @@ def main():
         p = BEDROCK_RP / "textures" / "ui" / f"cockpit_{u['id']}.png"
         make_cockpit_frame(p, cp["primary_hex"], cp["accent_hex"])
         copy_to_java(p, f"textures/gui/cockpit_{u['id']}.png")
+
+    # Custom particle atlas texture (avoids vanilla texture dependency warning in MCTools)
+    part_tex = BEDROCK_RP / "textures" / "particles" / "ngtimpact_particle.png"
+    make_item_texture(part_tex, "#FFD700", shape="module", seed=777)
+    copy_to_java(part_tex, "textures/particle/ngtimpact_particle.png")
 
     print("[2/4] Generating shared Bedrock & GeckoLib .geo.json models and animations...")
     geo_dir = BEDROCK_RP / "models" / "entity"

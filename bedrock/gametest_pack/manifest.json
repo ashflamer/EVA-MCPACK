@@ -1,0 +1,33 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Third Impact — Bedrock GameTest Suite (26.60)",
+    "description": "Optional @minecraft/server-gametest verification pack. Run /gametest runset ngtimpact in a test world.",
+    "uuid": "4e475449-2660-4754-8003-000000000001",
+    "version": [2, 1, 0],
+    "min_engine_version": [1, 26, 60]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "4e475449-2660-4754-8003-000000000002",
+      "entry": "scripts/third_impact_gametests.js",
+      "version": [2, 1, 0]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "4e475449-2660-4b50-8001-000000000001",
+      "version": [2, 1, 0]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-gametest",
+      "version": "1.0.0-beta"
+    }
+  ]
+}
