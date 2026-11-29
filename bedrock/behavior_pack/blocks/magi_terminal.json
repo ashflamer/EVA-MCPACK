@@ -62,8 +62,6 @@
         }
       },
       "minecraft:display_name": "MAGI Supercomputer Terminal",
-      "tag:pickaxe_diggable": {},
-      "tag:iron_pick_diggable": {},
       "minecraft:light_emission": 7
     }
   }

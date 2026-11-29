@@ -156,9 +156,7 @@ def main():
                     "render_method": "blend" if passable else "opaque"
                 }
             },
-            "minecraft:display_name": bname,
-            "tag:pickaxe_diggable": {},
-            f"tag:{tier}_pick_diggable": {}
+            "minecraft:display_name": bname
         }
         if passable:
             components["minecraft:light_dampening"] = 0

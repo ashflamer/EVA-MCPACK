@@ -62,8 +62,6 @@
         }
       },
       "minecraft:display_name": "EVA Creation Chamber Controller",
-      "tag:pickaxe_diggable": {},
-      "tag:iron_pick_diggable": {},
       "minecraft:light_emission": 7
     }
   }

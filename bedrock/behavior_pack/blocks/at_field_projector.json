@@ -62,8 +62,6 @@
         }
       },
       "minecraft:display_name": "A.T. Field City Projector",
-      "tag:pickaxe_diggable": {},
-      "tag:iron_pick_diggable": {},
       "minecraft:light_emission": 7
     }
   }

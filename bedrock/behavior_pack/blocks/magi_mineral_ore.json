@@ -62,8 +62,6 @@
         }
       },
       "minecraft:display_name": "Magi Mineral",
-      "tag:pickaxe_diggable": {},
-      "tag:iron_pick_diggable": {},
       "minecraft:light_emission": 4,
       "minecraft:loot": "loot_tables/blocks/magi_mineral_ore.json"
     }

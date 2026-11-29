@@ -65,9 +65,7 @@
           "render_method": "opaque"
         }
       },
-      "minecraft:display_name": "SEELE Monolith",
-      "tag:pickaxe_diggable": {},
-      "tag:stone_pick_diggable": {}
+      "minecraft:display_name": "SEELE Monolith"
     }
   }
 }

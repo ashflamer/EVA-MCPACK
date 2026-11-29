@@ -58,8 +58,6 @@
         }
       },
       "minecraft:display_name": "Deep Adam Trace Deposit",
-      "tag:pickaxe_diggable": {},
-      "tag:diamond_pick_diggable": {},
       "minecraft:loot": "loot_tables/blocks/adam_excavation_trace.json"
     }
   }

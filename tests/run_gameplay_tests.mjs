@@ -944,8 +944,8 @@ test("28. Underground Ore Worldgen, Pickaxe Mining Tiers & Block Loot Tables (Be
     const bBlk = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/blocks/${ore.id}.json`), "utf-8"));
     const comps = bBlk["minecraft:block"].components;
     assert.ok(comps["minecraft:loot"], `${ore.id} missing Bedrock loot component`);
-    assert.ok(comps["tag:pickaxe_diggable"], `${ore.id} missing pickaxe_diggable tag`);
-    assert.ok(comps[`tag:${ore.pickaxe_tier}_pick_diggable`], `${ore.id} missing ${ore.pickaxe_tier}_pick_diggable tag`);
+    const speeds = comps["minecraft:destructible_by_mining"]?.item_specific_speeds || [];
+    assert.ok(speeds.some(s => s.item === `minecraft:${ore.pickaxe_tier}_pickaxe`), `${ore.id} missing ${ore.pickaxe_tier}_pickaxe speed entry`);
     assert.ok(fs.existsSync(path.resolve(`bedrock/behavior_pack/features/${ore.id}_feature.json`)), `Missing Bedrock ore feature for ${ore.id}`);
     const rule = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/feature_rules/overworld_underground_${ore.id}_rule.json`), "utf-8"));
     const yExt = rule["minecraft:feature_rules"].distribution.y.extent;

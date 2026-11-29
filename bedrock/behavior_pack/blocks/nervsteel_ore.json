@@ -66,8 +66,6 @@
         }
       },
       "minecraft:display_name": "NervSteel Vein",
-      "tag:pickaxe_diggable": {},
-      "tag:stone_pick_diggable": {},
       "minecraft:loot": "loot_tables/blocks/nervsteel_ore.json"
     }
   }
