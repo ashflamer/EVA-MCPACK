@@ -1,0 +1,41 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_at_field_blade"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:at_field_emitter"
+      },
+      {
+        "item": "ngtimpact:at_field_emitter"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:at_shard"
+      },
+      {
+        "item": "ngtimpact:at_shard"
+      }
+    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "ngtimpact:at_field_blade",
+      "count": 1
+    }
+  }
+}

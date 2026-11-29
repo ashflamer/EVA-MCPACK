@@ -48,9 +48,10 @@ export function triggerSecondImpactTransition(player) {
     title: "SECOND IMPACT",
     subtitle: "Adam's Egg awakens. Fifteen years later, you wake near Tokyo-2..."
   });
-  // Auto-build NERV HQ Command Pyramid, Open-Sky EVA Manufacturing Bay, 6 NERV NPCs, 4 Tokyo-2 Skyscrapers & Underground Terminal Dogma (with Lilith)!
+  // Survival Act 1 builds the Custom Tokyo-2 / Volcano / Terminal Dogma world landmarks & hollow NERV HQ shell —
+  // Survival players mine ores, craft & place their own NERV machines, EVA Assembly Core, EVAs & weapons!
   if (player && player.dimension) {
-    buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 });
+    buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 }, { survivalMode: true });
   }
   for (const p of world.getAllPlayers()) {
     p.sendMessage("§b[ACT 1 — TOKYO-2 & NERV] §fNERV HQ, Tokyo-2 Towers, EVA Manufacturing Bay & Terminal Dogma are initializing nearby! Mine ores, craft EVA components, and assemble your first giant EVA at the Assembly Core!");

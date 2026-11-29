@@ -1181,13 +1181,19 @@ test("31. Survival Auto-Built Structures, Real EVA Manufacturing & Default-ON Va
   assert.equal(getPendingStructureBlockCount(), 0, "All auto-built structures must finish cleanly!");
   assert.ok(maxBatch <= 128, `Structure builder exceeded Aternos per-tick cap: ${maxBatch}`);
 
-  // Verify key blocks placed in NERV HQ & Towering 56-Block EVA Cage Bay
+  // Verify Survival Mode builds landmarks + UNPOWERED NERV HQ shell (player crafts & places machines themselves!)
   const { x: hqX, y: hqY, z: hqZ } = wsAfter.hqOrigin;
   const bayOrigin = wsAfter.evaBayOrigin || { x: hqX + 30, y: hqY, z: hqZ };
-  assert.equal(dim.getBlock({ x: hqX, y: hqY, z: hqZ + 4 }).typeId, "ngtimpact:magi_terminal", "MAGI terminal must be placed in NERV HQ!");
-  assert.equal(dim.getBlock({ x: hqX - 3, y: hqY, z: hqZ + 4 }).typeId, "ngtimpact:lcl_tank", "LCL tank must be placed in NERV HQ!");
-  assert.equal(dim.getBlock({ x: bayOrigin.x, y: bayOrigin.y, z: bayOrigin.z }).typeId, "ngtimpact:eva_assembly_core", "EVA Assembly Core must be placed in Cage Bay!");
-  assert.equal(dim.getBlock({ x: bayOrigin.x, y: bayOrigin.y + 24, z: bayOrigin.z }).typeId, "minecraft:air", "EVA Cage Bay must have 24-block clear open sky above Assembly Core!");
+  assert.equal(wsAfter.nervHqPowered, false, "Survival Act 1 must NOT hand out free NERV power before player crafts & places Umbilical Power Station!");
+  assert.equal(dim.getBlock({ x: hqX, y: hqY, z: hqZ + 4 }).typeId, "minecraft:crafting_table", "Survival HQ starts with crafting table — player crafts MAGI Terminal themselves!");
+  assert.equal(dim.getBlock({ x: bayOrigin.x, y: bayOrigin.y, z: bayOrigin.z }).typeId, "minecraft:air", "Survival EVA Cage Bay starts empty — player crafts & places EVA Assembly Core themselves!");
+  assert.equal(dim.getBlock({ x: bayOrigin.x, y: bayOrigin.y + 24, z: bayOrigin.z }).typeId, "minecraft:air", "EVA Cage Bay must have 24-block clear open sky!");
+
+  // Survival player places their own crafted Umbilical Power Station & EVA Assembly Core!
+  world.afterEvents.playerPlaceBlock.fire({ player: p, block: { typeId: "ngtimpact:umbilical_power_station", location: { x: hqX - 5, y: hqY, z: hqZ }, dimension: dim } });
+  assert.equal(getWorldState().nervHqPowered, true, "Placing crafted Umbilical Power Station must restore NERV HQ power in Survival!");
+  dim.getBlock({ x: bayOrigin.x, y: bayOrigin.y, z: bayOrigin.z }).setType("ngtimpact:eva_assembly_core");
+  world.afterEvents.playerPlaceBlock.fire({ player: p, block: { typeId: "ngtimpact:eva_assembly_core", location: bayOrigin, dimension: dim } });
 
   // Verify all 6 NERV NPCs + Colossal Lilith + SEELE Helicopter spawned ONCE (no duplicates on second call!)
   const expectedEntities = [

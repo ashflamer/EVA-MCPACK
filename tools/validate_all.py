@@ -291,6 +291,50 @@ def check_anti_jitter_and_giant_scale():
         fail("Anti-jitter violation: eva.walk pelvis must use smooth sine/cos wave (no sharp math.abs cusp!)")
 
 
+def check_survival_craftability():
+    """Verify 100% pure-Survival craftability: EVERY recipe ingredient is obtainable from ores, drops, interactions, or crafting!"""
+    bp = ROOT / "bedrock" / "behavior_pack"
+    obtainable = {
+        "ngtimpact:adam_sample",
+        "ngtimpact:lilith_sample",
+        "ngtimpact:angel_tissue_sample",
+        "ngtimpact:at_shard",
+        "ngtimpact:core_fragment_block",
+    }
+    for p in (bp / "loot_tables" / "blocks").glob("*.json"):
+        d = json.loads(p.read_text(encoding="utf-8"))
+        for pool in d.get("pools", []):
+            for e in pool.get("entries", []):
+                if "name" in e:
+                    obtainable.add(e["name"])
+    recipes = []
+    for p in sorted((bp / "recipes").glob("*.json")):
+        d = json.loads(p.read_text(encoding="utf-8"))
+        r = d.get("minecraft:recipe_shapeless") or d.get("minecraft:recipe_shaped") or d.get("minecraft:recipe_furnace")
+        if not r:
+            continue
+        res = r["result"]
+        out = res["item"] if isinstance(res, dict) else res
+        obtainable.add(out)
+        recipes.append((p.name, [ing["item"] for ing in r.get("ingredients", [])]))
+
+    for rname, ings in recipes:
+        for item in ings:
+            if item.startswith("ngtimpact:") and item not in obtainable:
+                fail(f"Survival craftability dead-end: recipe {rname} requires unobtainable ingredient {item}!")
+
+    # Verify all 5 EVA weapons + core NERV machines have Survival recipes!
+    required_recipes = [
+        "progressive_knife.json", "pallet_rifle.json", "positron_rifle.json",
+        "at_field_blade.json", "spear_of_longinus.json", "core_fragment_block.json",
+        "eva_assembly_core.json", "magi_terminal.json", "lcl_tank.json",
+        "umbilical_power_station.json", "at_field_projector.json", "positron_cannon_platform.json"
+    ]
+    for rr in required_recipes:
+        if not (bp / "recipes" / rr).exists():
+            fail(f"Missing required Survival crafting recipe: bedrock/behavior_pack/recipes/{rr}")
+
+
 def main():
     java_only = "--java-only" in sys.argv
     json_count = check_json_files()
@@ -300,6 +344,7 @@ def main():
     if not java_only:
         check_bedrock_schemas()
         check_anti_jitter_and_giant_scale()
+        check_survival_craftability()
         png_cnt, ogg_cnt = check_binary_headers()
 
     if ERRORS:

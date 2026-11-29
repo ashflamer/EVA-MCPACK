@@ -472,9 +472,14 @@ export function buildAntarcticaPrologueSite(dimension, origin) {
  * - Mt. Hakone Volcano (44-block obsidian/lava Caldera for Angel #6 Sandalphon!)
  * - Colossal 60-Block Tall Underground Central & Terminal Dogma Cathedral with LCL Sea + 53-block Lilith!
  */
-export function buildNervHqAndTokyo2(dimension, origin, forceRebuild = false) {
+export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
+  // Support legacy boolean 3rd arg (forceRebuild) OR options object { forceRebuild, survivalMode }
+  const opts = typeof options === "boolean"
+    ? { forceRebuild: options, survivalMode: false }
+    : { forceRebuild: Boolean(options?.forceRebuild), survivalMode: options?.survivalMode !== false };
+
   const ws = getWorldState();
-  if (ws.structuresBuilt.nervHq && !forceRebuild) {
+  if (ws.structuresBuilt.nervHq && !opts.forceRebuild) {
     return { alreadyBuilt: true, hqOrigin: ws.hqOrigin };
   }
 
@@ -485,6 +490,7 @@ export function buildNervHqAndTokyo2(dimension, origin, forceRebuild = false) {
 
   const fills = [];
   const blocks = [];
+  const furnishMachines = !opts.survivalMode;
 
   // --- 0. FULL CUSTOM MAP TERRAFORMING: 150x150 GEOFRONT / TOKYO-2 METROPOLIS BASIN ---
   // Deep armored foundation so zero buildings ever hover over cliffs, + open sky clearing!
@@ -516,41 +522,48 @@ export function buildNervHqAndTokyo2(dimension, origin, forceRebuild = false) {
   pushFillBox(fills, hqX - 3, hqY, hqZ - 18, hqX + 3, hqY + 5, hqZ - 14, "minecraft:air");
   pushFillBox(fills, hqX + 14, hqY, hqZ - 3, hqX + 18, hqY + 5, hqZ + 3, "minecraft:air");
 
-  // --- A2. FULL EVANGELION MACHINE ROOMS INSIDE NERV HQ ---
-  // Interior floor lighting grid
+  // --- A2. NERV HQ INTERIOR ---
+  // Interior floor lighting grid (always placed so Command Hall is navigable)
   for (const [lx, lz] of [[-12, -12], [12, -12], [-12, 12], [12, 12], [-6, 0], [6, 0], [0, -6], [0, 6]]) {
     blocks.push({ pos: { x: hqX + lx, y: hqY - 1, z: hqZ + lz }, type: "minecraft:sea_lantern" });
   }
-  // 1. MAGI Supercomputer Core Banks (Melchior-1, Balthasar-2, Casper-3)
-  blocks.push({ pos: { x: hqX, y: hqY, z: hqZ + 4 }, type: "ngtimpact:magi_terminal" });
-  for (const mx of [-4, 0, 4]) {
-    for (let my = 0; my <= 3; my++) {
-      blocks.push({ pos: { x: hqX + mx, y: hqY + my, z: hqZ + 8 }, type: my === 0 ? "ngtimpact:magi_terminal" : "ngtimpact:monolith_display" });
+  if (furnishMachines) {
+    // CREATIVE SHOWCASE MODE: Pre-install all 5 Evangelion Machine Rooms!
+    // 1. MAGI Supercomputer Core Banks (Melchior-1, Balthasar-2, Casper-3)
+    blocks.push({ pos: { x: hqX, y: hqY, z: hqZ + 4 }, type: "ngtimpact:magi_terminal" });
+    for (const mx of [-4, 0, 4]) {
+      for (let my = 0; my <= 3; my++) {
+        blocks.push({ pos: { x: hqX + mx, y: hqY + my, z: hqZ + 8 }, type: my === 0 ? "ngtimpact:magi_terminal" : "ngtimpact:monolith_display" });
+      }
     }
+    blocks.push({ pos: { x: hqX, y: hqY, z: hqZ + 5 }, type: "ngtimpact:sync_rate_monitor" });
+    // 2. LCL Immersion & Calibration Bay (West Wing)
+    blocks.push({ pos: { x: hqX - 3, y: hqY, z: hqZ + 4 }, type: "ngtimpact:lcl_tank" });
+    for (let lz = -6; lz <= 6; lz += 3) {
+      blocks.push({ pos: { x: hqX - 10, y: hqY, z: hqZ + lz }, type: "ngtimpact:lcl_tank" });
+      blocks.push({ pos: { x: hqX - 10, y: hqY + 1, z: hqZ + lz }, type: "ngtimpact:entry_plug_hatch" });
+      blocks.push({ pos: { x: hqX - 9, y: hqY - 1, z: hqZ + lz }, type: "ngtimpact:lcl_pool_block" });
+    }
+    // 3. Umbilical Power & S2 Engine Substation (South-West)
+    for (let ux = -8; ux <= -2; ux += 2) {
+      blocks.push({ pos: { x: hqX + ux, y: hqY, z: hqZ - 8 }, type: "ngtimpact:umbilical_power_station" });
+      blocks.push({ pos: { x: hqX + ux, y: hqY + 1, z: hqZ - 8 }, type: "ngtimpact:s2_engine_casing" });
+    }
+    // 4. Angel Containment & Research Wing (East Wing)
+    blocks.push({ pos: { x: hqX + 3, y: hqY, z: hqZ + 4 }, type: "ngtimpact:research_bench" });
+    for (let az = -6; az <= 6; az += 3) {
+      blocks.push({ pos: { x: hqX + 10, y: hqY, z: hqZ + az }, type: "ngtimpact:angel_containment_pod" });
+      blocks.push({ pos: { x: hqX + 10, y: hqY + 1, z: hqZ + az }, type: "ngtimpact:cryo_storage_chamber" });
+    }
+    // 5. Defense Control & Positron Platforms
+    blocks.push({ pos: { x: hqX - 5, y: hqY, z: hqZ }, type: "ngtimpact:umbilical_power_station" });
+    blocks.push({ pos: { x: hqX + 5, y: hqY, z: hqZ }, type: "ngtimpact:at_field_projector" });
+    blocks.push({ pos: { x: hqX + 5, y: hqY, z: hqZ - 4 }, type: "ngtimpact:positron_cannon_platform" });
+  } else {
+    // SURVIVAL MODE: Leave machine bays empty so Survival players mine, craft & place their own NERV machines!
+    blocks.push({ pos: { x: hqX, y: hqY, z: hqZ + 4 }, type: "minecraft:crafting_table" });
+    blocks.push({ pos: { x: hqX - 1, y: hqY, z: hqZ + 4 }, type: "minecraft:furnace" });
   }
-  blocks.push({ pos: { x: hqX, y: hqY, z: hqZ + 5 }, type: "ngtimpact:sync_rate_monitor" });
-  // 2. LCL Immersion & Calibration Bay (West Wing)
-  blocks.push({ pos: { x: hqX - 3, y: hqY, z: hqZ + 4 }, type: "ngtimpact:lcl_tank" });
-  for (let lz = -6; lz <= 6; lz += 3) {
-    blocks.push({ pos: { x: hqX - 10, y: hqY, z: hqZ + lz }, type: "ngtimpact:lcl_tank" });
-    blocks.push({ pos: { x: hqX - 10, y: hqY + 1, z: hqZ + lz }, type: "ngtimpact:entry_plug_hatch" });
-    blocks.push({ pos: { x: hqX - 9, y: hqY - 1, z: hqZ + lz }, type: "ngtimpact:lcl_pool_block" });
-  }
-  // 3. Umbilical Power & S2 Engine Substation (South-West)
-  for (let ux = -8; ux <= -2; ux += 2) {
-    blocks.push({ pos: { x: hqX + ux, y: hqY, z: hqZ - 8 }, type: "ngtimpact:umbilical_power_station" });
-    blocks.push({ pos: { x: hqX + ux, y: hqY + 1, z: hqZ - 8 }, type: "ngtimpact:s2_engine_casing" });
-  }
-  // 4. Angel Containment & Research Wing (East Wing)
-  blocks.push({ pos: { x: hqX + 3, y: hqY, z: hqZ + 4 }, type: "ngtimpact:research_bench" });
-  for (let az = -6; az <= 6; az += 3) {
-    blocks.push({ pos: { x: hqX + 10, y: hqY, z: hqZ + az }, type: "ngtimpact:angel_containment_pod" });
-    blocks.push({ pos: { x: hqX + 10, y: hqY + 1, z: hqZ + az }, type: "ngtimpact:cryo_storage_chamber" });
-  }
-  // 5. Defense Control & Positron Platforms
-  blocks.push({ pos: { x: hqX - 5, y: hqY, z: hqZ }, type: "ngtimpact:umbilical_power_station" });
-  blocks.push({ pos: { x: hqX + 5, y: hqY, z: hqZ }, type: "ngtimpact:at_field_projector" });
-  blocks.push({ pos: { x: hqX + 5, y: hqY, z: hqZ - 4 }, type: "ngtimpact:positron_cannon_platform" });
 
   // --- B. TOWERING 56-BLOCK OPEN-SKY EVA RESTRAINT CAGE HANGAR (east of HQ: hqX + 30, hqY, hqZ) ---
   // Actually TALLER than the 49-block giant EVAs!
@@ -569,15 +582,21 @@ export function buildNervHqAndTokyo2(dimension, origin, forceRebuild = false) {
     pushFillBox(fills, bayX - 10, hqY + catY, bayZ - 10, bayX - 10, hqY + catY, bayZ + 10, "ngtimpact:armor_plating_block");
     pushFillBox(fills, bayX + 10, hqY + catY, bayZ - 10, bayX + 10, hqY + catY, bayZ + 10, "ngtimpact:armor_plating_block");
   }
-  // Fine pad blocks + centered EVA Assembly Core (also verified directly in mock tests!)
+  // Reinforced launch pad foundation
   for (let dx = -2; dx <= 2; dx++) {
     for (let dz = -2; dz <= 2; dz++) {
       blocks.push({ pos: { x: bayX + dx, y: hqY - 1, z: bayZ + dz }, type: "ngtimpact:nerv_plating" });
     }
   }
-  blocks.push({ pos: { x: bayX, y: hqY, z: bayZ }, type: "ngtimpact:eva_assembly_core" });
-  blocks.push({ pos: { x: bayX - 6, y: hqY, z: bayZ - 6 }, type: "ngtimpact:umbilical_power_station" });
-  blocks.push({ pos: { x: bayX + 6, y: hqY, z: bayZ - 6 }, type: "ngtimpact:umbilical_power_station" });
+  if (furnishMachines) {
+    // Creative showcase pre-places eva_assembly_core + umbilical towers
+    blocks.push({ pos: { x: bayX, y: hqY, z: bayZ }, type: "ngtimpact:eva_assembly_core" });
+    blocks.push({ pos: { x: bayX - 6, y: hqY, z: bayZ - 6 }, type: "ngtimpact:umbilical_power_station" });
+    blocks.push({ pos: { x: bayX + 6, y: hqY, z: bayZ - 6 }, type: "ngtimpact:umbilical_power_station" });
+  } else {
+    // Survival mode: Empty open-sky launch bay — player crafts & places ngtimpact:eva_assembly_core themselves!
+    blocks.push({ pos: { x: bayX, y: hqY, z: bayZ }, type: "minecraft:air" });
+  }
   // Guarantee 25+ blocks of pure clear air straight above the Assembly Core
   for (let dy = 1; dy <= 25; dy++) {
     blocks.push({ pos: { x: bayX, y: hqY + dy, z: bayZ }, type: "minecraft:air" });
@@ -601,10 +620,12 @@ export function buildNervHqAndTokyo2(dimension, origin, forceRebuild = false) {
       pushFillBox(fills, t.x - t.w + 1, hqY + gy, t.z - t.w, t.x + t.w - 1, hqY + gy + 1, t.z - t.w, "minecraft:glass");
       pushFillBox(fills, t.x - t.w + 1, hqY + gy, t.z + t.w, t.x + t.w - 1, hqY + gy + 1, t.z + t.w, "minecraft:glass");
     }
-    // Armored roof heliport + Positron / AT defense turret
+    // Armored roof heliport (+ defense turrets in Creative showcase; Survival players craft & install turrets themselves!)
     pushFillBox(fills, t.x - t.w, hqY + t.h, t.z - t.w, t.x + t.w, hqY + t.h, t.z + t.w, "ngtimpact:armor_plating_block");
-    blocks.push({ pos: { x: t.x, y: hqY + t.h + 1, z: t.z }, type: "ngtimpact:positron_cannon_platform" });
-    blocks.push({ pos: { x: t.x + 2, y: hqY + t.h + 1, z: t.z }, type: "ngtimpact:at_field_projector" });
+    if (furnishMachines) {
+      blocks.push({ pos: { x: t.x, y: hqY + t.h + 1, z: t.z }, type: "ngtimpact:positron_cannon_platform" });
+      blocks.push({ pos: { x: t.x + 2, y: hqY + t.h + 1, z: t.z }, type: "ngtimpact:at_field_projector" });
+    }
     blocks.push({ pos: { x: t.x - t.w, y: hqY + t.h + 1, z: t.z - t.w }, type: "minecraft:sea_lantern" });
     blocks.push({ pos: { x: t.x + t.w, y: hqY + t.h + 1, z: t.z + t.w }, type: "minecraft:sea_lantern" });
   }
@@ -667,8 +688,10 @@ export function buildNervHqAndTokyo2(dimension, origin, forceRebuild = false) {
   ws.structuresBuilt.nervHq = true;
   ws.structuresBuilt.tokyo2 = true;
   ws.structuresBuilt.terminalDogma = true;
-  ws.nervHqPowered = true;
-  ws.atProjectorsPowered = Math.max(ws.atProjectorsPowered, 6);
+  if (furnishMachines) {
+    ws.nervHqPowered = true;
+    ws.atProjectorsPowered = Math.max(ws.atProjectorsPowered, 6);
+  }
   ws.cityBlocksInitial = Math.max(ws.cityBlocksInitial, 1500);
   for (const locId of ["tokyo2_surface", "geofront_nerv_hq", "terminal_dogma"]) {
     if (!ws.discoveredLocations.includes(locId)) ws.discoveredLocations.push(locId);
@@ -679,7 +702,9 @@ export function buildNervHqAndTokyo2(dimension, origin, forceRebuild = false) {
     broadcastRadioTransmission(
       "misato",
       "Misato Katsuragi",
-      `FULL TOKYO-2 / GEOFRONT MAP ONLINE! NERV HQ: (${hqX}, ${hqY}, ${hqZ}) | 56-Blk EVA Cage Bay: (${bayX}, ${hqY}, ${bayZ}) | Terminal Dogma Shaft: (${shaftX}, ${hqY}, ${shaftZ}) -> Y=${dogmaY} | Mt. Hakone Volcano: (${volX}, ${hqY + 43}, ${volZ}).`,
+      furnishMachines
+        ? `FULL TOKYO-2 / GEOFRONT SHOWCASE ONLINE! NERV HQ: (${hqX}, ${hqY}, ${hqZ}) | 56-Blk EVA Cage: (${bayX}, ${hqY}, ${bayZ}) | Terminal Dogma: (${shaftX}, ${dogmaY}, ${shaftZ}) | Mt. Hakone Volcano: (${volX}, ${hqY + 43}, ${volZ}).`
+        : `TOKYO-2 & NERV HQ SHELL READY AT (${hqX}, ${hqY}, ${hqZ})! Survival Mission: Mine the 7 underground ores, craft & place your own Umbilical Power Station, MAGI Terminal, LCL Tank & EVA Assembly Core at the open-sky Cage Bay (${bayX}, ${hqY}, ${bayZ}), then manufacture your first EVA!`,
       "§b"
     );
   }, fills);
