@@ -66,7 +66,7 @@
         }
       },
       "minecraft:display_name": "Central Dogma Concrete",
-      "tag:minecraft:is_pickaxe_item_destructible": {},
+      "tag:pickaxe_diggable": {},
       "tag:stone_pick_diggable": {}
     }
   }

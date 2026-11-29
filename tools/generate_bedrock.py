@@ -157,7 +157,7 @@ def main():
                 }
             },
             "minecraft:display_name": bname,
-            "tag:minecraft:is_pickaxe_item_destructible": {},
+            "tag:pickaxe_diggable": {},
             f"tag:{tier}_pick_diggable": {}
         }
         if passable:

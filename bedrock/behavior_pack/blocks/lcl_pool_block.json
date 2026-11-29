@@ -53,7 +53,7 @@
         }
       },
       "minecraft:display_name": "LCL Immersion Fluid",
-      "tag:minecraft:is_pickaxe_item_destructible": {},
+      "tag:pickaxe_diggable": {},
       "tag:stone_pick_diggable": {},
       "minecraft:light_dampening": 0,
       "minecraft:light_emission": 7

@@ -62,7 +62,7 @@
         }
       },
       "minecraft:display_name": "Umbilical Power Station",
-      "tag:minecraft:is_pickaxe_item_destructible": {},
+      "tag:pickaxe_diggable": {},
       "tag:iron_pick_diggable": {},
       "minecraft:light_emission": 7
     }

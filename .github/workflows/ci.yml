@@ -89,9 +89,12 @@ jobs:
             exit 1
           fi
 
-          # Tick area around origin, summon ALL 24 custom entities, and place ALL 33 custom blocks (including ALL 7 ores!)
+          # Load tickingarea first and wait 3s for DEFAULT Overworld chunks (including ore feature_rules) to finish generating!
+          echo "tickingarea add circle 0 100 0 3 test_zone" >&3
+          sleep 3
+
+          # Summon ALL 24 custom entities and place ALL 33 custom blocks (including ALL 7 ores!)
           for cmd in \
-            "tickingarea add circle 0 100 0 3 test_zone" \
             "summon ngtimpact:eva_unit_00 -4 120 0" \
             "summon ngtimpact:eva_unit_01 0 120 0" \
             "summon ngtimpact:eva_unit_02 4 120 0" \
