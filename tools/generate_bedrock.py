@@ -107,6 +107,7 @@ def main():
     ]
 
     all_blocks = []
+    ore_by_id = {o["id"]: o for o in materials["ores"]}
     for ore in materials["ores"]:
         all_blocks.append((ore["id"], ore["name"], 6.0, False, ore["drop"], "ore"))
     for m in materials["machines"]:
@@ -114,15 +115,39 @@ def main():
     for b in materials["structural_blocks"]:
         all_blocks.append((b["id"], b["name"], float(b["blast_resistance"]), bool(b.get("passable", False)), None, "structural"))
 
+    pickaxe_speeds = {
+        "stone": [
+            {"item": "minecraft:stone_pickaxe", "destroy_speed": 1.4},
+            {"item": "minecraft:iron_pickaxe", "destroy_speed": 0.9},
+            {"item": "minecraft:diamond_pickaxe", "destroy_speed": 0.65},
+            {"item": "minecraft:netherite_pickaxe", "destroy_speed": 0.55},
+        ],
+        "iron": [
+            {"item": "minecraft:iron_pickaxe", "destroy_speed": 1.3},
+            {"item": "minecraft:diamond_pickaxe", "destroy_speed": 0.85},
+            {"item": "minecraft:netherite_pickaxe", "destroy_speed": 0.7},
+        ],
+        "diamond": [
+            {"item": "minecraft:diamond_pickaxe", "destroy_speed": 1.25},
+            {"item": "minecraft:netherite_pickaxe", "destroy_speed": 0.95},
+        ],
+    }
+
     for bid, bname, blast, passable, ore_drop, bkind in all_blocks:
         terrain_textures[f"{ns}_{bid}"] = {"textures": [f"textures/blocks/{bid}"]}
         lang_lines.append(f"tile.{ns}:{bid}.name={bname}")
 
         collision_val = False if passable else [{"origin": [-8, 0, -8], "size": [16, 16, 16]}]
+        ore_spec = ore_by_id.get(bid)
+        tier = ore_spec.get("pickaxe_tier", "iron") if ore_spec else ("iron" if bkind == "machine" else "stone")
+        base_destroy = 7.5 if (ore_spec and tier == "diamond") else (5.0 if (ore_spec and tier == "iron") else (3.5 if bkind == "machine" else 3.0))
         components = {
             "minecraft:collision_box": collision_val,
             "minecraft:selection_box": {"origin": [-8, 0, -8], "size": [16, 16, 16]},
-            "minecraft:destructible_by_mining": {"seconds_to_destroy": 2.4 if bkind != "machine" else 3.5},
+            "minecraft:destructible_by_mining": {
+                "seconds_to_destroy": base_destroy,
+                "item_specific_speeds": pickaxe_speeds[tier]
+            },
             "minecraft:destructible_by_explosion": {"explosion_resistance": blast},
             "minecraft:geometry": "minecraft:geometry.full_block",
             "minecraft:material_instances": {
@@ -135,18 +160,20 @@ def main():
         }
         if passable:
             components["minecraft:light_dampening"] = 0
-        if bkind == "machine" or bid in ("lcl_pool_block", "core_fragment_block", "geofront_grass"):
-            components["minecraft:light_emission"] = 7
+        if bkind == "machine" or bid in ("lcl_pool_block", "core_fragment_block", "geofront_grass", "at_crystal_ore", "lcl_mineral_ore", "magi_mineral_ore"):
+            components["minecraft:light_emission"] = 7 if bkind != "ore" else 4
 
-        if ore_drop:
+        if ore_drop and ore_spec:
             components["minecraft:loot"] = f"loot_tables/blocks/{bid}.json"
+            dmin = int(ore_spec.get("drop_min", 1))
+            dmax = int(ore_spec.get("drop_max", 2))
             write_json(BP / "loot_tables" / "blocks" / f"{bid}.json", {
                 "pools": [{
                     "rolls": 1,
                     "entries": [{
                         "type": "item",
                         "name": f"{ns}:{ore_drop}",
-                        "functions": [{"function": "set_count", "count": {"min": 1, "max": 2}}]
+                        "functions": [{"function": "set_count", "count": {"min": dmin, "max": dmax}}]
                     }]
                 }]
             })
@@ -159,6 +186,65 @@ def main():
                     "menu_category": {"category": "construction" if bkind == "structural" else "equipment"}
                 },
                 "components": components
+            }
+        })
+
+    # 2b. Bedrock Underground Ore World Generation (features/ + feature_rules/ for ALL 7 ores!)
+    for ore in materials["ores"]:
+        oid = ore["id"]
+        feat_id = f"{ns}:{oid}_feature"
+        rule_id = f"{ns}:overworld_underground_{oid}_rule"
+        bmin = int(ore.get("bedrock_min_y", max(-58, ore["min_y"])))
+        bmax = int(ore.get("bedrock_max_y", max(bmin + 8, ore["max_y"])))
+        vein_size = max(2, int(ore.get("vein_size", 6)))
+        veins_per_chunk = max(1, int(ore.get("veins_per_chunk", 6)))
+
+        write_json(BP / "features" / f"{oid}_feature.json", {
+            "format_version": "1.13.0",
+            "minecraft:ore_feature": {
+                "description": {"identifier": feat_id},
+                "count": vein_size,
+                "replace_rules": [
+                    {
+                        "places_block": f"{ns}:{oid}",
+                        "may_replace": [
+                            {"name": "minecraft:stone"},
+                            {"name": "minecraft:deepslate"},
+                            {"name": "minecraft:tuff"},
+                            {"name": "minecraft:andesite"},
+                            {"name": "minecraft:diorite"},
+                            {"name": "minecraft:granite"}
+                        ]
+                    }
+                ]
+            }
+        })
+
+        write_json(BP / "feature_rules" / f"overworld_underground_{oid}_rule.json", {
+            "format_version": "1.13.0",
+            "minecraft:feature_rules": {
+                "description": {
+                    "identifier": rule_id,
+                    "places_feature": feat_id
+                },
+                "conditions": {
+                    "placement_pass": "underground_pass",
+                    "minecraft:biome_filter": [
+                        {
+                            "any_of": [
+                                {"test": "has_biome_tag", "operator": "==", "value": "overworld"},
+                                {"test": "has_biome_tag", "operator": "==", "value": "overworld_generation"}
+                            ]
+                        }
+                    ]
+                },
+                "distribution": {
+                    "iterations": veins_per_chunk,
+                    "coordinate_eval_order": "zyx",
+                    "x": {"distribution": "uniform", "extent": [0, 16]},
+                    "y": {"distribution": "uniform", "extent": [bmin, bmax]},
+                    "z": {"distribution": "uniform", "extent": [0, 16]}
+                }
             }
         })
 

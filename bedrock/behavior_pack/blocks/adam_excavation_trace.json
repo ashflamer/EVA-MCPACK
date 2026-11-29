@@ -35,7 +35,17 @@
         ]
       },
       "minecraft:destructible_by_mining": {
-        "seconds_to_destroy": 2.4
+        "seconds_to_destroy": 7.5,
+        "item_specific_speeds": [
+          {
+            "item": "minecraft:diamond_pickaxe",
+            "destroy_speed": 1.25
+          },
+          {
+            "item": "minecraft:netherite_pickaxe",
+            "destroy_speed": 0.95
+          }
+        ]
       },
       "minecraft:destructible_by_explosion": {
         "explosion_resistance": 6.0

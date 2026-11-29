@@ -86,7 +86,9 @@ def main():
         "monster_spawn_block_light_limit": 0
     })
 
-    # 2. All 5 Custom Biomes (zero vanilla hostile/passive mob spawns!)
+    # 2. All 5 Custom Biomes + LCL Void (zero vanilla hostile/passive mob spawns!)
+    # Step index 6 in vanilla Minecraft biome generation = UNDERGROUND_ORES
+    ore_placed_ids = [f"{ns}:{o['id']}" for o in materials["ores"]]
     biomes = [
         ("scorched_wasteland", 0x8B1A1A, 0x6E2B1E, 0x8B0000, 0xA6422A),
         ("dead_sea_shore", 0x7A1C24, 0x5E1919, 0x8B0000, 0x006994),
@@ -96,6 +98,7 @@ def main():
         ("lcl_void", 0x000000, 0x000000, 0x000000, 0x000000)
     ]
     for b_id, sky, fog, water, water_fog in biomes:
+        biome_features = [[], [], [], [], [], [], ore_placed_ids] if b_id != "lcl_void" else []
         write_json(DATA / "worldgen" / "biome" / f"{b_id}.json", {
             "has_precipitation": False,
             "temperature": 0.9,
@@ -117,7 +120,44 @@ def main():
             },
             "spawn_costs": {},
             "carvers": {},
-            "features": []
+            "features": biome_features
+        })
+
+    # 2b. Java Worldgen Configured & Placed Features for ALL 7 Ores (full 576-block -192..384 depth!)
+    for ore in materials["ores"]:
+        oid = ore["id"]
+        write_json(DATA / "worldgen" / "configured_feature" / f"{oid}.json", {
+            "type": "minecraft:ore",
+            "config": {
+                "size": int(ore.get("vein_size", 6)),
+                "discard_chance_on_air_exposure": 0.0,
+                "targets": [
+                    {
+                        "target": {"predicate_type": "minecraft:tag_match", "tag": "minecraft:stone_ore_replaceables"},
+                        "state": {"Name": f"{ns}:{oid}"}
+                    },
+                    {
+                        "target": {"predicate_type": "minecraft:tag_match", "tag": "minecraft:deepslate_ore_replaceables"},
+                        "state": {"Name": f"{ns}:{oid}"}
+                    }
+                ]
+            }
+        })
+        write_json(DATA / "worldgen" / "placed_feature" / f"{oid}.json", {
+            "feature": f"{ns}:{oid}",
+            "placement": [
+                {"type": "minecraft:count", "count": int(ore.get("veins_per_chunk", 6))},
+                {"type": "minecraft:in_square"},
+                {
+                    "type": "minecraft:height_range",
+                    "height": {
+                        "type": "minecraft:uniform",
+                        "min_inclusive": {"absolute": int(ore["min_y"])},
+                        "max_inclusive": {"absolute": int(ore["max_y"])}
+                    }
+                },
+                {"type": "minecraft:biome"}
+            ]
         })
 
     # 3. Blockstates, Models, Lang, Sounds, Recipes
@@ -219,7 +259,41 @@ def main():
         "values": city_blocks + ["minecraft:concrete", "minecraft:stone_bricks", "minecraft:iron_block"]
     })
 
-    print(f"Generated Java 26.3 datapack & assets: {len(all_blocks)} blocks, {len(all_items)} items, {len(sounds_json)} sounds, 2 custom dimensions (576-block height).")
+    # Java Block Loot Tables for ALL 33 blocks (7 ores drop materials; machines & structural blocks drop self)
+    ore_map = {o["id"]: o for o in materials["ores"]}
+    for bid, _bname in all_blocks:
+        if bid in ore_map:
+            o = ore_map[bid]
+            dmin = int(o.get("drop_min", 1))
+            dmax = int(o.get("drop_max", 2))
+            entry = {"type": "minecraft:item", "name": f"{ns}:{o['drop']}"}
+            if dmin != 1 or dmax != 1:
+                entry["functions"] = [{
+                    "function": "minecraft:set_count",
+                    "count": {"type": "minecraft:uniform", "min": dmin, "max": dmax}
+                }]
+            write_json(DATA / "loot_table" / "blocks" / f"{bid}.json", {
+                "type": "minecraft:block",
+                "pools": [{"rolls": 1, "entries": [entry], "conditions": [{"condition": "minecraft:survives_explosion"}]}]
+            })
+        else:
+            write_json(DATA / "loot_table" / "blocks" / f"{bid}.json", {
+                "type": "minecraft:block",
+                "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"{ns}:{bid}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]
+            })
+
+    # Java Vanilla Pickaxe Mining & Tool Tier Tags (Stone / Iron / Diamond Pickaxe progression)
+    mc_tags = RES / "data" / "minecraft" / "tags" / "block"
+    pickaxe_all = [f"{ns}:{bid}" for bid, _ in all_blocks if bid not in ("lcl_pool_block", "geofront_grass", "scorched_earth", "toxic_flat_clay")]
+    needs_stone = [f"{ns}:{o['id']}" for o in materials["ores"] if o.get("pickaxe_tier") == "stone"]
+    needs_iron = [f"{ns}:{o['id']}" for o in materials["ores"] if o.get("pickaxe_tier") == "iron"] + [f"{ns}:{m['id']}" for m in materials["machines"]]
+    needs_diamond = [f"{ns}:{o['id']}" for o in materials["ores"] if o.get("pickaxe_tier") == "diamond"]
+    write_json(mc_tags / "mineable" / "pickaxe.json", {"replace": False, "values": pickaxe_all})
+    write_json(mc_tags / "needs_stone_tool.json", {"replace": False, "values": needs_stone})
+    write_json(mc_tags / "needs_iron_tool.json", {"replace": False, "values": needs_iron})
+    write_json(mc_tags / "needs_diamond_tool.json", {"replace": False, "values": needs_diamond})
+
+    print(f"Generated Java 26.3 datapack & assets: {len(all_blocks)} blocks (+loot/tags), {len(materials['ores'])} ore features, {len(all_items)} items, {len(sounds_json)} sounds, 2 custom dimensions (576-block height).")
 
 
 if __name__ == "__main__":

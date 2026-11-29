@@ -936,4 +936,32 @@ test("27. [RIT-14 & RIT-15 & RIT-16] Multiplayer Dialogue Sync, Reconnect Concis
   assert.equal(__mock.soundsPlayed.length - soundsBeforeRecon, 1, "Reconnect must play ONLY ONE concise briefing, never replay old lines!");
 });
 
-console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
+test("28. Underground Ore Worldgen, Pickaxe Mining Tiers & Block Loot Tables (Bedrock 26.60 + Java 26.3)", () => {
+  const mat = JSON.parse(fs.readFileSync(path.resolve("spec/materials.json"), "utf-8"));
+  assert.equal(mat.ores.length, 7, "Expected all 7 custom ores!");
+  for (const ore of mat.ores) {
+    // Bedrock ore block, loot table, feature & feature_rule
+    const bBlk = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/blocks/${ore.id}.json`), "utf-8"));
+    const comps = bBlk["minecraft:block"].components;
+    assert.ok(comps["minecraft:loot"], `${ore.id} missing Bedrock loot component`);
+    const speeds = comps["minecraft:destructible_by_mining"]?.item_specific_speeds || [];
+    assert.ok(speeds.some(s => s.item === `minecraft:${ore.pickaxe_tier}_pickaxe`), `${ore.id} missing ${ore.pickaxe_tier}_pickaxe speed entry`);
+    assert.ok(fs.existsSync(path.resolve(`bedrock/behavior_pack/features/${ore.id}_feature.json`)), `Missing Bedrock ore feature for ${ore.id}`);
+    const rule = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/feature_rules/overworld_underground_${ore.id}_rule.json`), "utf-8"));
+    const yExt = rule["minecraft:feature_rules"].distribution.y.extent;
+    assert.ok(yExt[0] >= -60 && yExt[1] <= 64 && yExt[0] < yExt[1], `${ore.id} Bedrock Y range ${yExt} must fit Overworld (-60..64)!`);
+
+    // Java ore configured_feature, placed_feature & block loot_table
+    assert.ok(fs.existsSync(path.resolve(`java/common/src/main/resources/data/ngtimpact/worldgen/configured_feature/${ore.id}.json`)), `Missing Java configured_feature for ${ore.id}`);
+    assert.ok(fs.existsSync(path.resolve(`java/common/src/main/resources/data/ngtimpact/worldgen/placed_feature/${ore.id}.json`)), `Missing Java placed_feature for ${ore.id}`);
+    assert.ok(fs.existsSync(path.resolve(`java/common/src/main/resources/data/ngtimpact/loot_table/blocks/${ore.id}.json`)), `Missing Java loot_table for ${ore.id}`);
+  }
+  // Verify Java biomes wire all 7 ore placed features & pickaxe tags exist
+  const biome = JSON.parse(fs.readFileSync(path.resolve("java/common/src/main/resources/data/ngtimpact/worldgen/biome/tokyo2_plateau.json"), "utf-8"));
+  assert.equal(biome.features[6].length, 7, "Java biomes must attach all 7 underground ore placed features!");
+  for (const tagFile of ["mineable/pickaxe.json", "needs_stone_tool.json", "needs_iron_tool.json", "needs_diamond_tool.json"]) {
+    assert.ok(fs.existsSync(path.resolve(`java/common/src/main/resources/data/minecraft/tags/block/${tagFile}`)), `Missing Java block tag ${tagFile}`);
+  }
+});
+
+console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

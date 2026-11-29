@@ -19,5 +19,21 @@
   },
   "spawn_costs": {},
   "carvers": {},
-  "features": []
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "ngtimpact:bakelite_ore",
+      "ngtimpact:at_crystal_ore",
+      "ngtimpact:magi_mineral_ore",
+      "ngtimpact:soul_alloy_ore",
+      "ngtimpact:nervsteel_ore",
+      "ngtimpact:lcl_mineral_ore",
+      "ngtimpact:adam_excavation_trace"
+    ]
+  ]
 }
