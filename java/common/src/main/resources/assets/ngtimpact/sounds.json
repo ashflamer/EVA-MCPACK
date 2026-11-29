@@ -476,6 +476,51 @@
       }
     ]
   },
+  "voice.kaworu_grace": {
+    "subtitle": "subtitles.ngtimpact.kaworu_grace",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/kaworu_grace",
+        "stream": false
+      }
+    ]
+  },
+  "voice.makoto_pattern_blue": {
+    "subtitle": "subtitles.ngtimpact.makoto_pattern_blue",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/makoto_pattern_blue",
+        "stream": false
+      }
+    ]
+  },
+  "voice.maya_telemetry": {
+    "subtitle": "subtitles.ngtimpact.maya_telemetry",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/maya_telemetry",
+        "stream": false
+      }
+    ]
+  },
+  "voice.misato_launch": {
+    "subtitle": "subtitles.ngtimpact.misato_launch",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/misato_launch",
+        "stream": false
+      }
+    ]
+  },
+  "voice.misato_rally": {
+    "subtitle": "subtitles.ngtimpact.misato_rally",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/misato_rally",
+        "stream": false
+      }
+    ]
+  },
   "voice.radio_kaworu": {
     "subtitle": "subtitles.ngtimpact.radio_kaworu",
     "sounds": [
@@ -544,6 +589,123 @@
     "sounds": [
       {
         "name": "ngtimpact:voice/radio_yui",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_battle_paused": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_battle_paused",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_battle_paused",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_critical_damage": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_critical_damage",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_critical_damage",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_early_deploy": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_early_deploy",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_early_deploy",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_incoming_attack": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_incoming_attack",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_incoming_attack",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_pilot_disconnected": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_pilot_disconnected",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_pilot_disconnected",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_post_victory": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_post_victory",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_post_victory",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_pre_battle_briefing": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_pre_battle_briefing",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_pre_battle_briefing",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_reconnect_briefing": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_reconnect_briefing",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_reconnect_briefing",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_recovery_guidance": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_recovery_guidance",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_recovery_guidance",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_retreat_advised": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_retreat_advised",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_retreat_advised",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_weakness_found": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_weakness_found",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_weakness_found",
+        "stream": false
+      }
+    ]
+  },
+  "voice.ritsuko_wipe_analysis": {
+    "subtitle": "subtitles.ngtimpact.ritsuko_wipe_analysis",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/ritsuko_wipe_analysis",
+        "stream": false
+      }
+    ]
+  },
+  "voice.shigeru_comms": {
+    "subtitle": "subtitles.ngtimpact.shigeru_comms",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/shigeru_comms",
         "stream": false
       }
     ]

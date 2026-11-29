@@ -132,6 +132,11 @@
         "textures/items/plugsuit_eva01"
       ]
     },
+    "ngtimpact_eva_repair_kit": {
+      "textures": [
+        "textures/items/eva_repair_kit"
+      ]
+    },
     "ngtimpact_progressive_knife": {
       "textures": [
         "textures/items/progressive_knife"

@@ -478,6 +478,51 @@
         }
       ]
     },
+    "ngtimpact.voice.kaworu_grace": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/kaworu_grace",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.makoto_pattern_blue": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/makoto_pattern_blue",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.maya_telemetry": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/maya_telemetry",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.misato_launch": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/misato_launch",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.misato_rally": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/misato_rally",
+          "stream": false
+        }
+      ]
+    },
     "ngtimpact.voice.radio_kaworu": {
       "category": "player",
       "sounds": [
@@ -546,6 +591,123 @@
       "sounds": [
         {
           "name": "sounds/voice/radio_yui",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_battle_paused": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_battle_paused",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_critical_damage": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_critical_damage",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_early_deploy": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_early_deploy",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_incoming_attack": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_incoming_attack",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_pilot_disconnected": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_pilot_disconnected",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_post_victory": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_post_victory",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_pre_battle_briefing": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_pre_battle_briefing",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_reconnect_briefing": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_reconnect_briefing",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_recovery_guidance": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_recovery_guidance",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_retreat_advised": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_retreat_advised",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_weakness_found": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_weakness_found",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.ritsuko_wipe_analysis": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/ritsuko_wipe_analysis",
+          "stream": false
+        }
+      ]
+    },
+    "ngtimpact.voice.shigeru_comms": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/voice/shigeru_comms",
           "stream": false
         }
       ]

@@ -287,6 +287,15 @@
       "color": "#4B2E83",
       "stack_size": 1,
       "locked_until_endgame": true
+    },
+    {
+      "id": "eva_repair_kit",
+      "name": "NERV EVA Subsystem Repair Kit",
+      "color": "#2ECC71",
+      "stack_size": 16,
+      "recipe": { "bakelite_composite": 2, "nervsteel_ingot": 2, "crystallized_lcl": 2 },
+      "output_count": 1,
+      "note": "Restores +35% integrity across damaged EVA subsystems during Maintenance or 10-Day Post-Wipe Recovery."
     }
   ],
   "weapons": [

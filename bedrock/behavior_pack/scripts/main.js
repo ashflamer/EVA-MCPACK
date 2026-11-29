@@ -19,8 +19,8 @@ import {
   savePilotState
 } from "./systems/stateManager.js";
 import { tickDestructionQueue, registerRebuiltCityBlock, validateEvaCreationChamber } from "./systems/worldBuilder.js";
-import { tickPilotedEvaSecond, boardEva, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, runLclSyncCalibration } from "./systems/evaSystem.js";
-import { damageActiveAngel } from "./systems/angelSystem.js";
+import { tickPilotedEvaSecond, boardEva, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, runLclSyncCalibration } from "./systems/evaSystem.js";
+import { damageActiveAngel, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
   triggerSecondImpactTransition,
@@ -149,16 +149,30 @@ export function initializeThirdImpactPack() {
 
     if (!ps.contentWarningSeen) {
       ps.contentWarningSeen = true;
+      // If campaign already started by another player, mark late-joiner WITHOUT resetting Act or progress!
+      const isLateJoin = ws.act > 0 || ws.angelsDefeated.length > 0 || Boolean(ws.activeEncounterSync) || ws.recovery.active;
+      ps.joinedMidCampaign = isLateJoin;
       savePilotState(player, ps);
       giveItemSafe(player, "ngtimpact:nerv_field_guide", 1);
       giveItemSafe(player, "ngtimpact:empty_sample_vial", 1);
       player.sendMessage(`§9[${SPEC.branding.rename_layer.display_name}] §f${SPEC.branding.accessibility_defaults.content_warning_notice}`);
       player.sendMessage("§b[TIP] §fUse your §eNERV Operations Manual§f item or run §e/ngtimpact:menu§f anytime.");
-      if (ws.act === 0) {
+      if (ws.act === 0 && !isLateJoin) {
         startAntarcticaPrologue(player.dimension, player.location);
+      } else if (isLateJoin) {
+        handlePilotReconnect(player, tickCounter);
       }
+    } else {
+      // Returning pilot reconnecting — restore saved progress & resume paused battle without replaying old lines!
+      handlePilotReconnect(player, tickCounter);
     }
   });
+
+  if (world.afterEvents.playerLeave) {
+    world.afterEvents.playerLeave.subscribe(ev => {
+      handlePilotDisconnect(ev.playerId, ev.playerName || "Pilot", tickCounter);
+    });
+  }
 
   if (world.beforeEvents && world.beforeEvents.chatSend) {
     world.beforeEvents.chatSend.subscribe(ev => {
@@ -179,6 +193,10 @@ export function initializeThirdImpactPack() {
         handleEvaControlItem(player, itemId, tickCounter);
       } else if (itemId === "ngtimpact:nerv_field_guide") {
         openNervOperationsHub(player, tickCounter);
+      } else if (itemId === "ngtimpact:eva_repair_kit") {
+        const ps = getPilotState(player);
+        const targetEva = ps.pilotingEvaId || (ps.isLilithPilot ? "eva_unit_01" : "eva_unit_00");
+        repairEvaSubsystems(player, targetEva, 35, "eva_repair_kit", tickCounter);
       } else if (DIRECT_WEAPONS.has(itemId)) {
         const res = handleDirectWeaponUse(player, itemId, tickCounter);
         if (res && res.triggerInstrumentality) {
@@ -265,6 +283,7 @@ export function initializeThirdImpactPack() {
     tickDestructionQueue();
 
     if (tickCounter % 20 === 0) {
+      advanceRecoveryCampaignClock(20, tickCounter);
       const ws = getWorldState();
       if (ws.blackoutRemainingSec > 0) {
         ws.blackoutRemainingSec = Math.max(0, ws.blackoutRemainingSec - 1);
