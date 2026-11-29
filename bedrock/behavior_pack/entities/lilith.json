@@ -21,15 +21,23 @@
         "width": 4.84,
         "height": 5.62
       },
+      "minecraft:scale": {
+        "value": 9.5
+      },
       "minecraft:movement": {
-        "value": 0.28
+        "value": 0.42
       },
       "minecraft:physics": {
         "has_gravity": true,
         "has_collision": true
       },
       "minecraft:knockback_resistance": {
-        "value": 0.9
+        "value": 1.0
+      },
+      "minecraft:persistent": {},
+      "minecraft:follow_range": {
+        "value": 128,
+        "max": 128
       },
       "minecraft:movement.basic": {},
       "minecraft:jump.static": {},

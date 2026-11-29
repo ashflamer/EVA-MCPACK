@@ -35,7 +35,8 @@ import {
   applyEvaSubsystemDamage,
   repairEvaSubsystems,
   deployEvaDuringRecovery,
-  performEvaDodge
+  performEvaDodge,
+  toggleEvaCameraMode
 } from "../bedrock/behavior_pack/scripts/systems/evaSystem.js";
 import {
   spawnAngelEncounter,
@@ -964,4 +965,60 @@ test("28. Underground Ore Worldgen, Pickaxe Mining Tiers & Block Loot Tables (Be
   }
 });
 
-console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
+test("29. True Canon Giant Scale (40-76 Blocks EVAs/Angels/Lilith, 2-Block NPCs) & Unobstructed 360° EVA Surroundings View", () => {
+  // 1. All 6 NERV NPCs must stay standard 2-block player scale (scale=1.0, height=1.80)
+  for (const npc of ["npc_misato", "npc_ritsuko", "npc_kaworu", "npc_maya", "npc_makoto", "npc_shigeru"]) {
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${npc}.json`), "utf-8"));
+    const c = bp["minecraft:entity"].components;
+    assert.equal(c["minecraft:scale"]?.value, 1.0, `${npc} must stay at scale 1.0 (2 blocks)!`);
+    assert.equal(c["minecraft:collision_box"].height, 1.8, `${npc} collision height must match 2-block player (1.8)!`);
+  }
+
+  // 2. Playable EVAs must be ~48-50 blocks tall AND have unobstructed panoramic crown seat above head/pylons
+  for (const evaId of ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${evaId}.json`), "utf-8"));
+    const c = bp["minecraft:entity"].components;
+    const scale = c["minecraft:scale"]?.value;
+    const baseH = c["minecraft:collision_box"].height;
+    const effH = scale * baseH;
+    assert.ok(effH >= 47.0 && effH <= 52.0, `${evaId} scaled height ${effH.toFixed(2)} must be ~48-50 blocks!`);
+    const seat = c["minecraft:rideable"].seats[0];
+    assert.ok(seat.position[1] > baseH, `${evaId} visor seat Y (${seat.position[1]}) must clear head/pylons (${baseH}) for 360° view!`);
+    assert.equal(seat.lock_rider_rotation, 180, `${evaId} must allow full 360° look rotation inside cockpit!`);
+  }
+
+  // 3. Colossal Angels, MP-EVAs & Lilith must all be giant (max dimension >= 43 blocks!)
+  for (const giantId of [
+    "mp_eva_s2", "lilith", "angel_sachiel", "angel_shamshel", "angel_ramiel",
+    "angel_gaghiel", "angel_israfel", "angel_sandalphon", "angel_matarael",
+    "angel_sahaquiel", "angel_bardiel_rogue", "angel_mp_eva_s2_assault"
+  ]) {
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${giantId}.json`), "utf-8"));
+    const c = bp["minecraft:entity"].components;
+    const scale = c["minecraft:scale"]?.value || 1.0;
+    const maxDim = Math.max(c["minecraft:collision_box"].width, c["minecraft:collision_box"].height) * scale;
+    assert.ok(maxDim >= 43.0, `${giantId} giant dimension ${maxDim.toFixed(2)} must be >= 43 blocks!`);
+  }
+
+  // 4. Boarding an EVA activates unobstructed 360° panoramic camera, toggling switches to wide giant 3rd-person, ejecting clears it
+  const { players } = setupFreshWorld(1);
+  const p = players[0];
+  assert.equal(getWorldState().config.fullScaleEvas, true, "fullScaleEvas must default to true!");
+  const boardRes = boardEva(p, "eva_unit_01");
+  assert.equal(boardRes.ok, true);
+  assert.equal(boardRes.cameraMode, "panoramic_visor");
+  assert.equal(p.cameraPreset, "minecraft:first_person");
+  const mode2 = toggleEvaCameraMode(p);
+  assert.equal(mode2, "giant_orbit");
+  assert.equal(p.cameraPreset, "minecraft:third_person");
+  ejectFromEva(p, false);
+  assert.equal(p.cameraPreset, null, "Ejecting from EVA must clear custom camera preset!");
+
+  // 5. Java 26.3 parity check: ModEntityTypes hitboxes + EntityVisualCatalog renderScale + ThirdImpactConfig default true
+  const javaTypes = fs.readFileSync(path.resolve("java/common/src/main/java/com/ngtimpact/registry/ModEntityTypes.java"), "utf-8");
+  assert.ok(javaTypes.includes("49.23f") && javaTypes.includes("53.39f") && javaTypes.includes("0.60f, 1.80f"), "Java ModEntityTypes must match Bedrock giant & 2-block NPC sizes!");
+  const javaCfg = fs.readFileSync(path.resolve("java/common/src/main/java/com/ngtimpact/config/ThirdImpactConfig.java"), "utf-8");
+  assert.ok(javaCfg.includes("canonicalFullScaleEvas = true"), "Java ThirdImpactConfig must default canonicalFullScaleEvas to true!");
+});
+
+console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

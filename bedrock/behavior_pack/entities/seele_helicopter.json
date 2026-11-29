@@ -22,6 +22,9 @@
         "width": 6.04,
         "height": 1.87
       },
+      "minecraft:scale": {
+        "value": 2.2
+      },
       "minecraft:movement": {
         "value": 0.28
       },
@@ -31,6 +34,11 @@
       },
       "minecraft:knockback_resistance": {
         "value": 0.9
+      },
+      "minecraft:persistent": {},
+      "minecraft:follow_range": {
+        "value": 128,
+        "max": 128
       },
       "minecraft:movement.fly": {},
       "minecraft:navigation.fly": {

@@ -739,8 +739,11 @@ export const SPEC = {
         "validation_mode": "corner_beacons_and_controller"
       },
       "scale_modes": {
-        "performance_default_blocks": 28,
-        "canonical_high_end_blocks": 48
+        "default_giant_blocks": 48,
+        "performance_default_blocks": 48,
+        "canonical_high_end_blocks": 49,
+        "npc_and_player_height_blocks": 2,
+        "unobstructed_360_visor_camera": true
       },
       "multipart_hitboxes": [
         "feet_left",
@@ -755,7 +758,7 @@ export const SPEC = {
     "base_stats": {
       "max_health": 400,
       "base_armor": 20,
-      "base_speed": 0.42,
+      "base_speed": 0.58,
       "jump_height": 4.5,
       "at_field_capacity": 100,
       "internal_battery_seconds": 300
