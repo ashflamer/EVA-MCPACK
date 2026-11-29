@@ -8,7 +8,7 @@
  *  - In-World Classified Archive Terminal (honest Bedrock parity for post-True End lore room).
  */
 
-import { world } from "@minecraft/server";
+import { world, system } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { SPEC } from "../data/specData.js";
 import { getWorldState, saveWorldState, getPilotState, savePilotState } from "./stateManager.js";
@@ -84,7 +84,8 @@ export function selectFiveQuestions(player) {
 /**
  * Enters the Pitch-Black LCL Void Dimension / Sequence for all connected players.
  */
-export function beginInstrumentalitySequence(currentTick = 0) {
+export function beginInstrumentalitySequence(currentTick = 0, options = {}) {
+  const { autoPromptUI = false } = options || {};
   const ws = getWorldState();
   ws.act = 4;
   saveWorldState(ws);
@@ -128,6 +129,16 @@ export function beginInstrumentalitySequence(currentTick = 0) {
       player.sendMessage(`§d[KAWORU] §f"You fought well. Live well too."`);
     }
     sessions.push({ playerId: player.id, questions: ps.lclSession.questionIds });
+
+    if (autoPromptUI) {
+      const targetPlayer = player;
+      system.runTimeout(() => {
+        const latestPs = getPilotState(targetPlayer);
+        if (latestPs.lclSession && latestPs.lclSession.active && !latestPs.lclSession.completed) {
+          promptNextLclQuestionUI(targetPlayer, 0, currentTick);
+        }
+      }, 40);
+    }
   }
   return { state: "questioning", sessions };
 }

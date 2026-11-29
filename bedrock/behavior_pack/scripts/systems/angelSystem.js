@@ -21,7 +21,7 @@ import {
 } from "./stateManager.js";
 import { broadcastRadioTransmission, playSpatialAngelCue, playBgmForAll, broadcastSound } from "./audioSystem.js";
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
-import { enqueueCityDestruction } from "./worldBuilder.js";
+import { enqueueCityDestruction, findGroundY } from "./worldBuilder.js";
 import {
   ritsukoPreBattleBriefing,
   ritsukoWeaknessDiscovered,
@@ -133,6 +133,189 @@ export function computeAngelAdaptation(angelSpec) {
   };
 }
 
+const FLYING_ANGEL_IDS = new Set(["shamshel", "ramiel", "gaghiel", "sahaquiel", "mp_eva_s2_assault"]);
+
+function resolveAngelSpawnLocation(angelSpec, dimension, rawLoc) {
+  const ws = getWorldState();
+  const base = (angelSpec.id === "sandalphon" && ws.volcanoOrigin)
+    ? ws.volcanoOrigin
+    : (rawLoc || { x: 0, y: 70, z: 48 });
+  const gx = Math.floor(base.x ?? 0);
+  const gz = Math.floor(base.z ?? 48);
+  const groundY = findGroundY(dimension, gx, gz, base.y ?? 70);
+  const y = FLYING_ANGEL_IDS.has(angelSpec.id) ? groundY + 16 : groundY;
+  return { x: gx, y, z: gz };
+}
+
+function getLiveAngelEntities(dimension, angelId) {
+  const results = [];
+  const enc = activeEncounter;
+  if (enc && enc.entityRef && !enc.entityRef.removed) {
+    results.push(enc.entityRef);
+  }
+  if (dimension && typeof dimension.getEntities === "function") {
+    try {
+      const targetType = `ngtimpact:angel_${angelId}`;
+      for (const ent of dimension.getEntities()) {
+        if (!ent || ent.removed) continue;
+        if (ent.typeId === targetType || (angelId === "mp_eva_s2_assault" && ent.typeId === "ngtimpact:mp_eva_s2")) {
+          if (!results.includes(ent)) results.push(ent);
+        }
+      }
+    } catch {}
+  }
+  return results;
+}
+
+function syncAngelEntityHealth(dimension, enc) {
+  if (!enc) return;
+  const ents = getLiveAngelEntities(dimension, enc.spec.id);
+  const ratio = Math.max(0, Math.min(1, enc.hp / Math.max(1, enc.maxHp)));
+  for (const ent of ents) {
+    try {
+      const hc = typeof ent.getComponent === "function" ? ent.getComponent("minecraft:health") : null;
+      if (hc && typeof hc.setCurrentValue === "function") {
+        const targetVal = enc.hp <= 0 ? 0 : Math.max(1, Math.round((hc.effectiveMax || enc.maxHp) * ratio));
+        hc.setCurrentValue(targetVal);
+      }
+    } catch {}
+  }
+}
+
+export function despawnAngelEntities(dimension, angelId) {
+  const ents = getLiveAngelEntities(dimension, angelId);
+  let removed = 0;
+  for (const ent of ents) {
+    try {
+      if (typeof ent.remove === "function") {
+        ent.remove();
+        removed++;
+      } else if (typeof ent.kill === "function") {
+        ent.kill();
+        removed++;
+      }
+    } catch {}
+  }
+  if (activeEncounter) activeEncounter.entityRef = null;
+  return removed;
+}
+
+export function formatAngelBossBar(enc) {
+  if (!enc) return "";
+  const pct = Math.max(0, Math.min(1, enc.hp / Math.max(1, enc.maxHp)));
+  const filled = Math.round(pct * 10);
+  const bar = "§c" + "█".repeat(filled) + "§8" + "░".repeat(10 - filled);
+  const atTag = enc.atFieldNeutralized ? "§aA.T. BROKEN" : `§eA.T. SHIELD (${enc.atFieldLayersRemaining})`;
+  return `§4[${enc.spec.name.toUpperCase()}] §f[${bar}§f] §e${enc.hp}/${enc.maxHp} HP §8| ${atTag}`;
+}
+
+/**
+ * 1-second active Angel Combat AI + Tokyo-2 SEELE Helicopter Patrol!
+ * Ensures EVERY Angel (including Ramiel & all flying/ground titans) actively moves, orbits,
+ * faces the player, fires signature beam/melee attacks, and updates live Boss HP HUD!
+ */
+export function tickActiveAngelAISecond(dimension, currentTick = 0) {
+  const players = world.getAllPlayers();
+  const dim = dimension || (players[0] && players[0].dimension);
+
+  // 1. Keep SEELE Helicopter patrolling cleanly in an orbit over Tokyo-2!
+  const ws = getWorldState();
+  if (dim && typeof dim.getEntities === "function" && ws.hqOrigin) {
+    try {
+      for (const ent of dim.getEntities()) {
+        if (!ent || ent.removed || ent.typeId !== "ngtimpact:seele_helicopter") continue;
+        if (typeof ent.teleport === "function") {
+          const angle = (currentTick / 20) * 0.14;
+          const hx = ws.hqOrigin.x + Math.cos(angle) * 34;
+          const hz = ws.hqOrigin.z + Math.sin(angle) * 34;
+          const hy = ws.hqOrigin.y + 38 + Math.sin(angle * 2) * 2.5;
+          ent.teleport({ x: hx, y: hy, z: hz }, {
+            facingLocation: { x: ws.hqOrigin.x, y: ws.hqOrigin.y + 12, z: ws.hqOrigin.z }
+          });
+        }
+      }
+    } catch {}
+  }
+
+  const enc = getActiveEncounter();
+  if (!enc || enc.hp <= 0 || enc.battleState !== "ACTIVE" || players.length === 0) return { active: false };
+
+  const target = players[0];
+  const ents = getLiveAngelEntities(dim, enc.spec.id);
+  const isFlying = FLYING_ANGEL_IDS.has(enc.spec.id);
+
+  // Steer physical Angel smoothly toward target player/EVA (never stuck in air or frozen!)
+  for (const ent of ents) {
+    try {
+      const cur = ent.location || enc.location;
+      const tgt = target.location || { x: 0, y: 70, z: 0 };
+      const dx = tgt.x - cur.x;
+      const dz = tgt.z - cur.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      const desiredRange = enc.spec.id === "ramiel" ? 28 : (isFlying ? 20 : 12);
+
+      let nx = cur.x;
+      let nz = cur.z;
+      if (dist > desiredRange + 3) {
+        const step = isFlying ? 3.2 : 2.6;
+        nx = cur.x + (dx / dist) * step;
+        nz = cur.z + (dz / dist) * step;
+      } else if (enc.spec.id === "ramiel") {
+        // Ramiel hovers & orbits smoothly around target while charging Positron Beam!
+        const perpX = -dz / dist;
+        const perpZ = dx / dist;
+        nx = cur.x + perpX * 2.4;
+        nz = cur.z + perpZ * 2.4;
+      }
+
+      const groundY = findGroundY(dim, nx, nz, tgt.y);
+      const ny = isFlying ? groundY + 16 + Math.sin(currentTick / 20) * 2.2 : groundY;
+      enc.location = { x: Math.round(nx), y: Math.round(ny), z: Math.round(nz) };
+
+      if (typeof ent.teleport === "function") {
+        ent.teleport({ x: nx, y: ny, z: nz }, { facingLocation: tgt });
+      }
+    } catch {}
+  }
+
+  syncAngelEntityHealth(dim, enc);
+
+  // Live Boss HP Bar on actionbar for players not currently inside an EVA HUD tick (and always visible!)
+  const bossBar = formatAngelBossBar(enc);
+  for (const p of players) {
+    try {
+      if (!getPilotState(p).pilotingEvaId) {
+        p.onScreenDisplay.setActionBar(bossBar);
+      }
+    } catch {}
+  }
+
+  // Signature Angel Attack every 4 seconds (80 ticks)!
+  let attacked = false;
+  if (currentTick > 0 && currentTick % 80 === 0) {
+    attacked = true;
+    const attackLabel = enc.spec.id === "ramiel"
+      ? "HYPER-POSITRON PARTICLE BEAM"
+      : (enc.spec.id === "sachiel" ? "LIGHT-CROSS ENERGY BLAST" : `${enc.spec.name.toUpperCase()} SIGNATURE STRIKE`);
+    broadcastSound("ngtimpact.sfx.at_field_deploy", { volume: 0.9, location: enc.location });
+    for (const p of players) {
+      const pLoc = p.location || { x: 0, y: 70, z: 0 };
+      const dist = Math.hypot((pLoc.x - enc.location.x), (pLoc.z - enc.location.z));
+      if (dist <= (enc.spec.id === "ramiel" ? 64 : 38)) {
+        p.sendMessage(`§c[${attackLabel}] §f${enc.spec.name} locked onto ${p.name}!`);
+        try {
+          if (typeof p.applyDamage === "function") {
+            const ps = getPilotState(p);
+            const dmg = ps.atFieldActive ? 2 : (ps.pilotingEvaId ? 4 : 7);
+            p.applyDamage(dmg);
+          }
+        } catch {}
+      }
+    }
+  }
+  return { active: true, location: enc.location, attacked, bossBar };
+}
+
 /**
  * Spawns one of the 10 Angels with solo/duo AI partner scaling & NG+ modifiers.
  */
@@ -167,6 +350,7 @@ export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
   ws.battleState = "PREPARATION";
   saveWorldState(ws);
 
+  const resolvedLoc = resolveAngelSpawnLocation(angelSpec, dimension, spawnLocation);
   activeEncounter = {
     spec: angelSpec,
     maxHp,
@@ -183,7 +367,8 @@ export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
     alphaDefeatedTick: -1,
     betaDefeatedTick: -1,
     sahaquielCaught: false,
-    location: spawnLocation || { x: 0, y: 80, z: 48 },
+    location: resolvedLoc,
+    entityRef: null,
     adaptation,
     soloSupportActive: isSolo && angelSpec.is_hard_tier,
     halfHpAnnounced: preserveHp <= maxHp * 0.5,
@@ -196,10 +381,11 @@ export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
   syncEncounterToWorldState();
   appendCampaignEvent("encounter_start", `${angelSpec.name} engaged (${activeEncounter.hp}/${maxHp} HP)`, ws.campaignClockTicks);
 
-  // Spawn entity in world if dimension supports it
+  // Spawn entity cleanly snapped to ground (or hover height for flying Angels)
   try {
     if (dimension && dimension.spawnEntity) {
-      dimension.spawnEntity(`ngtimpact:angel_${angelSpec.id}`, activeEncounter.location);
+      activeEncounter.entityRef = dimension.spawnEntity(`ngtimpact:angel_${angelSpec.id}`, activeEncounter.location);
+      syncAngelEntityHealth(dimension, activeEncounter);
     }
   } catch {
     // Safe in unloaded/mock dimension
@@ -283,6 +469,7 @@ export function damageActiveAngel(player, rawDamage, weaponId, dimension, curren
   }
 
   activeEncounter.hp = Math.max(0, activeEncounter.hp - effectiveDamage);
+  syncAngelEntityHealth(dimension, activeEncounter);
 
   if (!activeEncounter.halfHpAnnounced && activeEncounter.hp <= activeEncounter.maxHp * 0.5 && activeEncounter.hp > 0) {
     activeEncounter.halfHpAnnounced = true;
@@ -402,6 +589,10 @@ export function completeAngelVictory(player, dimension, currentTick = 0) {
   if (!enc) return null;
   const ws = getWorldState();
   const spec = enc.spec;
+
+  // CRITICAL: Actually remove/despawn the physical defeated Angel entity from the Bedrock world!
+  const targetDim = dimension || (player && player.dimension) || (world.getAllPlayers()[0] && world.getAllPlayers()[0].dimension);
+  despawnAngelEntities(targetDim, spec.id);
 
   if (!ws.angelsDefeated.includes(spec.id)) {
     ws.angelsDefeated.push(spec.id);

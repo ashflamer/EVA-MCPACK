@@ -50,6 +50,9 @@ export function defaultWorldState() {
       terminalDogma: false
     },
     hqOrigin: null,
+    evaBayOrigin: null,
+    terminalDogmaOrigin: null,
+    volcanoOrigin: null,
     evaAssembled: { eva_unit_00: false, eva_unit_01: false, eva_unit_02: false },
     evaAssemblyJobs: {},
     evaArmorIntegrity: { eva_unit_00: 100, eva_unit_01: 100, eva_unit_02: 100 },

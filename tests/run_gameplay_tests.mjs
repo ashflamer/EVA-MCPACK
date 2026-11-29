@@ -49,6 +49,8 @@ import {
   neutralizeAngelAtField,
   damageActiveAngel,
   resolveIsrafelTwinKill,
+  tickActiveAngelAISecond,
+  formatAngelBossBar,
   applyAngel9Choice,
   presentAngel9MoralChoice,
   handlePilotCriticalHitInBattle,
@@ -1171,7 +1173,7 @@ test("31. Survival Auto-Built Structures, Real EVA Manufacturing & Default-ON Va
   // Drain time-sliced build queue (verify Aternos per-tick cap <= 128 blocks/tick!)
   let ticks = 0;
   let maxBatch = 0;
-  while (getPendingStructureBlockCount() > 0 && ticks < 500) {
+  while (getPendingStructureBlockCount() > 0 && ticks < 1500) {
     const placed = tickStructureBuildQueue();
     if (placed > maxBatch) maxBatch = placed;
     ticks++;
@@ -1179,18 +1181,19 @@ test("31. Survival Auto-Built Structures, Real EVA Manufacturing & Default-ON Va
   assert.equal(getPendingStructureBlockCount(), 0, "All auto-built structures must finish cleanly!");
   assert.ok(maxBatch <= 128, `Structure builder exceeded Aternos per-tick cap: ${maxBatch}`);
 
-  // Verify key blocks placed in NERV HQ & EVA Cage Bay
+  // Verify key blocks placed in NERV HQ & Towering 56-Block EVA Cage Bay
   const { x: hqX, y: hqY, z: hqZ } = wsAfter.hqOrigin;
+  const bayOrigin = wsAfter.evaBayOrigin || { x: hqX + 30, y: hqY, z: hqZ };
   assert.equal(dim.getBlock({ x: hqX, y: hqY, z: hqZ + 4 }).typeId, "ngtimpact:magi_terminal", "MAGI terminal must be placed in NERV HQ!");
   assert.equal(dim.getBlock({ x: hqX - 3, y: hqY, z: hqZ + 4 }).typeId, "ngtimpact:lcl_tank", "LCL tank must be placed in NERV HQ!");
-  assert.equal(dim.getBlock({ x: hqX + 16, y: hqY, z: hqZ }).typeId, "ngtimpact:eva_assembly_core", "EVA Assembly Core must be placed in Cage Bay!");
-  assert.equal(dim.getBlock({ x: hqX + 16, y: hqY + 24, z: hqZ }).typeId, "minecraft:air", "EVA Cage Bay must have 24-block clear open sky above Assembly Core!");
+  assert.equal(dim.getBlock({ x: bayOrigin.x, y: bayOrigin.y, z: bayOrigin.z }).typeId, "ngtimpact:eva_assembly_core", "EVA Assembly Core must be placed in Cage Bay!");
+  assert.equal(dim.getBlock({ x: bayOrigin.x, y: bayOrigin.y + 24, z: bayOrigin.z }).typeId, "minecraft:air", "EVA Cage Bay must have 24-block clear open sky above Assembly Core!");
 
-  // Verify all 6 NERV NPCs + Colossal Lilith spawned ONCE (no duplicates on second call!)
+  // Verify all 6 NERV NPCs + Colossal Lilith + SEELE Helicopter spawned ONCE (no duplicates on second call!)
   const expectedEntities = [
     "ngtimpact:npc_misato", "ngtimpact:npc_ritsuko", "ngtimpact:npc_maya",
     "ngtimpact:npc_makoto", "ngtimpact:npc_shigeru", "ngtimpact:npc_kaworu",
-    "ngtimpact:lilith"
+    "ngtimpact:lilith", "ngtimpact:seele_helicopter"
   ];
   for (const entId of expectedEntities) {
     assert.equal(dim.spawnedEntities.filter(e => e.typeId === entId).length, 1, `Expected exactly 1 ${entId} auto-spawned!`);
@@ -1199,7 +1202,7 @@ test("31. Survival Auto-Built Structures, Real EVA Manufacturing & Default-ON Va
   assert.equal(dupCheck.alreadyBuilt, true, "Re-calling buildNervHqAndTokyo2 must NOT duplicate HQ or NPCs!");
 
   // --- SYSTEM 2: Real Survival EVA Manufacturing & Gating ---
-  const bayPos = { x: hqX + 16, y: hqY, z: hqZ };
+  const bayPos = { x: bayOrigin.x, y: bayOrigin.y, z: bayOrigin.z };
   const validBay = validateEvaCreationChamber(bayPos, dim);
   assert.equal(validBay.valid, true, `Auto-built EVA Cage Bay must validate cleanly! Got: ${validBay.message}`);
 
@@ -1275,5 +1278,83 @@ await (async () => {
   passed++;
   console.log("  [PASS] 32. Async UI Verification: Config Hostile-Mob Toggle Persistence & Survival EVA Deploy Gating");
 })();
+
+test("33. Live Aternos Playtest Fixes: Boss HP Bar, Angel Flight/AI & Despawn on Kill, EVA-Only Spear, 1st-Person POV, Adam Sample & Auto-Ending UI", () => {
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+
+  // 1. Verify EVERY Angel JSON has native minecraft:boss HP bar + flying Angels have can_fly & flying_speed!
+  const angelIds = ["sachiel", "shamshel", "ramiel", "gaghiel", "israfel", "sandalphon", "matarael", "sahaquiel", "bardiel_rogue", "mp_eva_s2_assault"];
+  const flyingIds = new Set(["shamshel", "ramiel", "gaghiel", "sahaquiel", "mp_eva_s2_assault"]);
+  for (const aid of angelIds) {
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/angel_${aid}.json`), "utf-8"));
+    const c = bp["minecraft:entity"].components;
+    assert.ok(c["minecraft:boss"] && c["minecraft:boss"].hud_range >= 160, `Angel ${aid} missing native minecraft:boss HP bar!`);
+    assert.ok(c["minecraft:behavior.melee_box_attack"], `Angel ${aid} missing giant melee_box_attack!`);
+    if (flyingIds.has(aid)) {
+      assert.ok(c["minecraft:can_fly"], `Flying Angel ${aid} missing minecraft:can_fly!`);
+      assert.ok(c["minecraft:flying_speed"]?.value > 0, `Flying Angel ${aid} missing minecraft:flying_speed!`);
+    }
+  }
+
+  // 2. Verify all 6 NERV NPCs, Adam's Egg & Lilith are persistent, named, and interactable!
+  for (const id of ["npc_misato", "npc_ritsuko", "npc_maya", "npc_makoto", "npc_shigeru", "npc_kaworu", "adam_egg", "lilith"]) {
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${id}.json`), "utf-8"));
+    const c = bp["minecraft:entity"].components;
+    assert.ok(c["minecraft:persistent"], `${id} must be persistent so it never despawns!`);
+    assert.ok(c["minecraft:interact"], `${id} must have minecraft:interact prompt!`);
+    assert.ok(c["minecraft:nameable"], `${id} must have minecraft:nameable!`);
+  }
+
+  // 3. Spear of Longinus & Positron Rifle MUST be blocked on-foot (requires piloting an EVA!)
+  const spearOnFoot = handleDirectWeaponUse(p, "ngtimpact:spear_of_longinus", 100);
+  assert.equal(spearOnFoot.ok, false, "Spear of Longinus must be blocked when NOT piloting an EVA!");
+  assert.equal(spearOnFoot.reason, "requires_eva");
+  const posOnFoot = handleDirectWeaponUse(p, "ngtimpact:positron_rifle", 105);
+  assert.equal(posOnFoot.ok, false, "Positron Rifle must be blocked when NOT piloting an EVA!");
+
+  // 4. Boarding EVA defaults to 1st-Person Shinji POV (minecraft:first_person), toggleable to 3rd-person!
+  boardEva(p, "eva_unit_01");
+  assert.equal(p.cameraPreset, "minecraft:first_person", "Default EVA cockpit camera must be 1st-person Shinji POV!");
+  toggleEvaCameraMode(p);
+  assert.equal(p.cameraPreset, "minecraft:third_person", "Toggling camera must switch cleanly to 3rd-person giant view!");
+  toggleEvaCameraMode(p);
+  assert.equal(p.cameraPreset, "minecraft:first_person");
+
+  // 5. Ramiel spawns, orbits & attacks via AI tick, shows live Boss HP Bar, and ACTUALLY DESPAWNS when killed by Spear!
+  resetActiveEncounterMemory();
+  const ramiel = spawnAngelEncounter(3, dim, { x: 0, y: 70, z: 30 });
+  assert.ok(dim.spawnedEntities.some(e => e.typeId === "ngtimpact:angel_ramiel"), "Ramiel entity must spawn!");
+  assert.ok(formatAngelBossBar(ramiel).includes("RAMIEL"), "Boss HP bar must display Ramiel HP!");
+  const aiTick = tickActiveAngelAISecond(dim, 80);
+  assert.equal(aiTick.active, true);
+  assert.equal(aiTick.attacked, true, "Ramiel must actively fire Positron Particle Beam on AI attack tick!");
+
+  const killRamiel = handleDirectWeaponUse(p, "ngtimpact:spear_of_longinus", 160);
+  assert.equal(killRamiel.ok, true, "Spear of Longinus must work inside EVA!");
+  assert.equal(dim.spawnedEntities.filter(e => e.typeId === "ngtimpact:angel_ramiel").length, 0, "Killed Ramiel MUST despawn from world!");
+
+  // 6. Killing Final Angel #10 despawns it AND auto-launches the 5-Question LCL Void Ending UI!
+  resetActiveEncounterMemory();
+  __uiMock.reset();
+  spawnAngelEncounter(10, dim, { x: 0, y: 70, z: 30 });
+  assert.equal(dim.spawnedEntities.filter(e => e.typeId === "ngtimpact:angel_mp_eva_s2_assault").length, 1);
+  const killFinal = handleDirectWeaponUse(p, "ngtimpact:spear_of_longinus", 200);
+  assert.equal(killFinal.triggerInstrumentality, true, "Final Angel defeat must trigger Act 4 Instrumentality!");
+  assert.equal(dim.spawnedEntities.filter(e => e.typeId === "ngtimpact:angel_mp_eva_s2_assault").length, 0, "Defeated Final Angel must despawn!");
+  beginInstrumentalitySequence(200, { autoPromptUI: true });
+  assert.ok(__uiMock.shownForms.some(f => f.title.includes("THE VOICE")), "Act 4 Instrumentality must automatically pop up the LCL Ending Question UI!");
+
+  // 7. Interacting with Adam's Egg grants Adam Samples & triggers Second Impact!
+  const { dim: dim2, players: pl2 } = setupFreshWorld(1);
+  const p2 = pl2[0];
+  const addedItems = [];
+  p2.inventoryComponent = { container: { addItem: (it) => addedItems.push(it) } };
+  world.afterEvents.playerInteractWithEntity.fire({ player: p2, target: { typeId: "ngtimpact:adam_egg" } });
+  assert.ok(addedItems.some(it => it.typeId === "ngtimpact:adam_sample" && it.amount === 3), "Interacting with Adam's Egg must give 3x ngtimpact:adam_sample!");
+  assert.equal(getWorldState().act, 1, "Interacting with Adam's Egg must trigger Second Impact -> Act 1 & Custom Tokyo-2 World!");
+  assert.ok(getWorldState().volcanoOrigin, "Full Custom World must include Mt. Hakone Volcano!");
+  assert.ok(getWorldState().terminalDogmaOrigin, "Full Custom World must include 60-block Underground Terminal Dogma!");
+});
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

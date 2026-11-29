@@ -20,7 +20,7 @@ import {
 } from "./systems/stateManager.js";
 import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber } from "./systems/worldBuilder.js";
 import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, runLclSyncCalibration } from "./systems/evaSystem.js";
-import { damageActiveAngel, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock } from "./systems/angelSystem.js";
+import { damageActiveAngel, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
   triggerSecondImpactTransition,
@@ -250,7 +250,7 @@ export function initializeThirdImpactPack() {
       if (!player || !itemId) return;
 
       if (itemId.startsWith("ngtimpact:eva_ctrl_")) {
-        handleEvaControlItem(player, itemId, tickCounter);
+        handleEvaControlItem(player, itemId, tickCounter, (t) => beginInstrumentalitySequence(t, { autoPromptUI: true }));
       } else if (itemId === "ngtimpact:nerv_field_guide") {
         openNervOperationsHub(player, tickCounter);
       } else if (itemId === "ngtimpact:eva_repair_kit") {
@@ -260,7 +260,7 @@ export function initializeThirdImpactPack() {
       } else if (DIRECT_WEAPONS.has(itemId)) {
         const res = handleDirectWeaponUse(player, itemId, tickCounter);
         if (res && res.triggerInstrumentality) {
-          beginInstrumentalitySequence(tickCounter);
+          beginInstrumentalitySequence(tickCounter, { autoPromptUI: true });
         }
       }
     });
@@ -277,7 +277,7 @@ export function initializeThirdImpactPack() {
         if (heldId === "ngtimpact:progressive_knife" || heldId === "ngtimpact:at_field_blade" || heldId === "ngtimpact:spear_of_longinus") {
           const res = handleDirectWeaponUse(attacker, heldId, tickCounter);
           if (res && res.triggerInstrumentality) {
-            beginInstrumentalitySequence(tickCounter);
+            beginInstrumentalitySequence(tickCounter, { autoPromptUI: true });
           }
         }
       } catch {}
@@ -308,10 +308,16 @@ export function initializeThirdImpactPack() {
 
       const tid = target.typeId || "";
       if (tid === "ngtimpact:adam_egg") {
+        // Always extract Adam Samples cleanly when interacting with Adam's Egg!
+        giveItemSafe(player, "ngtimpact:adam_sample", 3);
+        player.sendMessage("§e[ADAM SAMPLE EXTRACTED] §fCollected §b3x Adam Sample§f from Adam's Egg for EVA manufacturing!");
         triggerSecondImpactTransition(player);
       } else if (tid === "ngtimpact:lilith") {
         const res = collectLilithSample(player, tickCounter);
-        if (res.ok) tryTriggerMonologue("after_terminal_dogma");
+        if (res.ok) {
+          giveItemSafe(player, "ngtimpact:lilith_sample", 1);
+          tryTriggerMonologue("after_terminal_dogma");
+        }
       } else if (tid.startsWith("ngtimpact:eva_unit_")) {
         const boarded = boardEva(player, tid.replace("ngtimpact:", ""));
         if (boarded.ok) grantEvaHotbarControls(player);
@@ -361,6 +367,7 @@ export function initializeThirdImpactPack() {
       const allPlayers = world.getAllPlayers();
       const primaryDim = allPlayers.length > 0 ? allPlayers[0].dimension : null;
       tickEvaAssemblyJobsSecond(primaryDim, tickCounter);
+      tickActiveAngelAISecond(primaryDim, tickCounter);
 
       for (const player of allPlayers) {
         tickPilotedEvaSecond(player, tickCounter);

@@ -427,10 +427,12 @@ def main():
             "minecraft:physics": {"has_gravity": not is_flying, "has_collision": True},
             "minecraft:knockback_resistance": {"value": 1.0 if is_giant else 0.9}
         }
-        if is_giant or scale >= 2.0:
+        if is_giant or scale >= 2.0 or is_npc:
             comps["minecraft:persistent"] = {}
             comps["minecraft:follow_range"] = {"value": 128, "max": 128}
         if is_flying:
+            comps["minecraft:can_fly"] = {}
+            comps["minecraft:flying_speed"] = {"value": 0.45}
             comps["minecraft:movement.fly"] = {}
             comps["minecraft:navigation.fly"] = {"can_path_over_water": True, "can_path_from_air": True}
             comps["minecraft:behavior.float"] = {"priority": 0}
@@ -453,29 +455,52 @@ def main():
                 "seat_count": 1,
                 "controlling_seat": 0,
                 "family_types": ["player"],
-                "interact_text": "Board Giant EVA Cockpit (360° Panoramic View)",
+                "interact_text": "Enter EVA Entry Plug (1st-Person POV)",
                 "seats": [{
                     "position": [0.0, round(fit_h + 0.15, 2), 0.0],
                     "rotate_rider_by": 0,
                     "lock_rider_rotation": 180
                 }]
             }
+            comps["minecraft:nameable"] = {"always_show": True, "allow_name_tag_renaming": False}
         if is_angel:
+            comps["minecraft:boss"] = {
+                "should_darken_sky": False,
+                "hud_range": 180,
+                "name": display
+            }
             comps["minecraft:attack"] = {"damage": 16}
             comps["minecraft:behavior.nearest_attackable_target"] = {
                 "priority": 1,
-                "within_radius": 128.0 if is_giant else 64.0,
+                "within_radius": 160.0 if is_giant else 64.0,
                 "entity_types": [
-                    {"filters": {"test": "is_family", "subject": "other", "value": "eva"}, "max_dist": 128 if is_giant else 64},
-                    {"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 128 if is_giant else 64}
+                    {"filters": {"test": "is_family", "subject": "other", "value": "eva"}, "max_dist": 160 if is_giant else 64},
+                    {"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 160 if is_giant else 64}
                 ]
             }
-            comps["minecraft:behavior.melee_attack"] = {"priority": 2, "speed_multiplier": 1.15, "track_target": True}
+            comps["minecraft:behavior.melee_box_attack"] = {
+                "priority": 2,
+                "speed_multiplier": 1.25,
+                "track_target": True
+            }
             comps["minecraft:behavior.random_stroll"] = {"priority": 4, "speed_multiplier": 0.8}
         if is_npc:
+            comps["minecraft:nameable"] = {"always_show": True, "allow_name_tag_renaming": False}
+            comps["minecraft:interact"] = {
+                "interactions": [{
+                    "interact_text": f"Talk to {display}"
+                }]
+            }
             comps["minecraft:behavior.look_at_player"] = {"priority": 1, "look_distance": 12.0}
             comps["minecraft:behavior.random_stroll"] = {"priority": 3, "speed_multiplier": 0.65}
             comps["minecraft:behavior.random_look_around"] = {"priority": 4}
+        if eid in ("adam_egg", "lilith"):
+            comps["minecraft:nameable"] = {"always_show": True, "allow_name_tag_renaming": False}
+            comps["minecraft:interact"] = {
+                "interactions": [{
+                    "interact_text": "Extract Adam Sample & Trigger Second Impact" if eid == "adam_egg" else "Collect Lilith Sample"
+                }]
+            }
         if loot_table:
             comps["minecraft:loot"] = {"table": loot_table}
 

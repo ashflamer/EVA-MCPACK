@@ -40,6 +40,10 @@
         "value": 128,
         "max": 128
       },
+      "minecraft:can_fly": {},
+      "minecraft:flying_speed": {
+        "value": 0.45
+      },
       "minecraft:movement.fly": {},
       "minecraft:navigation.fly": {
         "can_path_over_water": true,
