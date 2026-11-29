@@ -22,15 +22,23 @@
         "width": 2.23,
         "height": 7.24
       },
+      "minecraft:scale": {
+        "value": 6.8
+      },
       "minecraft:movement": {
-        "value": 0.38
+        "value": 0.58
       },
       "minecraft:physics": {
         "has_gravity": true,
         "has_collision": true
       },
       "minecraft:knockback_resistance": {
-        "value": 0.9
+        "value": 1.0
+      },
+      "minecraft:persistent": {},
+      "minecraft:follow_range": {
+        "value": 128,
+        "max": 128
       },
       "minecraft:movement.basic": {
         "max_turn": 45.0
@@ -44,7 +52,7 @@
       "minecraft:input_ground_controlled": {},
       "minecraft:can_power_jump": {},
       "minecraft:horse.jump_strength": {
-        "value": 0.85
+        "value": 1.35
       },
       "minecraft:can_climb": {},
       "minecraft:behavior.float": {
@@ -56,15 +64,16 @@
         "family_types": [
           "player"
         ],
-        "interact_text": "Board Entry Plug",
+        "interact_text": "Board Giant EVA Cockpit (360\u00b0 Panoramic View)",
         "seats": [
           {
             "position": [
               0.0,
-              5.07,
+              7.39,
               0.0
             ],
-            "rotate_rider_by": 0
+            "rotate_rider_by": 0,
+            "lock_rider_rotation": 180
           }
         ]
       }

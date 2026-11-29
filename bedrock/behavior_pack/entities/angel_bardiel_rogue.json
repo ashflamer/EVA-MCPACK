@@ -22,15 +22,23 @@
         "width": 2.12,
         "height": 7.48
       },
+      "minecraft:scale": {
+        "value": 6.8
+      },
       "minecraft:movement": {
-        "value": 0.28
+        "value": 0.42
       },
       "minecraft:physics": {
         "has_gravity": true,
         "has_collision": true
       },
       "minecraft:knockback_resistance": {
-        "value": 0.9
+        "value": 1.0
+      },
+      "minecraft:persistent": {},
+      "minecraft:follow_range": {
+        "value": 128,
+        "max": 128
       },
       "minecraft:movement.basic": {},
       "minecraft:jump.static": {},
@@ -43,7 +51,7 @@
       },
       "minecraft:behavior.nearest_attackable_target": {
         "priority": 1,
-        "within_radius": 64.0,
+        "within_radius": 128.0,
         "entity_types": [
           {
             "filters": {
@@ -51,7 +59,7 @@
               "subject": "other",
               "value": "eva"
             },
-            "max_dist": 64
+            "max_dist": 128
           },
           {
             "filters": {
@@ -59,7 +67,7 @@
               "subject": "other",
               "value": "player"
             },
-            "max_dist": 64
+            "max_dist": 128
           }
         ]
       },

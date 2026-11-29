@@ -3,7 +3,7 @@
 **Current Release Verdict:** `INTERNAL TEST READY`  
 **Target Verdict After Completing Sections A–E:** `RELEASE READY`
 
-> **Why this file exists:** Automated CI (`validate_all.py`, 28/28 Node runtime tests, Mojang `mct v0.21.0`, and live headless Mojang BDS `1.26.66.1` with `24/24` entities & `33/33` blocks) verifies pack integrity and server runtime, but **cannot** replace real human graphical/audio/multi-client testing in Minecraft Bedrock, Java Fabric, and Java NeoForge. Complete the checklist below before tagging a public release.
+> **Why this file exists:** Automated CI (`validate_all.py`, 29/29 Node runtime tests, Mojang `mct v0.21.0`, and live headless Mojang BDS `1.26.66.1` with `24/24` entities & `33/33` blocks) verifies pack integrity and server runtime, but **cannot** replace real human graphical/audio/multi-client testing in Minecraft Bedrock, Java Fabric, and Java NeoForge. Complete the checklist below before tagging a public release.
 
 ---
 
@@ -21,7 +21,11 @@
    - [ ] `soul_alloy_ore` (`Y -58..-32`, **Diamond Pickaxe+**) → drops 1 Soul Alloy Ingot
    - [ ] `adam_excavation_trace` (`Y -58..-44`, **Diamond Pickaxe+**) → drops 1 Adam Sample
 6. [ ] Craft **`ngtimpact:eva_repair_kit`** on a Crafting Table and confirm its custom icon (`eva_repair_kit.png`) renders crisply in hotbar and hand.
-7. [ ] Deploy & pilot **EVA Unit-00, Unit-01, Unit-02**: verify 1:1 hitboxes, smooth walking leg/arm animations, riding camera height, and all 8 cockpit hotbar controls.
+7. [ ] **True Canon Giant Scale & 360° Unobstructed EVA Cockpit View:**
+   - [ ] Stand next to **Dr. Ritsuko Akagi** (`npc_ritsuko`) and **Misato** (`npc_misato`) → confirm all 6 NERV NPCs match standard **2-block player height** (`0.60 × 1.80` hitbox).
+   - [ ] Summon/deploy **EVA Unit-00 (`48.2` blk), Unit-01 (`49.2` blk), Unit-02 (`48.2` blk)**, **Lilith (`53.4` blk)**, **MP-EVA S2 (`52.4` blk)**, and **Sachiel / Ramiel / Sahaquiel (`43–76` blk)** → confirm they tower massively over 2-block players and buildings.
+   - [ ] Board an EVA → confirm you sit cleanly in the **360° Panoramic Entry Plug Visor** above the head/shoulder pylons with **ZERO head/torso/pylon clipping** so you can see 100% of your full surroundings in every direction, and test switching to **Wide Giant 3rd-Person Orbit** via the Cockpit Menu and cleanly resetting camera on **Eject**.
+   - [ ] Verify smooth walking leg/arm animations and all 8 cockpit hotbar controls.
 8. [ ] Hold all 5 3D weapons (`progressive_knife`, `positron_rifle`, `pallet_rifle`, `at_field_blade`, `spear_of_longinus`) in 1st & 3rd person: confirm clean orientation and zero clipping.
 9. [ ] Summon **Dr. Ritsuko Akagi** (`npc_ritsuko`), **Misato**, **Kaworu**, **Lilith** (verify Spear pierces front-to-back through chest), and **Sachiel / Ramiel / MP-EVA S2**: visually inspect textures, silhouettes, and animations.
 

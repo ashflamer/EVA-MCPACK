@@ -49,8 +49,11 @@ export class MockPlayer {
       setActionBar: (txt) => this.actionBars.push(txt),
       setTitle: (title, opts) => this.titles.push({ title, opts })
     };
+    this.cameraPreset = null;
     this.camera = {
-      fade: (cfg) => fadesTriggered.push({ playerId: this.id, cfg })
+      fade: (cfg) => fadesTriggered.push({ playerId: this.id, cfg }),
+      setCamera: (preset) => { this.cameraPreset = preset; },
+      clear: () => { this.cameraPreset = null; }
     };
   }
   getDynamicProperty(k) { return this.props.get(k); }

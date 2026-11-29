@@ -15,7 +15,7 @@ public final class ThirdImpactConfig {
     public boolean reduceStatic = false;
     public boolean subtitlesAlwaysOn = true;
     public boolean lowEndMode = false;
-    public boolean canonicalFullScaleEvas = false;
+    public boolean canonicalFullScaleEvas = true;
     public int destructionBlocksPerTickNormal = 96;
     public int destructionBlocksPerTickLowEnd = 32;
     public int maxParticlesPerEvaNormal = 300;

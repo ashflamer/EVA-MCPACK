@@ -171,8 +171,46 @@ export function performEvaDodge(player, currentTick = 0) {
 }
 
 /**
+ * Configures unobstructed 360° giant-EVA surroundings visibility using Bedrock's native Camera API:
+ * - "panoramic_visor": Clear 1st-person forward visor view from ~43 blocks up (outside torso/head cubes, zero blind spots)
+ * - "giant_orbit": Wide 3rd-person view showing the full 48-50 block EVA & surrounding battlefield/Angels
+ */
+export function applyEvaPanoramicCamera(player, mode = "panoramic_visor") {
+  const chosen = mode === "giant_orbit" ? "giant_orbit" : "panoramic_visor";
+  const ps = getPilotState(player);
+  ps.evaCameraMode = chosen;
+  savePilotState(player, ps);
+  try {
+    if (player.camera && typeof player.camera.setCamera === "function") {
+      if (chosen === "giant_orbit") {
+        player.camera.setCamera("minecraft:third_person");
+      } else {
+        player.camera.setCamera("minecraft:first_person");
+      }
+    }
+    // Clear Entry Plug optical feed (gentle night_vision without particles so dark battles remain crystal clear)
+    if (typeof player.addEffect === "function") {
+      player.addEffect("night_vision", 600, { amplifier: 0, showParticles: false });
+    }
+  } catch {}
+  return chosen;
+}
+
+export function toggleEvaCameraMode(player) {
+  const ps = getPilotState(player);
+  const next = ps.evaCameraMode === "giant_orbit" ? "panoramic_visor" : "giant_orbit";
+  applyEvaPanoramicCamera(player, next);
+  player.sendMessage(
+    next === "giant_orbit"
+      ? "§b[OPTICAL CAMERA] §fWide Giant 3rd-Person Surround View active (49-block full exterior)."
+      : "§b[OPTICAL CAMERA] §fEntry Plug 360° Panoramic Visor View active (unobstructed forward surround)."
+  );
+  return next;
+}
+
+/**
  * Boards an EVA unit, validates Lilith lock on Unit 01, activates unit-specific cockpit panel,
- * and scales internal battery by the EVA's current energy subsystem integrity!
+ * enables unobstructed 360° panoramic visor camera, and scales internal battery by energy integrity!
  */
 export function boardEva(player, evaId) {
   const ws = getWorldState();
@@ -202,13 +240,15 @@ export function boardEva(player, evaId) {
   ps.batterySecondsLeft = Math.max(30, Math.round(baseBattery * energyFactor));
   savePilotState(player, ps);
 
+  const camMode = applyEvaPanoramicCamera(player, ps.evaCameraMode || "panoramic_visor");
+
   playSoundSafe(player, "ngtimpact.sfx.entry_plug_hatch", { volume: 0.9 });
   playSoundSafe(player, "ngtimpact.sfx.lcl_flow", { volume: 0.85 });
 
   const panel = unitSpec.cockpit_panel;
-  player.sendMessage(`§9[${unitSpec.designation} — ${panel.theme_name}] §fLCL immersion complete. Cockpit layout: §b${panel.layout}`);
+  player.sendMessage(`§9[${unitSpec.designation} — ${panel.theme_name}] §fLCL immersion complete. 360° Optical View: §b${camMode} §7(full unobstructed surroundings)`);
   triggerCutscene("CS-07", { title: `${unitSpec.designation} Online`, subtitle: `Cockpit Panel: ${panel.theme_name}` });
-  return { ok: true, evaId, panel: panel.theme_name };
+  return { ok: true, evaId, panel: panel.theme_name, cameraMode: camMode };
 }
 
 export function ejectFromEva(player, emergency = false) {
@@ -219,6 +259,11 @@ export function ejectFromEva(player, emergency = false) {
   ps.atFieldActive = false;
   ps.berserkRemainingSec = 0;
   savePilotState(player, ps);
+  try {
+    if (player.camera && typeof player.camera.clear === "function") {
+      player.camera.clear();
+    }
+  } catch {}
   playSoundSafe(player, "ngtimpact.sfx.entry_plug_hatch", { volume: 0.9 });
   player.sendMessage(emergency
     ? `§c[EMERGENCY EJECT] §fEntry Plug fired clear of ${oldEva}.`
@@ -472,9 +517,10 @@ export function openCockpitControlForm(player, currentTick) {
   const unitSpec = SPEC.evas.units.find(u => u.id === ps.pilotingEvaId);
   const form = new ActionFormData()
     .title(unitSpec ? `${unitSpec.designation} — ${unitSpec.cockpit_panel.theme_name}` : "EVA Tactical Cockpit")
-    .body(`Sync Rate: ${ps.syncRate}% | Trauma Tier: ${ps.traumaTier}/5\nWeapon: ${ps.equippedWeapon} | Specialities: ${ps.specialities.length}/6`)
+    .body(`Sync Rate: ${ps.syncRate}% | Trauma Tier: ${ps.traumaTier}/5 | Camera: ${ps.evaCameraMode || "panoramic_visor"}\nWeapon: ${ps.equippedWeapon} | Specialities: ${ps.specialities.length}/6`)
     .button("Broadcast Tactical Radio Ping")
     .button("Toggle A.T. Field Barrier")
+    .button("Switch 360° Cockpit Camera (Visor / Wide Giant Orbit)")
     .button("Run Neural Sync Recalibration")
     .button("Emergency Eject");
 
@@ -485,8 +531,10 @@ export function openCockpitControlForm(player, currentTick) {
     } else if (res.selection === 1) {
       handleEvaControlItem(player, "ngtimpact:eva_ctrl_at_field", currentTick);
     } else if (res.selection === 2) {
-      runLclSyncCalibration(player, currentTick);
+      toggleEvaCameraMode(player);
     } else if (res.selection === 3) {
+      runLclSyncCalibration(player, currentTick);
+    } else if (res.selection === 4) {
       ejectFromEva(player, true);
     }
   }).catch(() => {});

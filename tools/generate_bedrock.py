@@ -386,20 +386,50 @@ def main():
         fit_w = major * 0.65 + minor * 0.35 if major > minor * 1.35 else major
         return round(max(0.6, fit_w), 2), round(max(0.6, gh), 2)
 
+    # True Canon Giant Scale Multipliers:
+    # - Players & All 6 NERV NPCs = 1.0 (exact 2-block Minecraft human height: 0.60 x 1.80 hitbox)
+    # - EVAs, MP-EVAs, Angels & Lilith = 43 to 54 blocks tall (wingspan/length up to 76 blocks!)
+    ENTITY_SCALES = {
+        "eva_unit_00": 6.8,             # 7.09 * 6.8 = 48.2 blocks tall
+        "eva_unit_01": 6.8,             # 7.24 * 6.8 = 49.2 blocks tall
+        "eva_unit_02": 6.8,             # 7.09 * 6.8 = 48.2 blocks tall
+        "mp_eva_s2": 5.6,               # 9.36 * 5.6 = 52.4 blocks tall
+        "angel_mp_eva_s2_assault": 5.6, # 9.36 * 5.6 = 52.4 blocks tall
+        "angel_sachiel": 9.5,           # 4.76 * 9.5 = 45.2 blocks tall
+        "angel_shamshel": 10.0,         # 4.56 * 10.0 = 45.6 blocks tall
+        "angel_ramiel": 15.0,           # 3.50 * 15.0 = 52.5 blocks tall
+        "angel_gaghiel": 10.0,          # 7.29 * 10.0 = 72.9 blocks long x 22.3 tall
+        "angel_israfel": 9.5,           # 4.68 * 9.5 = 44.5 blocks tall
+        "angel_sandalphon": 10.0,       # 4.50 * 10.0 = 45.0 blocks long x 14.1 tall
+        "angel_matarael": 13.0,         # 3.36 * 13.0 = 43.7 blocks tall
+        "angel_sahaquiel": 12.0,        # 6.31 * 12.0 = 75.7 blocks wide x 13.8 tall
+        "angel_bardiel_rogue": 6.8,     # 7.48 * 6.8 = 50.9 blocks tall
+        "lilith": 9.5,                  # 5.62 * 9.5 = 53.4 blocks tall
+        "seele_helicopter": 2.2,        # 6.04 * 2.2 = 13.3 blocks wide x 4.1 tall
+        "adam_egg": 3.5,                # 2.59 * 3.5 = 9.1 blocks tall
+        "training_drone": 1.5,          # 1.25 * 1.5 = 1.9 blocks wide
+    }
+
     def register_entity(eid: str, display: str, hp: int, width: float, height: float, families: list, geo: str, tex: str, rideable: bool = False, anim_ctrl: str = None, anim_map: dict = None, loot_table: str = None):
         lang_lines.append(f"entity.{ns}:{eid}.name={display}")
         is_flying = "flying" in families
-        is_angel = "angel" in families
+        is_angel = "angel" in families or "hostile_eva" in families
         is_npc = "nerv_npc" in families
         fit_w, fit_h = compute_geo_hitbox(geo, width, height, is_npc=is_npc)
+        scale = 1.0 if is_npc else ENTITY_SCALES.get(eid, 1.0)
+        is_giant = scale >= 4.0
         comps = {
             "minecraft:type_family": {"family": families},
             "minecraft:health": {"value": hp, "max": hp},
             "minecraft:collision_box": {"width": fit_w, "height": fit_h},
-            "minecraft:movement": {"value": 0.38 if rideable else (0.24 if is_npc else 0.28)},
+            "minecraft:scale": {"value": scale},
+            "minecraft:movement": {"value": 0.58 if rideable else (0.24 if is_npc else (0.42 if is_giant else 0.28))},
             "minecraft:physics": {"has_gravity": not is_flying, "has_collision": True},
-            "minecraft:knockback_resistance": {"value": 0.9}
+            "minecraft:knockback_resistance": {"value": 1.0 if is_giant else 0.9}
         }
+        if is_giant or scale >= 2.0:
+            comps["minecraft:persistent"] = {}
+            comps["minecraft:follow_range"] = {"value": 128, "max": 128}
         if is_flying:
             comps["minecraft:movement.fly"] = {}
             comps["minecraft:navigation.fly"] = {"can_path_over_water": True, "can_path_from_air": True}
@@ -413,25 +443,30 @@ def main():
             comps["minecraft:is_saddled"] = {}
             comps["minecraft:input_ground_controlled"] = {}
             comps["minecraft:can_power_jump"] = {}
-            comps["minecraft:horse.jump_strength"] = {"value": 0.85}
+            comps["minecraft:horse.jump_strength"] = {"value": 1.35}
             comps["minecraft:can_climb"] = {}
             comps["minecraft:movement.basic"] = {"max_turn": 45.0}
             comps["minecraft:behavior.float"] = {"priority": 0}
+            # Forward unobstructed panoramic visor seat (positioned clear in front of head/chest plane so pilot sees full 360° surroundings!)
             comps["minecraft:rideable"] = {
                 "seat_count": 1,
                 "controlling_seat": 0,
                 "family_types": ["player"],
-                "interact_text": "Board Entry Plug",
-                "seats": [{"position": [0.0, round(fit_h * 0.70, 2), 0.0], "rotate_rider_by": 0}]
+                "interact_text": "Board Giant EVA Cockpit (360° Panoramic View)",
+                "seats": [{
+                    "position": [0.0, round(fit_h + 0.15, 2), 0.0],
+                    "rotate_rider_by": 0,
+                    "lock_rider_rotation": 180
+                }]
             }
         if is_angel:
             comps["minecraft:attack"] = {"damage": 16}
             comps["minecraft:behavior.nearest_attackable_target"] = {
                 "priority": 1,
-                "within_radius": 64.0,
+                "within_radius": 128.0 if is_giant else 64.0,
                 "entity_types": [
-                    {"filters": {"test": "is_family", "subject": "other", "value": "eva"}, "max_dist": 64},
-                    {"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 64}
+                    {"filters": {"test": "is_family", "subject": "other", "value": "eva"}, "max_dist": 128 if is_giant else 64},
+                    {"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 128 if is_giant else 64}
                 ]
             }
             comps["minecraft:behavior.melee_attack"] = {"priority": 2, "speed_multiplier": 1.15, "track_target": True}

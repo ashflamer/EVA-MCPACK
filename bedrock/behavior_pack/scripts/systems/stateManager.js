@@ -103,7 +103,7 @@ export function defaultWorldState() {
       reduceScreenShake: false,
       reduceStatic: false,
       lowEndMode: false,
-      fullScaleEvas: false,
+      fullScaleEvas: true,
       subtitlesAlwaysOn: true
     }
   };
@@ -116,6 +116,7 @@ export function defaultPilotState(playerName) {
     joinedMidCampaign: false,
     audioVolume: 0.85,
     subtitlesEnabled: true,
+    evaCameraMode: "panoramic_visor", // panoramic_visor | giant_orbit
     seenDialogueIds: [],
     lastSeenEventSeq: 0,
     chosenStrategy: "balanced", // aggressive | balanced | defensive | flank
