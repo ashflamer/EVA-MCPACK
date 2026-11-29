@@ -63,7 +63,7 @@ jobs:
             -e EULA=TRUE \
             -e VERSION=LATEST \
             -e LEVEL_NAME=third_impact_live \
-            -e LEVEL_TYPE=FLAT \
+            -e LEVEL_TYPE=DEFAULT \
             -e GAMEMODE=creative \
             -e ALLOW_CHEATS=true \
             -e CONTENT_LOG_FILE_ENABLED=true \
@@ -89,33 +89,73 @@ jobs:
             exit 1
           fi
 
+          # Tick area around origin, summon ALL 24 custom entities, and place ALL 33 custom blocks (including ALL 7 ores!)
           for cmd in \
-            "tickingarea add circle 0 4 0 2 test_zone" \
-            "summon ngtimpact:eva_unit_00 -4 5 0" \
-            "summon ngtimpact:eva_unit_01 0 5 0" \
-            "summon ngtimpact:eva_unit_02 4 5 0" \
-            "summon ngtimpact:mp_eva_s2 -6 10 0" \
-            "summon ngtimpact:angel_sachiel 10 5 10" \
-            "summon ngtimpact:angel_ramiel 16 12 16" \
-            "summon ngtimpact:angel_gaghiel -12 8 -6" \
-            "summon ngtimpact:angel_matarael -10 5 10" \
-            "summon ngtimpact:angel_sahaquiel 0 18 16" \
-            "summon ngtimpact:angel_bardiel_rogue 12 5 -8" \
-            "summon ngtimpact:npc_misato 2 5 2" \
-            "summon ngtimpact:npc_ritsuko 3 5 3" \
-            "summon ngtimpact:npc_kaworu -2 5 2" \
-            "summon ngtimpact:lilith 0 5 -10" \
-            "summon ngtimpact:seele_helicopter 8 12 -8" \
-            "setblock 0 5 4 ngtimpact:magi_terminal" \
-            "setblock 0 5 5 ngtimpact:lcl_pool_block" \
-            "setblock 0 5 6 ngtimpact:eva_assembly_core" \
+            "tickingarea add circle 0 100 0 3 test_zone" \
+            "summon ngtimpact:eva_unit_00 -4 120 0" \
+            "summon ngtimpact:eva_unit_01 0 120 0" \
+            "summon ngtimpact:eva_unit_02 4 120 0" \
+            "summon ngtimpact:mp_eva_s2 -6 125 0" \
+            "summon ngtimpact:angel_sachiel 10 120 10" \
+            "summon ngtimpact:angel_shamshel 12 125 10" \
+            "summon ngtimpact:angel_ramiel 16 128 16" \
+            "summon ngtimpact:angel_gaghiel -12 125 -6" \
+            "summon ngtimpact:angel_israfel -8 120 8" \
+            "summon ngtimpact:angel_sandalphon -14 120 4" \
+            "summon ngtimpact:angel_matarael -10 120 10" \
+            "summon ngtimpact:angel_sahaquiel 0 135 16" \
+            "summon ngtimpact:angel_bardiel_rogue 12 120 -8" \
+            "summon ngtimpact:angel_mp_eva_s2_assault 14 130 -6" \
+            "summon ngtimpact:npc_misato 2 120 2" \
+            "summon ngtimpact:npc_ritsuko 3 120 3" \
+            "summon ngtimpact:npc_kaworu -2 120 2" \
+            "summon ngtimpact:npc_maya 4 120 2" \
+            "summon ngtimpact:npc_makoto 5 120 2" \
+            "summon ngtimpact:npc_shigeru 6 120 2" \
+            "summon ngtimpact:lilith 0 120 -10" \
+            "summon ngtimpact:adam_egg -4 120 -10" \
+            "summon ngtimpact:seele_helicopter 8 130 -8" \
+            "summon ngtimpact:training_drone -8 128 -8" \
+            "setblock 0 120 4 ngtimpact:bakelite_ore" \
+            "setblock 1 120 4 ngtimpact:at_crystal_ore" \
+            "setblock 2 120 4 ngtimpact:magi_mineral_ore" \
+            "setblock 3 120 4 ngtimpact:soul_alloy_ore" \
+            "setblock 4 120 4 ngtimpact:nervsteel_ore" \
+            "setblock 5 120 4 ngtimpact:lcl_mineral_ore" \
+            "setblock 6 120 4 ngtimpact:adam_excavation_trace" \
+            "setblock 0 120 5 ngtimpact:magi_terminal" \
+            "setblock 1 120 5 ngtimpact:eva_assembly_core" \
+            "setblock 2 120 5 ngtimpact:lcl_tank" \
+            "setblock 3 120 5 ngtimpact:sync_rate_monitor" \
+            "setblock 4 120 5 ngtimpact:at_field_projector" \
+            "setblock 5 120 5 ngtimpact:angel_containment_pod" \
+            "setblock 6 120 5 ngtimpact:umbilical_power_station" \
+            "setblock 7 120 5 ngtimpact:cryo_storage_chamber" \
+            "setblock 8 120 5 ngtimpact:positron_cannon_platform" \
+            "setblock 9 120 5 ngtimpact:research_bench" \
+            "setblock 10 120 5 ngtimpact:monolith_display" \
+            "setblock 0 120 6 ngtimpact:nerv_plating" \
+            "setblock 1 120 6 ngtimpact:armor_plating_block" \
+            "setblock 2 120 6 ngtimpact:cage_hatch" \
+            "setblock 3 120 6 ngtimpact:s2_engine_casing" \
+            "setblock 4 120 6 ngtimpact:core_fragment_block" \
+            "setblock 5 120 6 ngtimpact:angel_membrane" \
+            "setblock 6 120 6 ngtimpact:entry_plug_hatch" \
+            "setblock 7 120 6 ngtimpact:central_dogma_concrete" \
+            "setblock 8 120 6 ngtimpact:geofront_grass" \
+            "setblock 9 120 6 ngtimpact:lcl_pool_block" \
+            "setblock 10 120 6 ngtimpact:antarctic_lab_hull" \
+            "setblock 11 120 6 ngtimpact:seele_monolith_block" \
+            "setblock 12 120 6 ngtimpact:scorched_earth" \
+            "setblock 13 120 6 ngtimpact:obsidian_ridge_stone" \
+            "setblock 14 120 6 ngtimpact:toxic_flat_clay" \
             "help ngtimpact:menu" \
             "help ngtimpact:config"
           do
             echo "$cmd" >&3
-            sleep 1
+            sleep 0.4
           done
-          sleep 3
+          sleep 4
           echo "stop" >&3
           wait $BDS_PID || true
           exec 3>&-
@@ -129,17 +169,17 @@ jobs:
           SUMMON_OK=$(grep -c "Object successfully summoned" /tmp/bds_stdout.log || true)
           BLOCK_OK=$(grep -c "Block placed" /tmp/bds_stdout.log || true)
           CMD_OK=$(grep -c "ngtimpact:menu" /tmp/bds_stdout.log || true)
-          ERR_LINES=$(grep -iE "ERROR\]|\[Scripting\]\[error\]|\[Actor\].*ERROR|\[Blocks\].*ERROR|\[Items\].*ERROR|\[Recipes\].*ERROR|Syntax error|Unable to parse|Invalid JSON|failed to load" /tmp/bds_stdout.log /tmp/bds_content.log | head -n 20 || true)
+          ERR_LINES=$(grep -iE "ERROR\]|\[Scripting\]\[error\]|\[Actor\].*ERROR|\[Blocks\].*ERROR|\[Items\].*ERROR|\[Recipes\].*ERROR|\[Feature\].*ERROR|Syntax error|Unable to parse|Invalid JSON|failed to load" /tmp/bds_stdout.log /tmp/bds_content.log | head -n 20 || true)
           TAIL_OUT=$(tail -n 25 /tmp/bds_stdout.log | tr '\n' ' | ')
 
-          echo "::notice title=LIVE BDS SUMMARY::$BDS_VER | pack_loaded=$PACK_OK | summon_ok=$SUMMON_OK/15 | block_ok=$BLOCK_OK/3 | cmd_ok=$CMD_OK"
+          echo "::notice title=LIVE BDS SUMMARY::$BDS_VER | pack_loaded=$PACK_OK | summon_ok=$SUMMON_OK/24 | block_ok=$BLOCK_OK/33 | cmd_ok=$CMD_OK"
           echo "::notice title=LIVE BDS TAIL::$TAIL_OUT"
           if [ -n "$ERR_LINES" ]; then
             echo "::error title=LIVE BDS ERRORS::$(echo "$ERR_LINES" | tr '\n' ' | ')"
             exit 1
           fi
-          if [ "$PACK_OK" -lt 1 ] || [ "$SUMMON_OK" -lt 15 ] || [ "$BLOCK_OK" -lt 3 ]; then
-            echo "::error title=LIVE BDS COMMAND FAILURE::pack_loaded=$PACK_OK summon_ok=$SUMMON_OK/15 block_ok=$BLOCK_OK/3"
+          if [ "$PACK_OK" -lt 1 ] || [ "$SUMMON_OK" -lt 24 ] || [ "$BLOCK_OK" -lt 33 ]; then
+            echo "::error title=LIVE BDS COMMAND FAILURE::pack_loaded=$PACK_OK summon_ok=$SUMMON_OK/24 block_ok=$BLOCK_OK/33"
             exit 1
           fi
           echo "LIVE BEDROCK DEDICATED SERVER TEST PASSED!"

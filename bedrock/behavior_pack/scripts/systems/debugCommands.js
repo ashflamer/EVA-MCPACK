@@ -60,8 +60,7 @@ export function openWorldMapAndGuideUI(player) {
     .map(l => `${ws.discoveredLocations.includes(l.id) ? "[✓]" : "[?]"} ${l.name} (${l.coords.join(", ")}) [${l.continuity}]`)
     .join("\n");
   const ores = (SPEC.materials?.ores || [])
-    .slice(0, 5)
-    .map(o => `- ${o.name} (Y ${o.min_y}..${o.max_y}): ${o.use}`)
+    .map(o => `- ${o.name} (Y ${o.bedrock_min_y ?? o.min_y}..${o.bedrock_max_y ?? o.max_y} | ${(o.pickaxe_tier || "iron").toUpperCase()} Pickaxe): ${o.use}`)
     .join("\n");
 
   const form = new ActionFormData()

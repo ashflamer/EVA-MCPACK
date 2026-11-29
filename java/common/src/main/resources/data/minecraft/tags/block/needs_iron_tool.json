@@ -1,0 +1,20 @@
+{
+  "replace": false,
+  "values": [
+    "ngtimpact:at_crystal_ore",
+    "ngtimpact:magi_mineral_ore",
+    "ngtimpact:lcl_mineral_ore",
+    "ngtimpact:magi_terminal",
+    "ngtimpact:eva_assembly_core",
+    "ngtimpact:lcl_tank",
+    "ngtimpact:sync_rate_monitor",
+    "ngtimpact:at_field_projector",
+    "ngtimpact:angel_containment_pod",
+    "ngtimpact:umbilical_power_station",
+    "ngtimpact:cryo_storage_chamber",
+    "ngtimpact:positron_cannon_platform",
+    "ngtimpact:research_bench",
+    "ngtimpact:monolith_display",
+    "ngtimpact:cage_hatch"
+  ]
+}
