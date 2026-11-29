@@ -188,9 +188,9 @@ export function applyEvaPanoramicCamera(player, mode = "panoramic_visor") {
         player.camera.setCamera("minecraft:first_person");
       }
     }
-    // Clear Entry Plug optical feed (gentle night_vision without particles so dark battles remain crystal clear)
+    // Clear Entry Plug optical feed (400 ticks = 20s, refreshed every 5s in tickPilotedEvaSecond so it NEVER dips below 200 ticks & NEVER strobe-flashes!)
     if (typeof player.addEffect === "function") {
-      player.addEffect("night_vision", 600, { amplifier: 0, showParticles: false });
+      player.addEffect("night_vision", 400, { amplifier: 0, showParticles: false });
     }
   } catch {}
   return chosen;
@@ -235,6 +235,7 @@ export function boardEva(player, evaId) {
     + (ps.specialities.includes("umbilical_power_engineering") ? 60 : 0);
 
   ps.pilotingEvaId = evaId;
+  ps.evaMountedEntityDetected = false;
   ps.umbilicalConnected = ws.blackoutRemainingSec <= 0;
   ps.batteryTier = 1;
   ps.batterySecondsLeft = Math.max(30, Math.round(baseBattery * energyFactor));
@@ -256,12 +257,16 @@ export function ejectFromEva(player, emergency = false) {
   if (!ps.pilotingEvaId) return false;
   const oldEva = ps.pilotingEvaId;
   ps.pilotingEvaId = null;
+  ps.evaMountedEntityDetected = false;
   ps.atFieldActive = false;
   ps.berserkRemainingSec = 0;
   savePilotState(player, ps);
   try {
     if (player.camera && typeof player.camera.clear === "function") {
       player.camera.clear();
+    }
+    if (typeof player.removeEffect === "function") {
+      player.removeEffect("night_vision");
     }
   } catch {}
   playSoundSafe(player, "ngtimpact.sfx.entry_plug_hatch", { volume: 0.9 });
@@ -308,6 +313,33 @@ export function tickPilotedEvaSecond(player, tickCount) {
       );
     }
     return;
+  }
+
+  // Anti-Desync Dismount Guard: if the player mounted a live EVA entity and later Shift/Sneak-dismounted,
+  // auto-clear camera, night_vision, and cockpit HUD immediately!
+  try {
+    if (typeof player.getComponent === "function") {
+      const riding = player.getComponent("minecraft:riding");
+      if (riding && riding.entityRidingOn) {
+        if (!ps.evaMountedEntityDetected) {
+          ps.evaMountedEntityDetected = true;
+          savePilotState(player, ps);
+        }
+      } else if (ps.evaMountedEntityDetected) {
+        ejectFromEva(player, false);
+        return;
+      }
+    }
+  } catch {}
+
+  // Anti-Flicker Optical Refresh: renew night_vision every 5 seconds with 400 ticks (20s) duration
+  // so it NEVER drops into Minecraft's < 200 tick warning strobe-flash while piloting!
+  if (tickCount % 100 === 0) {
+    try {
+      if (typeof player.addEffect === "function") {
+        player.addEffect("night_vision", 400, { amplifier: 0, showParticles: false });
+      }
+    } catch {}
   }
 
   // Handle battery countdown if disconnected

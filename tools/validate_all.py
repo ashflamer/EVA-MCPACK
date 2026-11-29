@@ -249,6 +249,48 @@ def check_code_quality_and_java():
     return len(java_files), len(js_files)
 
 
+def check_anti_jitter_and_giant_scale():
+    """Permanent anti-jitter, anti-flicker, & giant frustum-culling guards so regressions can NEVER return!"""
+    bp_entities = ROOT / "bedrock/behavior_pack/entities"
+    rp_geos = ROOT / "bedrock/resource_pack/models/entity"
+    for ef in sorted(bp_entities.glob("*.json")):
+        eid = ef.stem
+        comps = json.loads(ef.read_text(encoding="utf-8"))["minecraft:entity"]["components"]
+        scale = comps.get("minecraft:scale", {}).get("value", 1.0)
+        cbox = comps.get("minecraft:collision_box", {})
+        eff_w = cbox.get("width", 0) * scale
+        eff_h = cbox.get("height", 0) * scale
+
+        # Giant entities must NEVER have spider-style minecraft:can_climb or twitchy max_turn > 24
+        if scale >= 4.0:
+            if "minecraft:can_climb" in comps:
+                fail(f"Anti-jitter violation: giant entity {eid} has minecraft:can_climb (causes vertical wall-snap jitter!)")
+            mb = comps.get("minecraft:movement.basic")
+            if isinstance(mb, dict) and mb.get("max_turn", 18.0) > 24.0:
+                fail(f"Anti-jitter violation: giant entity {eid} has max_turn={mb['max_turn']} > 24.0")
+            # Giant .geo.json must have visible_bounds >= scaled dimensions so Bedrock never frustum-culls/flickers them!
+            geo_path = rp_geos / f"{eid}.geo.json"
+            if geo_path.exists():
+                desc = json.loads(geo_path.read_text(encoding="utf-8"))["minecraft:geometry"][0]["description"]
+                vw = desc.get("visible_bounds_width", 0)
+                vh = desc.get("visible_bounds_height", 0)
+                if vw < eff_w or vh < eff_h:
+                    fail(f"Frustum-cull flicker risk: {eid}.geo.json visible_bounds ({vw}x{vh}) < scaled size ({eff_w:.1f}x{eff_h:.1f})")
+
+    # Animation hysteresis & smooth stride check
+    ctrls = json.loads((ROOT / "bedrock/resource_pack/animation_controllers/ngtimpact.animation_controllers.json").read_text(encoding="utf-8"))["animation_controllers"]
+    eva_ctrl = ctrls.get("controller.animation.ngtimpact.eva", {}).get("states", {})
+    idle_trans = json.dumps(eva_ctrl.get("idle", {}).get("transitions", []))
+    walk_trans = json.dumps(eva_ctrl.get("walk", {}).get("transitions", []))
+    if "> 0.18" not in idle_trans or "< 0.08" not in walk_trans:
+        fail("Anti-jitter violation: controller.animation.ngtimpact.eva must use walk/idle speed hysteresis (>0.18 / <0.08)")
+
+    anims = json.loads((ROOT / "bedrock/resource_pack/animations/ngtimpact.animation.json").read_text(encoding="utf-8"))["animations"]
+    pelvis_expr = json.dumps(anims.get("animation.ngtimpact.eva.walk", {}).get("bones", {}).get("pelvis", {}))
+    if "math.abs(" in pelvis_expr:
+        fail("Anti-jitter violation: eva.walk pelvis must use smooth sine/cos wave (no sharp math.abs cusp!)")
+
+
 def main():
     java_only = "--java-only" in sys.argv
     json_count = check_json_files()
@@ -257,6 +299,7 @@ def main():
     png_cnt, ogg_cnt = (0, 0)
     if not java_only:
         check_bedrock_schemas()
+        check_anti_jitter_and_giant_scale()
         png_cnt, ogg_cnt = check_binary_headers()
 
     if ERRORS:

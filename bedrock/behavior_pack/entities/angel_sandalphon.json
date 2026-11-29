@@ -40,7 +40,9 @@
         "value": 128,
         "max": 128
       },
-      "minecraft:movement.basic": {},
+      "minecraft:movement.basic": {
+        "max_turn": 18.0
+      },
       "minecraft:jump.static": {},
       "minecraft:navigation.walk": {
         "can_path_over_water": true,

@@ -77,12 +77,15 @@ def build_catalog():
         if "minecraft:rideable" in comps:
             seat_y = comps["minecraft:rideable"]["seats"][0]["position"][1]
 
+        scale_val = comps.get("minecraft:scale", {}).get("value", 1.0)
         anims = [v for v in rp_desc.get("animations", {}).values() if v.startswith("animation.")]
         entities.append({
             "id": eid,
             "category": cat,
             "hp": comps["minecraft:health"]["max"],
+            "scale": scale_val,
             "hitbox": {"w": cbox["width"], "h": cbox["height"]},
+            "worldHitbox": {"w": round(cbox["width"] * scale_val, 2), "h": round(cbox["height"] * scale_val, 2)},
             "modelBounds": bounds,
             "heightRatio": round(cbox["height"] / max(bounds["h"], 0.01), 2),
             "seatY": seat_y,
@@ -770,8 +773,8 @@ def render_showcase_sheet(out_path: pathlib.Path):
     sheet = Image.new("RGBA", (cols * cw, rows * ch + header_h), (8, 12, 22, 255))
     draw = ImageDraw.Draw(sheet)
     draw.rectangle([0, 0, cols * cw, header_h], fill=(14, 21, 38, 255))
-    draw.text((22, 16), "NEON GENESIS: THIRD IMPACT - 3D VOXEL MODELS & 1:1 HITBOX VISUAL SHOWCASE", fill=(56, 189, 248, 255))
-    draw.text((22, 42), "Real .geo.json geometry + Box-UV PNG textures + Exact BP/Java collision_box dimensions (24/24 matched)", fill=(160, 180, 215, 255))
+    draw.text((22, 16), "NEON GENESIS: THIRD IMPACT - ANIME CEL-SHADED 3D ROSTER & GIANT CANON SCALE (43-76 BLOCKS)", fill=(56, 189, 248, 255))
+    draw.text((22, 42), "Real .geo.json + upgraded Anime Box-UV PNGs | Giant EVAs/Angels/Lilith (43-76m) vs 2-Block NERV NPCs (1.0x)", fill=(160, 180, 215, 255))
 
     for idx, pid in enumerate(picks):
         item = by_id.get(pid)
@@ -794,8 +797,10 @@ def render_showcase_sheet(out_path: pathlib.Path):
             draw.rectangle([x0 + cw - 92, y0 + 14, x0 + cw - 14, y0 + 92], fill=(20, 30, 52, 255), outline=(56, 189, 248, 255), width=2)
             sheet.alpha_composite(face, (x0 + cw - 89, y0 + 17))
         hb = item["hitbox"]
+        whb = item.get("worldHitbox") or hb
+        sc = item.get("scale", 1.0)
         lbl_top = f"{pid}  [{item['category']}]"
-        lbl_bot = (f"Hitbox: {hb['w']}m x {hb['h']}m (ratio {item['heightRatio']}x) | {item['modelBounds']['bones']} bones"
+        lbl_bot = (f"World Size: {whb['w']}m x {whb['h']}m ({sc}x) | {item['modelBounds']['bones']} bones"
                    if hb else f"3D Attachable Weapon | {item['modelBounds']['w']}m x {item['modelBounds']['h']}m")
         draw.text((x0 + 14, y0 + ch - 50), lbl_top, fill=(235, 242, 255, 255))
         draw.text((x0 + 14, y0 + ch - 30), lbl_bot, fill=(57, 255, 20, 255) if hb else (255, 195, 70, 255))
@@ -827,8 +832,8 @@ def render_horror_closeups(out_path: pathlib.Path):
     sheet = Image.new("RGBA", (cols * cw, rows * ch + header_h), (7, 8, 14, 255))
     draw = ImageDraw.Draw(sheet)
     draw.rectangle([0, 0, cols * cw, header_h], fill=(18, 8, 14, 255))
-    draw.text((22, 16), "NEON GENESIS: THIRD IMPACT - RAZOR-SHARP ANIME OVERHAUL (512x512 PIXEL-EXACT 3D CLOSE-UPS)", fill=(255, 68, 88, 255))
-    draw.text((22, 42), "Angled multi-plane EVA armor, razor Bardiel/EVA-03, chest-piercing Spear of Longinus & terrifying anime anatomy", fill=(215, 200, 210, 255))
+    draw.text((22, 16), "NEON GENESIS: THIRD IMPACT - ANIME CEL-SHADED GIANT 3D CLOSE-UPS (48-73 BLOCK SCALE)", fill=(255, 68, 88, 255))
+    draw.text((22, 42), "Studio anime cel-shaded armor, Unit-01 violet/green/orange trim, giant S2 ruby cores, razor Bardiel & chest-impaled Lilith", fill=(215, 200, 210, 255))
 
     for idx, (pid, title, subtitle, yaw, pitch) in enumerate(cards):
         item = by_id.get(pid)
@@ -846,7 +851,9 @@ def render_horror_closeups(out_path: pathlib.Path):
         draw.text((x0 + 16, y0 + ch - 60), title, fill=(255, 235, 238, 255))
         draw.text((x0 + 16, y0 + ch - 40), subtitle, fill=(195, 175, 185, 255))
         hb = item["hitbox"]
-        draw.text((x0 + 16, y0 + ch - 22), f"1:1 Matched Hitbox: {hb['w']}m x {hb['h']}m | {item['modelBounds']['bones']} bones", fill=(57, 255, 20, 255))
+        whb = item.get("worldHitbox") or hb
+        sc = item.get("scale", 1.0)
+        draw.text((x0 + 16, y0 + ch - 22), f"Giant World Scale: {whb['w']}m x {whb['h']}m ({sc}x) | {item['modelBounds']['bones']} bones", fill=(57, 255, 20, 255))
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     sheet.convert("RGB").save(out_path)
@@ -887,19 +894,19 @@ def render_motion_and_weapons(out_path: pathlib.Path):
     sheet = Image.new("RGBA", (cols * cw, rows * ch + header_h), (8, 12, 22, 255))
     draw = ImageDraw.Draw(sheet)
     draw.rectangle([0, 0, cols * cw, header_h], fill=(12, 20, 38, 255))
-    draw.text((22, 16), "LIVE MOTION, HITBOXES, 3D PROGRESSIVE KNIFE & DR. RITSUKO AKAGI - FUNCTIONAL QA SHEET", fill=(56, 189, 248, 255))
-    draw.text((22, 44), "Row 1: Real Molang eva.walk frames + Green 1:1 Hitbox + Orange Entry Plug Seat | Row 2: Combat/Flight | Row 3: Weapons & Dr. Ritsuko", fill=(175, 195, 225, 255))
+    draw.text((22, 16), "ANTI-JITTER GIANT MOTION, 360° UNOBSTRUCTED CROWN VISOR SEAT, WEAPONS & DR. RITSUKO AKAGI", fill=(56, 189, 248, 255))
+    draw.text((22, 44), "Row 1: Smooth Heavyweight Giant Walk + 360° Crown Visor Seat (Orange) | Row 2: Anti-Jitter Combat/Flight | Row 3: Weapons & Dr. Ritsuko", fill=(175, 195, 225, 255))
 
-    # ROW 1: 4 live frames of EVA Unit-01 WALKING (with green 1:1 hitbox wireframe + orange cockpit seat dot!)
+    # ROW 1: 4 live frames of EVA Unit-01 WALKING (with green 1:1 hitbox wireframe + unobstructed crown visor seat dot!)
     eva_item, eva_geo, eva_tex = load_item("eva_unit_01")
     hb_eva = (eva_item["hitbox"]["w"], eva_item["hitbox"]["h"])
     seat_eva = eva_item["seatY"]
     walk_bones = get_anim_bones("animation.ngtimpact.eva.walk")
     walk_frames = [
-        (0.0, 0.0, "EVA.WALK FRAME 1 (d=0.0m)", "Left stride forward + right arm counter-swing"),
-        (0.45, 2.35, "EVA.WALK FRAME 2 (d=2.35m)", "Mid-step weight transfer + cable whip"),
-        (0.90, 4.70, "EVA.WALK FRAME 3 (d=4.70m)", "Right stride forward + left arm counter-swing"),
-        (1.35, 7.05, "EVA.WALK FRAME 4 (d=7.05m)", "Zero foot-sliding + 1:1 Hitbox & Seat lock"),
+        (0.0, 0.0, "EVA.WALK FRAME 1 (d=0.0m)", "Heavy giant stance + crown 360° visor seat"),
+        (0.65, 8.2, "EVA.WALK FRAME 2 (d=8.2m)", "Smooth sine stride (zero pelvis cusp jitter)"),
+        (1.30, 16.4, "EVA.WALK FRAME 3 (d=16.4m)", "Right giant stride + counter-swing + cable"),
+        (1.95, 24.5, "EVA.WALK FRAME 4 (d=24.5m)", "Weight transfer + 49.2m hitbox & seat lock"),
     ]
     for c, (at, md, title, sub) in enumerate(walk_frames):
         x0, y0 = c * cw, header_h

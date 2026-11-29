@@ -6,11 +6,11 @@
         "identifier": "geometry.ngtimpact.angel_ramiel",
         "texture_width": 256,
         "texture_height": 256,
-        "visible_bounds_width": 22,
-        "visible_bounds_height": 24,
+        "visible_bounds_width": 84,
+        "visible_bounds_height": 84,
         "visible_bounds_offset": [
           0,
-          12,
+          42,
           0
         ]
       },

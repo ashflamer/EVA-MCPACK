@@ -6,11 +6,11 @@
         "identifier": "geometry.ngtimpact.angel_shamshel",
         "texture_width": 256,
         "texture_height": 256,
-        "visible_bounds_width": 20,
-        "visible_bounds_height": 24,
+        "visible_bounds_width": 64,
+        "visible_bounds_height": 72,
         "visible_bounds_offset": [
           0,
-          12,
+          36,
           0
         ]
       },
