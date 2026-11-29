@@ -72,127 +72,145 @@ def paint_base_bevel(img: Image.Image, x0: int, y0: int, w: int, h: int, base_rg
             tx, ty = x0 + dx, y0 + dy
             if not (0 <= tx < img.width and 0 <= ty < img.height):
                 continue
-            # Subtle pixel-art texture variation (deterministic micro-dither)
-            dither = 1.03 if ((dx + dy) % 2 == 0) else 0.97
+            # Clean anime cel-shading gradient (studio Gainax/Rebuild crisp lighting bands — zero noisy checkerboard!)
+            v_ratio = dy / max(1, h - 1)
+            u_ratio = dx / max(1, w - 1)
+            cel_band = 1.09 if (v_ratio < 0.28 and u_ratio < 0.72) else (0.88 if v_ratio > 0.76 else 1.0)
             if style == "crystal":
-                # Faceted glowing crystal gradient (Ramiel)
+                # Iconic translucent anime crystal facets (Ramiel sapphire / Spear of Longinus crimson)
                 diag = (dx + dy) / max(1, w + h - 2)
-                c = mul_col(base, 1.28 - 0.42 * diag)
-                if dx == 0 or dy == 0:
+                c = mul_col(base, 1.32 - 0.46 * diag)
+                if (w >= 4 and h >= 4) and (dx == 0 or dy == 0):
+                    c = mul_col(acc, 1.28)
+                elif (w < 4 or h < 4) and (dx == 0 and dy == 0):
                     c = mul_col(acc, 1.25)
                 elif dx == w - 1 or dy == h - 1:
-                    c = mul_col(base, 0.65)
+                    c = mul_col(base, 0.58)
                 elif abs(dx - dy) <= 1 and w >= 5 and h >= 5:
-                    c = blend_col(c, acc, 0.55)
+                    c = blend_col(c, mul_col(acc, 1.35), 0.65)
+                elif abs((w - 1 - dx) - dy) <= 1 and w >= 7 and h >= 7:
+                    c = blend_col(c, acc, 0.45)
                 px[tx, ty] = c
             elif style == "core":
-                # Glowing spherical-look ruby/energy core
+                # Blazing anime S2 Ruby Core: intense white-gold specular glint + layered crimson rings + dark rim
                 cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
                 dist = math.hypot((dx - cx) / max(1.0, w / 2.0), (dy - cy) / max(1.0, h / 2.0))
-                if dist < 0.42:
-                    px[tx, ty] = (255, 245, 220, 255)
-                elif dist < 0.72:
-                    px[tx, ty] = mul_col(base, 1.35)
-                elif dist < 1.0:
-                    px[tx, ty] = base
+                spec = math.hypot((dx - (cx - w * 0.18)) / max(1.0, w * 0.28), (dy - (cy - h * 0.18)) / max(1.0, h * 0.28))
+                if spec < 0.65:
+                    px[tx, ty] = (255, 252, 238, 255)
+                elif dist < 0.44:
+                    px[tx, ty] = (255, 110, 88, 255)
+                elif dist < 0.76:
+                    px[tx, ty] = mul_col(base, 1.32)
+                elif dist < 0.98:
+                    px[tx, ty] = mul_col(base, 0.86)
                 else:
-                    px[tx, ty] = mul_col(base, 0.55)
+                    px[tx, ty] = mul_col(base, 0.44)
             elif style == "cable":
-                # Braided black power conduit with hazard yellow/blue collar bands
+                # Braided black NERV umbilical power conduit with crisp hazard yellow/cyan collar bands
                 if dy % 4 == 0:
                     px[tx, ty] = acc
+                elif dy % 4 == 1:
+                    px[tx, ty] = mul_col(acc, 0.68)
                 elif (dx + dy) % 2 == 0:
-                    px[tx, ty] = mul_col(base, 1.18)
+                    px[tx, ty] = mul_col(base, 1.22)
                 else:
-                    px[tx, ty] = mul_col(base, 0.72)
+                    px[tx, ty] = mul_col(base, 0.66)
             elif style == "ribs":
-                # Biomechanical rib-plate striations (Sachiel / Angels)
+                # Crisp anime biomechanical restraint plates & rib-striations (EVA abdomen / Sachiel)
                 if dy % 3 == 0:
-                    px[tx, ty] = mul_col(base, 0.52)
+                    px[tx, ty] = mul_col(base, 0.46)
                 elif dy % 3 == 1:
-                    px[tx, ty] = hi
+                    px[tx, ty] = mul_col(hi, 1.05)
                 else:
-                    px[tx, ty] = base
+                    px[tx, ty] = mul_col(base, cel_band)
                 if dx == 0 or dx == w - 1:
                     px[tx, ty] = outline
             elif style == "bone":
-                # Matte ivory carapace / skull mask shading
-                c = mul_col(base, dither)
+                # Anime cel-shaded ivory skull/carapace with sharp specular top-left rim & dark ink border
+                c = mul_col(base, cel_band)
                 if dx == 0 or dy == 0:
                     c = hi
                 elif dx == w - 1 or dy == h - 1:
-                    c = lo
+                    c = mul_col(base, 0.62)
                 px[tx, ty] = c
             elif style == "plasma":
-                # Luminous whip / energy blade glow
+                # Luminous whip / energy blade / Spear of Longinus glow (preserve rich hue on thin 1-3px shafts!)
                 mid = abs(dx - (w - 1) / 2.0) / max(1.0, w / 2.0)
-                if mid < 0.35:
-                    px[tx, ty] = (255, 250, 245, 255)
-                elif mid < 0.75:
+                if w >= 5 and mid < 0.25:
+                    px[tx, ty] = blend_col(acc, (255, 252, 248, 255), 0.72)
+                elif mid < 0.65:
                     px[tx, ty] = acc
                 else:
                     px[tx, ty] = base
             elif style == "magma":
-                # Dark basalt plates cracked with glowing lava veins (Sandalphon)
+                # Dark volcanic basalt armor cracked with blazing molten veins (Sandalphon)
                 if (dx * 3 + dy * 5) % 7 == 0 or (dx == w // 2 and dy % 2 == 0):
                     px[tx, ty] = acc
                 elif dx == 0 or dy == 0 or dx == w - 1 or dy == h - 1:
                     px[tx, ty] = outline
                 else:
-                    px[tx, ty] = mul_col(base, dither)
+                    px[tx, ty] = mul_col(base, cel_band)
             elif style == "wing":
-                # Layered pixel-art feathers (MP-EVA wings)
+                # Crisp anime feathered wings (MP-EVA): sharp dark ink feather shafts + bright leading edge
                 if dy >= h - 2 or dx % 3 == 0:
-                    px[tx, ty] = lo
-                elif dy == 0:
-                    px[tx, ty] = hi
+                    px[tx, ty] = mul_col(base, 0.66)
+                elif dy == 0 or dy == 1:
+                    px[tx, ty] = (255, 255, 255, 255)
                 else:
-                    px[tx, ty] = mul_col(base, dither)
+                    px[tx, ty] = mul_col(base, cel_band)
             elif style == "corrupt":
-                # Charred obsidian EVA armor cracked with jagged organic necrotic purple-crimson veins (NOT polka-dots!)
+                # Charred obsidian EVA-03 armor split by glowing crimson-violet parasitic veins (Bardiel)
                 hval = ((dx * 37 + dy * 17) ^ (dx * 13 - dy * 29)) & 31
                 vein = (abs(((dx * 2 + dy) % 9) - 4) == 0 and hval < 11) or (abs(((dx - dy * 2) % 11) - 5) == 0 and hval < 7)
                 if vein:
-                    px[tx, ty] = acc if hval < 5 else mul_col(acc, 0.55)
+                    px[tx, ty] = acc if hval < 5 else mul_col(acc, 0.58)
                 elif dx == 0 or dy == 0 or dx == w - 1 or dy == h - 1:
                     px[tx, ty] = outline
                 else:
-                    px[tx, ty] = mul_col(base, 0.85 + 0.22 * ((hval % 5) / 4.0))
+                    px[tx, ty] = mul_col(base, cel_band * (0.88 + 0.16 * ((hval % 4) / 3.0)))
             elif style == "flesh_blood":
-                # Pale wax-white giant flesh streaked with vertical LCL blood runs & subtle bruise shadows (NOT dots!)
+                # Pale porcelain-wax giant flesh with crisp anime shadow bands & crimson LCL streaks
                 col_seed = ((dx * 53 + 19) ^ (dx * 11)) & 15
                 streak_len = (col_seed % 7) + 2
                 is_streak = (col_seed in (1, 6, 12)) and (dy >= h - streak_len or (dy >= h // 2 and dy < h // 2 + streak_len // 2))
                 if is_streak:
-                    px[tx, ty] = (122, 10, 16, 255) if (dy % 2 == 0) else (88, 6, 12, 255)
+                    px[tx, ty] = (146, 12, 20, 255) if (dy % 2 == 0) else (98, 8, 14, 255)
                 elif dx == 0 or dy == 0:
                     px[tx, ty] = hi
                 elif dx == w - 1 or dy == h - 1:
-                    px[tx, ty] = mul_col(base, 0.64)
+                    px[tx, ty] = mul_col(base, 0.62)
                 else:
-                    px[tx, ty] = mul_col(base, dither)
+                    px[tx, ty] = mul_col(base, cel_band)
             elif style == "glass":
-                # Dark reflective cockpit canopy glass (Helicopter / visor)
+                # Reflective anime cockpit canopy glass with diagonal specular streak
                 if dx + dy == 2 or dx + dy == 3:
-                    px[tx, ty] = (200, 245, 255, 255)
+                    px[tx, ty] = (225, 250, 255, 255)
                 elif dx == 0 or dy == 0 or dx == w - 1 or dy == h - 1:
                     px[tx, ty] = trm
                 else:
-                    px[tx, ty] = mul_col(base, 1.15 - 0.25 * (dy / max(1, h)))
+                    px[tx, ty] = mul_col(base, 1.18 - 0.28 * (dy / max(1, h)))
             else:
-                # Default "armor": crisp anime mecha plate with beveled highlights & panel seams
-                c = mul_col(base, dither)
+                # Default "armor": studio-grade anime mecha plate with cel-shading, metallic rim, and panel seam lines!
+                c = mul_col(base, cel_band)
                 if dx == 0 or dy == 0:
-                    c = hi
+                    c = mul_col(hi, 1.06)
                 elif dx == w - 1 or dy == h - 1:
-                    c = outline
+                    c = mul_col(outline, 0.85)
                 elif (w >= 6 and h >= 6) and (dx == 1 or dy == 1):
-                    c = blend_col(c, hi, 0.28)
+                    c = blend_col(c, hi, 0.36)
                 elif (w >= 6 and h >= 6) and (dx == w - 2 or dy == h - 2):
                     c = lo
-                # Horizontal accent stripe across mid armor panels
+                # Crisp anime armor panel seam & recessed mechanical hatch on large giant plates
+                elif w >= 10 and h >= 10 and (dy == h // 3 or dy == (2 * h) // 3) and (1 < dx < w - 2):
+                    c = blend_col(c, outline, 0.55)
+                elif w >= 10 and h >= 10 and (dy == h // 3 + 1) and (2 < dx < w - 3):
+                    c = blend_col(c, hi, 0.32)
+                # Horizontal neon accent stripe across mid armor panels
                 if style == "armor_stripe" and h >= 4 and (dy == h // 2 or (h >= 8 and dy == h // 2 - 1)):
                     c = acc
+                elif style == "armor_stripe" and h >= 8 and (dy == h // 2 + 1) and (1 < dx < w - 2):
+                    c = trm
                 elif style == "armor_vent" and h >= 5 and dy % 2 == 1 and 1 < dx < w - 2:
                     c = trm
                 px[tx, ty] = c
@@ -207,32 +225,42 @@ def draw_face_emblem(img: Image.Image, x0: int, y0: int, w: int, h: int, emblem:
     cx, cy = x0 + w // 2, y0 + h // 2
 
     if emblem == "eva01_face":
-        # Fierce twin angular glowing eyes + nose ridge + dark cheek vents
-        ew = max(1, w // 4)
+        # Authentic Anime Unit 01 face: neon-green brow V, twin glowing slanted yellow-white eyes, silver-white nose & cheek armor!
+        ew = max(2, w // 3)
         ey = y0 + max(1, int(h * 0.42))
-        draw.rectangle([x0 + 1, ey - 1, x0 + w - 2, ey + 1], fill=dark_rgba)
-        draw.rectangle([x0 + 1, ey, x0 + 1 + ew, ey], fill=eye_rgba)
-        draw.rectangle([x0 + w - 2 - ew, ey, x0 + w - 2, ey], fill=eye_rgba)
-        # Neon green forehead brow line
+        draw.rectangle([x0 + 1, ey - 1, x0 + w - 2, ey + 1], fill=(10, 8, 18, 255))
+        draw.rectangle([x0 + 1, ey, x0 + ew, ey], fill=eye_rgba)
+        draw.rectangle([x0 + w - 1 - ew, ey, x0 + w - 2, ey], fill=eye_rgba)
+        # Bright inner white-hot eye glints
+        draw.point((x0 + 2, ey), fill=(255, 255, 240, 255))
+        draw.point((x0 + w - 3, ey), fill=(255, 255, 240, 255))
+        # Iconic neon-green forehead V-brow + orange temple accent
         draw.line([(x0 + 1, max(y0, ey - 2)), (x0 + w - 2, max(y0, ey - 2))], fill=accent_rgba)
-        # Nose bridge
-        draw.line([(cx, ey), (cx, min(y0 + h - 1, ey + 2))], fill=(210, 210, 230, 255))
+        draw.point((cx, max(y0, ey - 1)), fill=accent_rgba)
+        # Sharp silver-white armored nose bridge & lower faceplate
+        draw.line([(cx, ey), (cx, min(y0 + h - 1, ey + 3))], fill=(230, 234, 244, 255))
+        if ey + 2 < y0 + h:
+            draw.line([(x0 + 1, ey + 2), (x0 + w - 2, ey + 2)], fill=(190, 196, 212, 255))
     elif emblem == "eva00_face":
-        # Iconic Unit 00 central glowing cyclops optic sensor + white brow frame
-        r = max(1, min(w, h) // 4)
-        draw.rectangle([cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1], fill=dark_rgba)
+        # Iconic Anime Unit 00 central glowing cyclops optic with concentric chrome ring + white brow frame
+        r = max(1, min(w, h) // 3)
+        draw.rectangle([cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1], fill=(16, 22, 34, 255), outline=(228, 236, 248, 255))
         draw.rectangle([cx - r, cy - r, cx + r, cy + r], fill=eye_rgba)
         draw.point((cx - max(0, r - 1), cy - max(0, r - 1)), fill=(255, 255, 255, 255))
-        draw.line([(x0 + 1, y0 + 1), (x0 + w - 2, y0 + 1)], fill=accent_rgba)
+        draw.line([(x0 + 1, y0 + 1), (x0 + w - 2, y0 + 1)], fill=(242, 246, 252, 255))
+        draw.line([(x0 + 1, y0 + 2), (x0 + w - 2, y0 + 2)], fill=accent_rgba)
     elif emblem == "eva02_face":
-        # Iconic Unit 02 four-eyed visor (2 pairs of glowing emerald/amber optics)
-        ey1 = y0 + max(1, int(h * 0.34))
-        ey2 = y0 + max(2, int(h * 0.58))
-        draw.rectangle([x0 + 1, ey1 - 1, x0 + w - 2, ey2 + 1], fill=dark_rgba)
+        # Iconic Anime Unit 02 four-eyed visor (2 pairs of glowing emerald optics + white cheek guards + golden V-crest)
+        ey1 = y0 + max(1, int(h * 0.30))
+        ey2 = y0 + max(2, int(h * 0.56))
+        draw.rectangle([x0 + 1, ey1 - 1, x0 + w - 2, ey2 + 1], fill=(12, 10, 16, 255))
         for ey in (ey1, ey2):
-            draw.rectangle([x0 + 2, ey, x0 + max(2, w // 3), ey], fill=eye_rgba)
-            draw.rectangle([x0 + w - 1 - max(2, w // 3), ey, x0 + w - 3, ey], fill=eye_rgba)
+            draw.rectangle([x0 + 1, ey, x0 + max(2, w // 3), ey], fill=eye_rgba)
+            draw.rectangle([x0 + w - 1 - max(2, w // 3), ey, x0 + w - 2, ey], fill=eye_rgba)
+            draw.point((x0 + 2, ey), fill=(225, 255, 232, 255))
+            draw.point((x0 + w - 3, ey), fill=(225, 255, 232, 255))
         draw.line([(cx, ey1 - 1), (cx, ey2 + 1)], fill=accent_rgba)
+        draw.line([(x0 + 1, max(y0, ey1 - 2)), (x0 + w - 2, max(y0, ey1 - 2))], fill=(244, 244, 248, 255))
     elif emblem == "mp_grin":
         # End of Evangelion horror: smooth EYELESS porcelain skull split by a huge crimson grin + jagged teeth!
         my = y0 + max(1, int(h * 0.45))
@@ -314,12 +342,18 @@ def draw_face_emblem(img: Image.Image, x0: int, y0: int, w: int, h: int, emblem:
         draw.rectangle([x0 + 1, ey, cx - 1, ey + 1], fill=(145, 22, 48, 255))
         draw.rectangle([cx + 2, ey, x0 + w - 2, ey + 1], fill=(242, 240, 248, 255))
     elif emblem == "chest_v":
-        # Iconic EVA V-chevron chest core plate
+        # Iconic bold anime EVA V-chevron sternum plate + recessed core housing
+        draw.rectangle([x0 + 1, y0 + 1, x0 + w - 2, y0 + h - 2], outline=(16, 16, 26, 255))
         for dy in range(h):
             span = max(1, (w // 2) - dy // 2)
-            draw.point((max(x0, cx - span), y0 + dy), fill=accent_rgba)
-            draw.point((min(x0 + w - 1, cx + span), y0 + dy), fill=accent_rgba)
+            lx = max(x0 + 1, cx - span)
+            rx = min(x0 + w - 2, cx + span)
+            draw.point((lx, y0 + dy), fill=accent_rgba)
+            draw.point((min(x0 + w - 2, lx + 1), y0 + dy), fill=accent_rgba)
+            draw.point((rx, y0 + dy), fill=accent_rgba)
+            draw.point((max(x0 + 1, rx - 1), y0 + dy), fill=accent_rgba)
         draw.rectangle([cx - 1, cy - 1, cx + 1, cy + 1], fill=eye_rgba)
+        draw.point((cx, cy), fill=(255, 255, 245, 255))
     elif emblem in ("num_00", "num_01", "num_02"):
         # Clean crisp unit designation stripe & numeral badge on shoulder pylons
         draw.rectangle([x0 + 1, y0 + 2, x0 + w - 2, min(y0 + h - 2, y0 + 4)], fill=accent_rgba)

@@ -41,7 +41,7 @@
         "max": 128
       },
       "minecraft:movement.basic": {
-        "max_turn": 45.0
+        "max_turn": 18.0
       },
       "minecraft:jump.static": {},
       "minecraft:navigation.walk": {
@@ -54,7 +54,6 @@
       "minecraft:horse.jump_strength": {
         "value": 1.35
       },
-      "minecraft:can_climb": {},
       "minecraft:behavior.float": {
         "priority": 0
       },

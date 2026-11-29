@@ -61,6 +61,13 @@ export class MockPlayer {
   sendMessage(msg) { messagesSent.push({ playerId: this.id, msg }); }
   playSound(soundId, opts) { soundsPlayed.push({ playerId: this.id, soundId, opts }); }
   addEffect(effect, dur, opts) { this.effects.push({ effect, dur, opts }); }
+  removeEffect(effect) { this.effects = this.effects.filter(e => e.effect !== effect); }
+  getComponent(id) {
+    if (id === "minecraft:riding") return this.ridingComponent || null;
+    if (id === "minecraft:inventory") return this.inventoryComponent || null;
+    if (id === "minecraft:equippable") return this.equippableComponent || null;
+    return null;
+  }
   runCommand(cmd) { this.commands.push(cmd); }
 }
 
@@ -133,9 +140,7 @@ export const __mock = {
   addPlayer(id, name, dim) {
     const p = new MockPlayer(id, name, dim);
     p.inventoryItems = [];
-    p.getComponent = (cid) => cid === "minecraft:inventory"
-      ? { container: { addItem: (item) => p.inventoryItems.push(item) } }
-      : null;
+    p.inventoryComponent = { container: { addItem: (item) => p.inventoryItems.push(item) } };
     mockPlayers.push(p);
     return p;
   },

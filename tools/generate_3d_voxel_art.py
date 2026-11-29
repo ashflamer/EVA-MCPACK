@@ -59,7 +59,8 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
                    winged: bool = False, replica_spear: bool = False,
                    with_cable: bool = True, scale: float = 1.65):
     geo_id = f"geometry.ngtimpact.{unit_id}"
-    m = VoxelModelBuilder(geo_id, tex_w=512, tex_h=512, vis_w=20, vis_h=24, vis_y=12)
+    # Giant-scale visible_bounds (covers full 48-53 block scaled EVA & wings with zero frustum-culling flicker!)
+    m = VoxelModelBuilder(geo_id, tex_w=512, tex_h=512, vis_w=72, vis_h=80, vis_y=40)
     s = scale
 
     # RAZOR-SHARP ANIME EVANGELION ANATOMY:
@@ -84,10 +85,22 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
            rotation=(-10, 18, -12), pivot=(0, 44 * s, -4 * s))
     m.cube("torso", (-7.8 * s, 40.2 * s, -5.8 * s), (7.6 * s, 8.4 * s, 4.4 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim,
            rotation=(-10, -18, 12), pivot=(0, 44 * s, -4 * s))
-    # Sharp projecting V-chevron sternum keel plate
+    # Sharp projecting V-chevron sternum keel plate + Unit-01 iconic anime orange collarbone trim
     m.cube("torso", (-4.6 * s, 41.2 * s, -6.4 * s), (9.2 * s, 6.4 * s, 2.0 * s), secondary if head_style != "mp" else "#DDD8D8",
            "ribs" if head_style == "mp" else "armor", accent=accent, trim=trim, front_emblem="chest_v" if head_style != "mp" else None, eye_color=eye,
            rotation=(-14, 0, 0), pivot=(0, 44 * s, -5 * s))
+    if head_style == "eva01":
+        # Authentic Anime Unit 01 warm amber-orange collar/pectoral trim bars
+        m.cube("torso", (-5.4 * s, 47.4 * s, -5.6 * s), (10.8 * s, 1.3 * s, 2.2 * s), "#FF8C1A", "armor", accent="#FFD24C", trim="#221038",
+               rotation=(-10, 0, 0), pivot=(0, 47.8 * s, -4.5 * s))
+    elif head_style == "eva00":
+        # Authentic Anime Unit 00 crisp white collar breastplate bar
+        m.cube("torso", (-5.4 * s, 47.4 * s, -5.6 * s), (10.8 * s, 1.4 * s, 2.2 * s), "#F2F6FC", "armor", accent="#FFAA22", trim="#102848",
+               rotation=(-10, 0, 0), pivot=(0, 47.8 * s, -4.5 * s))
+    elif head_style == "eva02":
+        # Authentic Anime Unit 02 crisp white/orange collar accent bar
+        m.cube("torso", (-5.4 * s, 47.4 * s, -5.6 * s), (10.8 * s, 1.3 * s, 2.2 * s), "#F4F4F8", "armor", accent="#F26419", trim="#2A080C",
+               rotation=(-10, 0, 0), pivot=(0, 47.8 * s, -4.5 * s))
     if head_style == "mp":
         # Exposed bloody skeletal ribcage + blazing crimson S2 Engine core
         m.cube("torso", (-2.4 * s, 42.5 * s, -6.9 * s), (4.8 * s, 4.8 * s, 1.6 * s), "#CC0A18", "core", accent="#FF5533")
@@ -250,7 +263,7 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
 
 def build_angel_sachiel():
     """Terrifying emaciated hunched charcoal skeleton with protruding white bone ribs, bird-skull mask & glowing wrist spears!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_sachiel", 256, 256, 20, 22, 11)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_sachiel", 256, 256, 64, 72, 36)
     s = 1.45
     m.bone("root", pivot=(0, 0, 0))
     m.bone("body", "root", pivot=(0, 24 * s, 0), rotation=(12, 0, 0))
@@ -306,7 +319,7 @@ def build_angel_sachiel():
 
 
 def build_angel_shamshel():
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_shamshel", 256, 256, 20, 24, 12)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_shamshel", 256, 256, 64, 72, 36)
     s = 1.35
     m.bone("root", pivot=(0, 0, 0))
     m.bone("body", "root", pivot=(0, 30 * s, 0))
@@ -356,7 +369,7 @@ def build_angel_shamshel():
 
 def build_angel_ramiel():
     """TRUE faceted 3D voxel octahedron built from 14 concentric stepped crystal pyramid tiers + orbital shards!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_ramiel", 256, 256, 22, 24, 12)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_ramiel", 256, 256, 84, 84, 42)
     s = 1.25
     m.bone("root", pivot=(0, 36 * s, 0))
     m.bone("octa_body", "root", pivot=(0, 36 * s, 0))
@@ -406,7 +419,7 @@ def build_angel_ramiel():
 def build_angel_gaghiel():
     """6th Angel Gaghiel (Episode 8): Terrifying abyssal prehistoric sea-leviathan with Episode 8 white Angel face-mask brow,
     HUGE gaping fanged maw locked wide open, blazing crimson core inside its dark throat, jagged dorsal bone spines & serpentine tail!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_gaghiel", 256, 256, 26, 16, 8)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_gaghiel", 256, 256, 96, 48, 24)
     s = 1.25
     m.bone("root", pivot=(0, 14 * s, 0))
     m.bone("body", "root", pivot=(0, 14 * s, 0))
@@ -463,7 +476,7 @@ def build_angel_gaghiel():
 
 def build_angel_israfel():
     """Twin-harmony Yin-Yang martial dancer with split mask, twin cores & scythe-blade arms!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_israfel", 256, 256, 18, 22, 11)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_israfel", 256, 256, 64, 72, 36)
     s = 1.4
     m.bone("root", pivot=(0, 0, 0))
     m.bone("body", "root", pivot=(0, 24 * s, 0))
@@ -497,7 +510,7 @@ def build_angel_israfel():
 
 def build_angel_sandalphon():
     """Volcanic magma armored prehistoric embryo-leviathan with lava veins & snapping jaw!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_sandalphon", 256, 256, 20, 14, 7)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_sandalphon", 256, 256, 72, 40, 20)
     s = 1.25
     m.bone("root", pivot=(0, 14 * s, 0))
     m.bone("body", "root", pivot=(0, 14 * s, 0))
@@ -530,7 +543,7 @@ def build_angel_sandalphon():
 
 def build_angel_matarael():
     """Iconic multi-eyed matte-black spider Angel with 9 staring white eyes + 4 3-jointed bent legs!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_matarael", 256, 256, 22, 22, 11)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_matarael", 256, 256, 64, 72, 36)
     s = 1.25
     m.bone("root", pivot=(0, 0, 0))
     m.bone("body", "root", pivot=(0, 32 * s, 0))
@@ -565,7 +578,7 @@ def build_angel_matarael():
 
 def build_angel_sahaquiel():
     """Colossal sweeping crescent-wing orbital leviathan painted with giant hypnotic all-seeing eyes!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_sahaquiel", 256, 256, 28, 16, 12)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_sahaquiel", 256, 256, 104, 40, 20)
     s = 1.05
     m.bone("root", pivot=(0, 34 * s, 0))
     m.bone("center_body", "root", pivot=(0, 34 * s, 0))
@@ -599,7 +612,7 @@ def build_angel_bardiel():
     """RAZOR-SHARP 13th Angel / Corrupted EVA-03: Hunched angled V-thorax ruptured open with bloody necrotic ribs,
     twisted broken blade pylons, angular narrow demon skull with unhinged fanged jaw, elongated gaunt clawed arms,
     pointed knee blades, and 6 needle-tapered writhing violet-crimson parasite tendrils!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_bardiel_rogue", 512, 512, 22, 24, 12)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_bardiel_rogue", 512, 512, 72, 80, 40)
     s = 1.60
     m.bone("root", pivot=(0, 0, 0))
     m.bone("pelvis", "root", pivot=(0, 28 * s, 0))
@@ -695,7 +708,7 @@ def build_lilith():
     """Terminal Dogma Horror: Wax-pale giant nailed to blood-stained crimson cross, 7-eyed SEELE mask,
     clusters of eerie tiny pale humanoid legs dangling from severed lower torso, dripping crimson LCL wound,
     and the double-helical Spear of Longinus PHYSICALLY PIERCING STRAIGHT THROUGH THE CENTER OF HER CHEST!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.lilith", 512, 512, 18, 22, 11)
+    m = VoxelModelBuilder("geometry.ngtimpact.lilith", 512, 512, 72, 80, 40)
     s = 1.25
     m.bone("root", pivot=(0, 0, 0))
     # Towering dark blood-stained Crimson Crucifixion Cross
@@ -740,7 +753,7 @@ def build_lilith():
 
 
 def build_adam_egg():
-    m = VoxelModelBuilder("geometry.ngtimpact.adam_egg", 256, 256, 10, 12, 6)
+    m = VoxelModelBuilder("geometry.ngtimpact.adam_egg", 256, 256, 24, 28, 14)
     s = 1.15
     m.bone("root", pivot=(0, 16 * s, 0))
     m.bone("incubator", "root", pivot=(0, 16 * s, 0))
@@ -759,7 +772,7 @@ def build_adam_egg():
 
 
 def build_seele_helicopter():
-    m = VoxelModelBuilder("geometry.ngtimpact.seele_helicopter", 256, 256, 18, 10, 5)
+    m = VoxelModelBuilder("geometry.ngtimpact.seele_helicopter", 256, 256, 32, 16, 8)
     s = 1.15
     m.bone("root", pivot=(0, 12 * s, 0))
     m.bone("fuselage", "root", pivot=(0, 12 * s, 0))
@@ -1010,19 +1023,19 @@ def build_all_animations():
             "animation.ngtimpact.eva.walk": {
                 "loop": True,
                 "bones": {
-                    "pelvis": {"position": [0, "math.abs(math.cos(query.modified_distance_moved * 38)) * 1.2 * math.min(1.0, query.modified_move_speed)", 0]},
-                    "torso": {"rotation": ["6 * math.min(1.0, query.modified_move_speed) + math.sin(query.modified_distance_moved * 76) * 2.2 * math.min(1.0, query.modified_move_speed)", "math.sin(query.modified_distance_moved * 38) * 6 * math.min(1.0, query.modified_move_speed)", 0]},
-                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 38) * 34 * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "shin_l": {"rotation": ["math.max(0, -math.cos(query.modified_distance_moved * 38) * 30) * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 38) * 34 * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "shin_r": {"rotation": ["math.max(0, math.cos(query.modified_distance_moved * 38) * 30) * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "arm_l": {"rotation": ["-math.sin(query.modified_distance_moved * 38) * 30 * math.min(1.0, query.modified_move_speed)", 0, 8]},
-                    "forearm_l": {"rotation": ["-22 - math.max(0, math.sin(query.modified_distance_moved * 38) * 16) * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "arm_r": {"rotation": ["math.sin(query.modified_distance_moved * 38) * 30 * math.min(1.0, query.modified_move_speed)", 0, -8]},
-                    "forearm_r": {"rotation": ["-22 - math.max(0, -math.sin(query.modified_distance_moved * 38) * 16) * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "cable_1": {"rotation": ["18 + math.sin(query.modified_distance_moved * 38) * 10 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 38) * 8 * math.min(1.0, query.modified_move_speed)"]},
-                    "cable_3": {"rotation": ["14 + math.sin(query.modified_distance_moved * 38 - 60) * 14 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 38 - 60) * 12 * math.min(1.0, query.modified_move_speed)"]},
-                    "cable_5": {"rotation": ["10 + math.sin(query.modified_distance_moved * 38 - 120) * 18 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 38 - 120) * 15 * math.min(1.0, query.modified_move_speed)"]}
+                    "pelvis": {"position": [0, "(1.0 - math.cos(query.modified_distance_moved * 22)) * 0.35 * math.min(1.0, query.modified_move_speed)", 0]},
+                    "torso": {"rotation": ["5 * math.min(1.0, query.modified_move_speed) + math.sin(query.modified_distance_moved * 22) * 1.6 * math.min(1.0, query.modified_move_speed)", "math.sin(query.modified_distance_moved * 11) * 5 * math.min(1.0, query.modified_move_speed)", 0]},
+                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 11) * 32 * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "shin_l": {"rotation": ["math.max(0, -math.cos(query.modified_distance_moved * 11) * 28) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 11) * 32 * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "shin_r": {"rotation": ["math.max(0, math.cos(query.modified_distance_moved * 11) * 28) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "arm_l": {"rotation": ["-math.sin(query.modified_distance_moved * 11) * 26 * math.min(1.0, query.modified_move_speed)", 0, 8]},
+                    "forearm_l": {"rotation": ["-22 - math.max(0, math.sin(query.modified_distance_moved * 11) * 14) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "arm_r": {"rotation": ["math.sin(query.modified_distance_moved * 11) * 26 * math.min(1.0, query.modified_move_speed)", 0, -8]},
+                    "forearm_r": {"rotation": ["-22 - math.max(0, -math.sin(query.modified_distance_moved * 11) * 14) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "cable_1": {"rotation": ["16 + math.sin(query.modified_distance_moved * 11) * 8 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 11) * 6 * math.min(1.0, query.modified_move_speed)"]},
+                    "cable_3": {"rotation": ["12 + math.sin(query.modified_distance_moved * 11 - 60) * 12 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 11 - 60) * 10 * math.min(1.0, query.modified_move_speed)"]},
+                    "cable_5": {"rotation": ["8 + math.sin(query.modified_distance_moved * 11 - 120) * 14 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 11 - 120) * 12 * math.min(1.0, query.modified_move_speed)"]}
                 }
             },
             "animation.ngtimpact.eva.attack": {
@@ -1037,11 +1050,11 @@ def build_all_animations():
             "animation.ngtimpact.eva.berserk": {
                 "loop": True,
                 "bones": {
-                    "torso": {"rotation": ["18 + math.sin(query.anim_time * 360) * 4", 0, "math.cos(query.anim_time * 280) * 3"]},
-                    "head_cockpit": {"rotation": ["-22 + math.sin(query.anim_time * 420) * 6", "math.cos(query.anim_time * 310) * 8", 0]},
-                    "jaw": {"rotation": ["32 + math.abs(math.sin(query.anim_time * 480)) * 18", 0, 0]},
-                    "arm_l": {"rotation": ["-42 + math.sin(query.anim_time * 360) * 14", 0, 22]},
-                    "arm_r": {"rotation": ["-42 - math.sin(query.anim_time * 360) * 14", 0, -22]}
+                    "torso": {"rotation": ["16 + math.sin(query.anim_time * 120) * 2.5", 0, "math.cos(query.anim_time * 95) * 2.0"]},
+                    "head_cockpit": {"rotation": ["-18 + math.sin(query.anim_time * 135) * 3.0", "math.cos(query.anim_time * 105) * 4.0", 0]},
+                    "jaw": {"rotation": ["28 + (0.5 - 0.5 * math.cos(query.anim_time * 140)) * 18", 0, 0]},
+                    "arm_l": {"rotation": ["-38 + math.sin(query.anim_time * 120) * 10", 0, 20]},
+                    "arm_r": {"rotation": ["-38 - math.sin(query.anim_time * 120) * 10", 0, -20]}
                 }
             },
             "animation.ngtimpact.mp_eva.fly": {
@@ -1059,18 +1072,18 @@ def build_all_animations():
                 }
             },
 
-            # --- ALL 10 ANGELS (INDIVIDUAL SIGNATURE MOVEMENTS!) ---
+            # --- ALL 10 ANGELS (INDIVIDUAL SIGNATURE HEAVYWEIGHT GIANT MOVEMENTS — ZERO JITTER!) ---
             "animation.ngtimpact.sachiel.walk": {
                 "loop": True,
                 "bones": {
-                    "body": {"rotation": ["6 + math.sin(query.anim_time * 160) * 2", "math.sin(query.modified_distance_moved * 34) * 6", 0]},
-                    "core": {"scale": ["1.0 + math.sin(query.anim_time * 240) * 0.08", "1.0 + math.sin(query.anim_time * 240) * 0.08", 1.0]},
-                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 34) * 30", 0, 0]},
-                    "shin_l": {"rotation": ["math.max(0, -math.cos(query.modified_distance_moved * 34) * 26)", 0, 0]},
-                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 34) * 30", 0, 0]},
-                    "shin_r": {"rotation": ["math.max(0, math.cos(query.modified_distance_moved * 34) * 26)", 0, 0]},
-                    "arm_l": {"rotation": ["-math.sin(query.modified_distance_moved * 34) * 24 - 8", 0, 10]},
-                    "arm_r": {"rotation": ["math.sin(query.modified_distance_moved * 34) * 24 - 8", 0, -10]}
+                    "body": {"rotation": ["6 + math.sin(query.anim_time * 110) * 1.8", "math.sin(query.modified_distance_moved * 12) * 5", 0]},
+                    "core": {"scale": ["1.0 + math.sin(query.anim_time * 180) * 0.08", "1.0 + math.sin(query.anim_time * 180) * 0.08", 1.0]},
+                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 12) * 28", 0, 0]},
+                    "shin_l": {"rotation": ["math.max(0, -math.cos(query.modified_distance_moved * 12) * 24)", 0, 0]},
+                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 12) * 28", 0, 0]},
+                    "shin_r": {"rotation": ["math.max(0, math.cos(query.modified_distance_moved * 12) * 24)", 0, 0]},
+                    "arm_l": {"rotation": ["-math.sin(query.modified_distance_moved * 12) * 22 - 8", 0, 10]},
+                    "arm_r": {"rotation": ["math.sin(query.modified_distance_moved * 12) * 22 - 8", 0, -10]}
                 }
             },
             "animation.ngtimpact.sachiel.attack": {
@@ -1111,79 +1124,79 @@ def build_all_animations():
             "animation.ngtimpact.gaghiel.swim": {
                 "loop": True,
                 "bones": {
-                    "body": {"rotation": ["math.sin(query.anim_time * 120) * 4", "math.sin(query.anim_time * 180) * 8", 0]},
-                    "jaw": {"rotation": ["10 + math.abs(math.sin(query.anim_time * 160)) * 24", 0, 0]},
-                    "fin_l": {"rotation": [0, 0, "math.sin(query.anim_time * 180) * 16"]},
-                    "fin_r": {"rotation": [0, 0, "-math.sin(query.anim_time * 180) * 16"]},
-                    "tail_1": {"rotation": [0, "math.sin(query.anim_time * 180 - 40) * 14", 0]},
-                    "tail_2": {"rotation": [0, "math.sin(query.anim_time * 180 - 80) * 18", 0]},
-                    "tail_3": {"rotation": [0, "math.sin(query.anim_time * 180 - 120) * 22", 0]},
-                    "tail_4": {"rotation": [0, "math.sin(query.anim_time * 180 - 160) * 26", 0]},
-                    "tail_5": {"rotation": [0, "math.sin(query.anim_time * 180 - 200) * 32", 0]}
+                    "body": {"rotation": ["math.sin(query.anim_time * 95) * 3.5", "math.sin(query.anim_time * 120) * 7", 0]},
+                    "jaw": {"rotation": ["10 + (0.5 - 0.5 * math.cos(query.anim_time * 120)) * 22", 0, 0]},
+                    "fin_l": {"rotation": [0, 0, "math.sin(query.anim_time * 120) * 14"]},
+                    "fin_r": {"rotation": [0, 0, "-math.sin(query.anim_time * 120) * 14"]},
+                    "tail_1": {"rotation": [0, "math.sin(query.anim_time * 120 - 40) * 12", 0]},
+                    "tail_2": {"rotation": [0, "math.sin(query.anim_time * 120 - 80) * 16", 0]},
+                    "tail_3": {"rotation": [0, "math.sin(query.anim_time * 120 - 120) * 20", 0]},
+                    "tail_4": {"rotation": [0, "math.sin(query.anim_time * 120 - 160) * 24", 0]},
+                    "tail_5": {"rotation": [0, "math.sin(query.anim_time * 120 - 200) * 28", 0]}
                 }
             },
             "animation.ngtimpact.israfel.dance": {
                 "loop": True,
                 "bones": {
-                    "body": {"position": [0, "math.abs(math.sin(query.anim_time * 200)) * 2.5", 0], "rotation": [0, "math.sin(query.anim_time * 140) * 18", 0]},
-                    "arm_l": {"rotation": ["-35 + math.sin(query.anim_time * 240) * 45", 0, 24]},
-                    "arm_r": {"rotation": ["-35 - math.sin(query.anim_time * 240) * 45", 0, -24]},
-                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 42) * 36", 0, 0]},
-                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 42) * 36", 0, 0]}
+                    "body": {"position": [0, "(1.0 - math.cos(query.anim_time * 130)) * 0.9", 0], "rotation": [0, "math.sin(query.anim_time * 110) * 16", 0]},
+                    "arm_l": {"rotation": ["-35 + math.sin(query.anim_time * 160) * 38", 0, 24]},
+                    "arm_r": {"rotation": ["-35 - math.sin(query.anim_time * 160) * 38", 0, -24]},
+                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 13) * 32", 0, 0]},
+                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 13) * 32", 0, 0]}
                 }
             },
             "animation.ngtimpact.sandalphon.swim": {
                 "loop": True,
                 "bones": {
-                    "body": {"rotation": ["math.sin(query.anim_time * 150) * 6", "math.sin(query.anim_time * 200) * 10", 0]},
-                    "jaw": {"rotation": ["12 + math.abs(math.sin(query.anim_time * 200)) * 26", 0, 0]},
-                    "fin_l": {"rotation": [0, 0, "math.sin(query.anim_time * 200) * 20"]},
-                    "fin_r": {"rotation": [0, 0, "-math.sin(query.anim_time * 200) * 20"]},
-                    "tail_1": {"rotation": [0, "math.sin(query.anim_time * 200 - 50) * 20", 0]},
-                    "tail_2": {"rotation": [0, "math.sin(query.anim_time * 200 - 100) * 26", 0]},
-                    "tail_3": {"rotation": [0, "math.sin(query.anim_time * 200 - 150) * 32", 0]}
+                    "body": {"rotation": ["math.sin(query.anim_time * 110) * 5", "math.sin(query.anim_time * 140) * 8", 0]},
+                    "jaw": {"rotation": ["12 + (0.5 - 0.5 * math.cos(query.anim_time * 140)) * 22", 0, 0]},
+                    "fin_l": {"rotation": [0, 0, "math.sin(query.anim_time * 140) * 18"]},
+                    "fin_r": {"rotation": [0, 0, "-math.sin(query.anim_time * 140) * 18"]},
+                    "tail_1": {"rotation": [0, "math.sin(query.anim_time * 140 - 50) * 18", 0]},
+                    "tail_2": {"rotation": [0, "math.sin(query.anim_time * 140 - 100) * 24", 0]},
+                    "tail_3": {"rotation": [0, "math.sin(query.anim_time * 140 - 150) * 28", 0]}
                 }
             },
             "animation.ngtimpact.matarael.crawl": {
                 "loop": True,
                 "bones": {
-                    "body": {"position": [0, "math.sin(query.anim_time * 160) * 1.5", 0]},
-                    "acid_eye": {"scale": ["1.0 + math.sin(query.anim_time * 260) * 0.12", 1.0, "1.0 + math.sin(query.anim_time * 260) * 0.12"]},
-                    "leg_fl": {"rotation": [0, "math.sin(query.modified_distance_moved * 44) * 22", "math.max(0, math.cos(query.modified_distance_moved * 44)) * 14"]},
-                    "leg_br": {"rotation": [0, "math.sin(query.modified_distance_moved * 44) * 22", "math.max(0, math.cos(query.modified_distance_moved * 44)) * 14"]},
-                    "leg_fr": {"rotation": [0, "-math.sin(query.modified_distance_moved * 44) * 22", "math.max(0, -math.cos(query.modified_distance_moved * 44)) * 14"]},
-                    "leg_bl": {"rotation": [0, "-math.sin(query.modified_distance_moved * 44) * 22", "math.max(0, -math.cos(query.modified_distance_moved * 44)) * 14"]}
+                    "body": {"position": [0, "math.sin(query.anim_time * 110) * 1.1", 0]},
+                    "acid_eye": {"scale": ["1.0 + math.sin(query.anim_time * 180) * 0.10", 1.0, "1.0 + math.sin(query.anim_time * 180) * 0.10"]},
+                    "leg_fl": {"rotation": [0, "math.sin(query.modified_distance_moved * 14) * 20", "math.max(0, math.cos(query.modified_distance_moved * 14)) * 12"]},
+                    "leg_br": {"rotation": [0, "math.sin(query.modified_distance_moved * 14) * 20", "math.max(0, math.cos(query.modified_distance_moved * 14)) * 12"]},
+                    "leg_fr": {"rotation": [0, "-math.sin(query.modified_distance_moved * 14) * 20", "math.max(0, -math.cos(query.modified_distance_moved * 14)) * 12"]},
+                    "leg_bl": {"rotation": [0, "-math.sin(query.modified_distance_moved * 14) * 20", "math.max(0, -math.cos(query.modified_distance_moved * 14)) * 12"]}
                 }
             },
             "animation.ngtimpact.sahaquiel.glide": {
                 "loop": True,
                 "bones": {
-                    "root": {"position": [0, "math.sin(query.anim_time * 70) * 5.0", 0]},
-                    "center_body": {"rotation": ["math.sin(query.anim_time * 55) * 6", 0, "math.cos(query.anim_time * 45) * 8"]},
-                    "wing_l_in": {"rotation": [0, 0, "math.sin(query.anim_time * 85) * 10"]},
-                    "wing_l_out": {"rotation": [0, 0, "math.sin(query.anim_time * 85 - 45) * 16"]},
-                    "wing_r_in": {"rotation": [0, 0, "-math.sin(query.anim_time * 85) * 10"]},
-                    "wing_r_out": {"rotation": [0, 0, "-math.sin(query.anim_time * 85 - 45) * 16"]},
-                    "core": {"scale": ["1.0 + math.sin(query.anim_time * 220) * 0.15", "1.0 + math.sin(query.anim_time * 220) * 0.15", "1.0 + math.sin(query.anim_time * 220) * 0.15"]}
+                    "root": {"position": [0, "math.sin(query.anim_time * 65) * 3.5", 0]},
+                    "center_body": {"rotation": ["math.sin(query.anim_time * 50) * 5", 0, "math.cos(query.anim_time * 42) * 6"]},
+                    "wing_l_in": {"rotation": [0, 0, "math.sin(query.anim_time * 75) * 9"]},
+                    "wing_l_out": {"rotation": [0, 0, "math.sin(query.anim_time * 75 - 45) * 14"]},
+                    "wing_r_in": {"rotation": [0, 0, "-math.sin(query.anim_time * 75) * 9"]},
+                    "wing_r_out": {"rotation": [0, 0, "-math.sin(query.anim_time * 75 - 45) * 14"]},
+                    "core": {"scale": ["1.0 + math.sin(query.anim_time * 180) * 0.12", "1.0 + math.sin(query.anim_time * 180) * 0.12", "1.0 + math.sin(query.anim_time * 180) * 0.12"]}
                 }
             },
             "animation.ngtimpact.bardiel.stalk": {
                 "loop": True,
                 "bones": {
-                    "torso": {"rotation": ["14 + math.sin(query.anim_time * 260) * 4", 0, "math.sin(query.anim_time * 190) * 5"]},
-                    "jaw": {"rotation": ["18 + math.abs(math.sin(query.anim_time * 320)) * 22", 0, 0]},
-                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 40) * 34", 0, 0]},
-                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 40) * 34", 0, 0]},
-                    "arm_l": {"rotation": ["-36 - math.sin(query.modified_distance_moved * 40) * 28", 0, 14]},
-                    "arm_r": {"rotation": ["-36 + math.sin(query.modified_distance_moved * 40) * 28", 0, -14]},
-                    "tendril_t1_a": {"rotation": ["math.sin(query.anim_time * 260) * 24", 0, "math.cos(query.anim_time * 220) * 20"]},
-                    "tendril_t1_b": {"rotation": ["math.sin(query.anim_time * 260 - 60) * 32", 0, 0]},
-                    "tendril_t2_a": {"rotation": ["-math.sin(query.anim_time * 260) * 24", 0, "-math.cos(query.anim_time * 220) * 20"]},
-                    "tendril_t2_b": {"rotation": ["-math.sin(query.anim_time * 260 - 60) * 32", 0, 0]},
-                    "tendril_t3_a": {"rotation": ["math.cos(query.anim_time * 240) * 26", 0, "math.sin(query.anim_time * 210) * 22"]},
-                    "tendril_t4_a": {"rotation": ["-math.cos(query.anim_time * 240) * 26", 0, "-math.sin(query.anim_time * 210) * 22"]},
-                    "tendril_t5_a": {"rotation": ["math.sin(query.anim_time * 300) * 22", 0, 0]},
-                    "tendril_t6_a": {"rotation": ["-math.sin(query.anim_time * 300) * 22", 0, 0]}
+                    "torso": {"rotation": ["14 + math.sin(query.anim_time * 140) * 3.0", 0, "math.sin(query.anim_time * 115) * 4.0"]},
+                    "jaw": {"rotation": ["18 + (0.5 - 0.5 * math.cos(query.anim_time * 150)) * 20", 0, 0]},
+                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 12) * 32", 0, 0]},
+                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 12) * 32", 0, 0]},
+                    "arm_l": {"rotation": ["-34 - math.sin(query.modified_distance_moved * 12) * 26", 0, 14]},
+                    "arm_r": {"rotation": ["-34 + math.sin(query.modified_distance_moved * 12) * 26", 0, -14]},
+                    "tendril_t1_a": {"rotation": ["math.sin(query.anim_time * 160) * 22", 0, "math.cos(query.anim_time * 140) * 18"]},
+                    "tendril_t1_b": {"rotation": ["math.sin(query.anim_time * 160 - 60) * 28", 0, 0]},
+                    "tendril_t2_a": {"rotation": ["-math.sin(query.anim_time * 160) * 22", 0, "-math.cos(query.anim_time * 140) * 18"]},
+                    "tendril_t2_b": {"rotation": ["-math.sin(query.anim_time * 160 - 60) * 28", 0, 0]},
+                    "tendril_t3_a": {"rotation": ["math.cos(query.anim_time * 150) * 22", 0, "math.sin(query.anim_time * 135) * 18"]},
+                    "tendril_t4_a": {"rotation": ["-math.cos(query.anim_time * 150) * 22", 0, "-math.sin(query.anim_time * 135) * 18"]},
+                    "tendril_t5_a": {"rotation": ["math.sin(query.anim_time * 175) * 20", 0, 0]},
+                    "tendril_t6_a": {"rotation": ["-math.sin(query.anim_time * 175) * 20", 0, 0]}
                 }
             },
 
@@ -1256,21 +1269,21 @@ def build_all_animation_controllers():
                 "initial_state": "idle",
                 "states": {
                     "idle": {
-                        "blend_transition": 0.22,
+                        "blend_transition": 0.25,
                         "animations": ["idle"],
                         "transitions": [
                             {"berserk": "query.health < (query.max_health * 0.25)"},
                             {"attack": "variable.attack_time > 0.0"},
-                            {"walk": "query.ground_speed > 0.12"}
+                            {"walk": "query.ground_speed > 0.18"}
                         ]
                     },
                     "walk": {
-                        "blend_transition": 0.20,
+                        "blend_transition": 0.22,
                         "animations": ["walk"],
                         "transitions": [
                             {"berserk": "query.health < (query.max_health * 0.25)"},
                             {"attack": "variable.attack_time > 0.0"},
-                            {"idle": "query.ground_speed <= 0.12"}
+                            {"idle": "query.ground_speed < 0.08"}
                         ]
                     },
                     "attack": {
@@ -1281,10 +1294,10 @@ def build_all_animation_controllers():
                         ]
                     },
                     "berserk": {
-                        "blend_transition": 0.18,
+                        "blend_transition": 0.22,
                         "animations": ["berserk", "walk"],
                         "transitions": [
-                            {"idle": "query.health >= (query.max_health * 0.25)"}
+                            {"idle": "query.health >= (query.max_health * 0.28)"}
                         ]
                     }
                 }
@@ -1329,14 +1342,14 @@ def build_all_animation_controllers():
                 "initial_state": "idle",
                 "states": {
                     "idle": {
-                        "blend_transition": 0.20,
+                        "blend_transition": 0.22,
                         "animations": ["idle", "look"],
-                        "transitions": [{"walk": "query.ground_speed > 0.08"}]
+                        "transitions": [{"walk": "query.ground_speed > 0.10"}]
                     },
                     "walk": {
-                        "blend_transition": 0.18,
+                        "blend_transition": 0.20,
                         "animations": ["walk", "look"],
-                        "transitions": [{"idle": "query.ground_speed <= 0.08"}]
+                        "transitions": [{"idle": "query.ground_speed < 0.05"}]
                     }
                 }
             },
@@ -1357,12 +1370,12 @@ def build_all_animation_controllers():
 def main():
     previews = []
 
-    # --- 1. ALL 4 ARTICULATED EVAs (grim weathered battle-scarred anime palettes + 3D Umbilical Cables & Wings!) ---
+    # --- 1. ALL 4 ARTICULATED EVAs (Studio Gainax/Rebuild authentic anime palettes + 3D Umbilical Cables & Wings!) ---
     evas_cfg = [
-        ("eva_unit_00", "#113D75", "#B8C4D4", "#00B8E6", "#0A1828", "#FFAA22", "eva00", "num_00", False, False, True),
-        ("eva_unit_01", "#2A1254", "#121724", "#39FF14", "#090C14", "#FFE838", "eva01", "num_01", False, False, True),
-        ("eva_unit_02", "#8E0D14", "#B84214", "#E6B41E", "#1A0A0D", "#36FF5C", "eva02", "num_02", False, False, True),
-        ("mp_eva_s2",   "#E8E5DF", "#CBC5BC", "#9E0A18", "#26181C", "#FF1020", "mp",    None,     True,  True,  False),
+        ("eva_unit_00", "#1A64D8", "#EEF3FA", "#00C8FF", "#0D2446", "#FFAA22", "eva00", "num_00", False, False, True),
+        ("eva_unit_01", "#4D2488", "#161B2A", "#48FF28", "#0B0E18", "#FFE94A", "eva01", "num_01", False, False, True),
+        ("eva_unit_02", "#CC1A20", "#F06418", "#FFD028", "#240A0E", "#36FF64", "eva02", "num_02", False, False, True),
+        ("mp_eva_s2",   "#F4F2EE", "#D8D3CC", "#CC0E1C", "#2A181E", "#FF1828", "mp",    None,     True,  True,  False),
     ]
     for cfg in evas_cfg:
         uid = cfg[0]

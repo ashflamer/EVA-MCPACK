@@ -6,11 +6,11 @@
         "identifier": "geometry.ngtimpact.angel_sahaquiel",
         "texture_width": 256,
         "texture_height": 256,
-        "visible_bounds_width": 28,
-        "visible_bounds_height": 16,
+        "visible_bounds_width": 104,
+        "visible_bounds_height": 40,
         "visible_bounds_offset": [
           0,
-          12,
+          20,
           0
         ]
       },

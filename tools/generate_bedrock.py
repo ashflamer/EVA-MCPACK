@@ -435,7 +435,8 @@ def main():
             comps["minecraft:navigation.fly"] = {"can_path_over_water": True, "can_path_from_air": True}
             comps["minecraft:behavior.float"] = {"priority": 0}
         else:
-            comps["minecraft:movement.basic"] = {}
+            # Giant units turn smoothly (max_turn=18°) so 48-76 block titans never snap/jitter when turning!
+            comps["minecraft:movement.basic"] = {"max_turn": 18.0} if is_giant else {}
             comps["minecraft:jump.static"] = {}
             comps["minecraft:navigation.walk"] = {"can_path_over_water": True, "avoid_damage_blocks": True}
 
@@ -444,10 +445,10 @@ def main():
             comps["minecraft:input_ground_controlled"] = {}
             comps["minecraft:can_power_jump"] = {}
             comps["minecraft:horse.jump_strength"] = {"value": 1.35}
-            comps["minecraft:can_climb"] = {}
-            comps["minecraft:movement.basic"] = {"max_turn": 45.0}
+            # NOTE: Intentionally NO minecraft:can_climb on giant EVAs — prevents wall-snapping vertical jitter!
+            comps["minecraft:movement.basic"] = {"max_turn": 18.0}
             comps["minecraft:behavior.float"] = {"priority": 0}
-            # Forward unobstructed panoramic visor seat (positioned clear in front of head/chest plane so pilot sees full 360° surroundings!)
+            # Unobstructed 360° panoramic visor seat positioned cleanly above the head crown & shoulder pylons!
             comps["minecraft:rideable"] = {
                 "seat_count": 1,
                 "controlling_seat": 0,

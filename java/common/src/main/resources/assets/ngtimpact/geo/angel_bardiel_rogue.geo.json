@@ -6,11 +6,11 @@
         "identifier": "geometry.ngtimpact.angel_bardiel_rogue",
         "texture_width": 512,
         "texture_height": 512,
-        "visible_bounds_width": 22,
-        "visible_bounds_height": 24,
+        "visible_bounds_width": 72,
+        "visible_bounds_height": 80,
         "visible_bounds_offset": [
           0,
-          12,
+          40,
           0
         ]
       },

@@ -6,11 +6,11 @@
         "identifier": "geometry.ngtimpact.angel_israfel",
         "texture_width": 256,
         "texture_height": 256,
-        "visible_bounds_width": 18,
-        "visible_bounds_height": 22,
+        "visible_bounds_width": 64,
+        "visible_bounds_height": 72,
         "visible_bounds_offset": [
           0,
-          11,
+          36,
           0
         ]
       },

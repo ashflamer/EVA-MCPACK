@@ -6,11 +6,11 @@
         "identifier": "geometry.ngtimpact.angel_gaghiel",
         "texture_width": 256,
         "texture_height": 256,
-        "visible_bounds_width": 26,
-        "visible_bounds_height": 16,
+        "visible_bounds_width": 96,
+        "visible_bounds_height": 48,
         "visible_bounds_offset": [
           0,
-          8,
+          24,
           0
         ]
       },

@@ -6,11 +6,11 @@
         "identifier": "geometry.ngtimpact.adam_egg",
         "texture_width": 256,
         "texture_height": 256,
-        "visible_bounds_width": 10,
-        "visible_bounds_height": 12,
+        "visible_bounds_width": 24,
+        "visible_bounds_height": 28,
         "visible_bounds_offset": [
           0,
-          6,
+          14,
           0
         ]
       },

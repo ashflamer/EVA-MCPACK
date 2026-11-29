@@ -1021,4 +1021,74 @@ test("29. True Canon Giant Scale (40-76 Blocks EVAs/Angels/Lilith, 2-Block NPCs)
   assert.ok(javaCfg.includes("canonicalFullScaleEvas = true"), "Java ThirdImpactConfig must default canonicalFullScaleEvas to true!");
 });
 
-console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
+test("30. Anti-Jitter Guards, Full Movement/Fighting Suite (All 5 Weapons, All 10 Angels, Dodge, Berserk & Shift-Dismount)", () => {
+  // 1. Verify ALL 7 anti-jitter invariants directly on generated Bedrock packs
+  for (const evaId of ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${evaId}.json`), "utf-8"));
+    const c = bp["minecraft:entity"].components;
+    assert.equal(c["minecraft:can_climb"], undefined, `${evaId} must NOT have minecraft:can_climb (prevents wall-snap jitter)!`);
+    assert.ok((c["minecraft:movement.basic"]?.max_turn || 99) <= 24.0, `${evaId} max_turn must be <= 24° for smooth giant turning!`);
+    const geo = JSON.parse(fs.readFileSync(path.resolve(`bedrock/resource_pack/models/entity/${evaId}.geo.json`), "utf-8"));
+    const desc = geo["minecraft:geometry"][0].description;
+    const scale = c["minecraft:scale"].value;
+    assert.ok(desc.visible_bounds_width >= c["minecraft:collision_box"].width * scale, `${evaId} visible_bounds_width must cover giant scale!`);
+    assert.ok(desc.visible_bounds_height >= c["minecraft:collision_box"].height * scale, `${evaId} visible_bounds_height must cover giant scale!`);
+  }
+  const anims = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/animations/ngtimpact.animation.json"), "utf-8")).animations;
+  assert.ok(!JSON.stringify(anims["animation.ngtimpact.eva.walk"].bones.pelvis).includes("math.abs("), "eva.walk pelvis must use smooth sine wave (no V-cusp)!");
+  assert.ok(JSON.stringify(anims["animation.ngtimpact.eva.walk"].bones.leg_l).includes("* 11"), "eva.walk must use heavyweight giant stride cadence (* 11)!");
+  const ctrls = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/animation_controllers/ngtimpact.animation_controllers.json"), "utf-8")).animation_controllers;
+  assert.ok(JSON.stringify(ctrls["controller.animation.ngtimpact.eva"].states.idle.transitions).includes("> 0.18"), "EVA idle->walk needs hysteresis (>0.18)!");
+  assert.ok(JSON.stringify(ctrls["controller.animation.ngtimpact.eva"].states.walk.transitions).includes("< 0.08"), "EVA walk->idle needs hysteresis (<0.08)!");
+
+  // 2. Anti-flicker night_vision continuous refresh (>= 400 ticks every 100 ticks) & Shift/Sneak dismount auto-cleanup!
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  p.ridingComponent = { entityRidingOn: { typeId: "ngtimpact:eva_unit_01" } };
+  boardEva(p, "eva_unit_01");
+  const nvInitial = p.effects.filter(e => e.effect === "night_vision");
+  assert.ok(nvInitial.length >= 1 && nvInitial.at(-1).dur >= 400, "Boarding EVA must apply >= 400-tick anti-flicker night_vision!");
+
+  // Simulate riding for 5 seconds (100 ticks) -> verifies auto-refresh keeps night_vision well above 200-tick flash threshold
+  tickPilotedEvaSecond(p, 20);
+  assert.equal(getPilotState(p).evaMountedEntityDetected, true, "Live EVA mount must be detected!");
+  const countBeforeRefresh = p.effects.filter(e => e.effect === "night_vision").length;
+  tickPilotedEvaSecond(p, 100);
+  const nvAfterRefresh = p.effects.filter(e => e.effect === "night_vision");
+  assert.ok(nvAfterRefresh.length > countBeforeRefresh && nvAfterRefresh.at(-1).dur >= 400, "5-second tick must refresh night_vision (>= 400 ticks) to prevent strobe-flashing!");
+
+  // Simulate Shift/Sneak dismount (ridingComponent disappears) -> auto-clears camera, night_vision, and cockpit state!
+  p.ridingComponent = null;
+  tickPilotedEvaSecond(p, 120);
+  assert.equal(getPilotState(p).pilotingEvaId, null, "Shift/Sneak dismount must automatically exit EVA cockpit state!");
+  assert.equal(p.cameraPreset, null, "Shift/Sneak dismount must clear custom camera preset!");
+  assert.equal(p.effects.filter(e => e.effect === "night_vision").length, 0, "Shift/Sneak dismount must remove night_vision cleanly!");
+
+  // 3. Full Fighting & Movement Combat Loop across ALL 10 Angels, ALL 5 3D Weapons, Dodge & Cockpit Controls!
+  boardEva(p, "eva_unit_01");
+  const dodgeRes = performEvaDodge(p, 200);
+  assert.equal(dodgeRes.ok, true, "Giant EVA evasive dodge must succeed!");
+
+  const weapons = [
+    "ngtimpact:progressive_knife",
+    "ngtimpact:pallet_rifle",
+    "ngtimpact:positron_rifle",
+    "ngtimpact:at_field_blade",
+    "ngtimpact:spear_of_longinus"
+  ];
+  for (let angelNum = 1; angelNum <= 10; angelNum++) {
+    resetActiveEncounterMemory();
+    const enc = spawnAngelEncounter(angelNum, dim, { x: 0, y: 70, z: 30 });
+    assert.ok(enc && enc.hp > 0, `Angel #${angelNum} must spawn cleanly for combat test!`);
+    const wId = weapons[(angelNum - 1) % weapons.length];
+    const hitRes = handleDirectWeaponUse(p, wId, 300 + angelNum * 20);
+    assert.equal(hitRes.ok, true, `Weapon ${wId} must strike Angel #${angelNum} cleanly!`);
+    assert.ok(hitRes.damage > 0, `Weapon ${wId} must deal positive damage to Angel #${angelNum}!`);
+    // Also exercise cockpit controls (primary strike, grapple, positron aim, AT field)
+    handleEvaControlItem(p, "ngtimpact:eva_ctrl_at_field", 305 + angelNum * 20);
+    handleEvaControlItem(p, "ngtimpact:eva_ctrl_primary_strike", 310 + angelNum * 20);
+  }
+  ejectFromEva(p, false);
+});
+
+console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
