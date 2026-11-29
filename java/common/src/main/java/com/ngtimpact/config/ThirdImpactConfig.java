@@ -16,6 +16,7 @@ public final class ThirdImpactConfig {
     public boolean subtitlesAlwaysOn = true;
     public boolean lowEndMode = false;
     public boolean canonicalFullScaleEvas = true;
+    public boolean suppressVanillaHostiles = true;
     public int destructionBlocksPerTickNormal = 96;
     public int destructionBlocksPerTickLowEnd = 32;
     public int maxParticlesPerEvaNormal = 300;
@@ -44,7 +45,8 @@ public final class ThirdImpactConfig {
                 + "reduceStatic=" + INSTANCE.reduceStatic + "\n"
                 + "subtitlesAlwaysOn=" + INSTANCE.subtitlesAlwaysOn + "\n"
                 + "lowEndMode=" + INSTANCE.lowEndMode + "\n"
-                + "canonicalFullScaleEvas=" + INSTANCE.canonicalFullScaleEvas + "\n";
+                + "canonicalFullScaleEvas=" + INSTANCE.canonicalFullScaleEvas + "\n"
+                + "suppressVanillaHostiles=" + INSTANCE.suppressVanillaHostiles + "\n";
             Files.writeString(dir.resolve("ngtimpact.properties"), body);
         } catch (Exception ignored) {
             // Safe fallback on read-only containers

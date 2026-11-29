@@ -21,6 +21,7 @@ import { playSoundSafe, playReactiveEvaHum, broadcastRadioTransmission } from ".
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
 import { getActiveEncounter, neutralizeAngelAtField, damageActiveAngel, resumePreservedEncounterFromRecovery } from "./angelSystem.js";
 import { computeCombatReadiness, deliverDialogue, ritsukoCriticalDamageWarning } from "./tacticalAdvisor.js";
+import { validateEvaCreationChamber } from "./worldBuilder.js";
 
 /**
  * Returns the identical base combat stats for ALL EVAs (Units 00, 01, 02) modulated by
@@ -672,4 +673,245 @@ export function handleDirectWeaponUse(player, itemId, currentTick) {
   );
   return { ok: true, weapon: weaponKey, damage: totalDmg, hitAngel: false, hits };
 }
+
+// ============================================================================
+// REAL SURVIVAL EVA MANUFACTURING (INVENTORY CONSUMPTION + TIMED ASSEMBLY BAY)
+// ============================================================================
+
+export function countPlayerMaterials(player) {
+  const counts = {};
+  try {
+    const inv = player.getComponent && player.getComponent("minecraft:inventory");
+    const container = inv && inv.container;
+    if (!container) return counts;
+    if (typeof container.size === "number" && typeof container.getItem === "function") {
+      for (let i = 0; i < container.size; i++) {
+        const it = container.getItem(i);
+        if (!it || !it.typeId) continue;
+        const shortId = it.typeId.replace("ngtimpact:", "");
+        counts[shortId] = (counts[shortId] || 0) + (it.amount || 1);
+      }
+    } else if (Array.isArray(player.inventoryItems)) {
+      for (const it of player.inventoryItems) {
+        if (!it || !it.typeId) continue;
+        const shortId = it.typeId.replace("ngtimpact:", "");
+        counts[shortId] = (counts[shortId] || 0) + (it.amount || 1);
+      }
+    }
+  } catch {}
+  return counts;
+}
+
+export function consumePlayerMaterials(player, recipe) {
+  const have = countPlayerMaterials(player);
+  const missing = [];
+  for (const [mat, need] of Object.entries(recipe)) {
+    const cur = have[mat] || 0;
+    if (cur < need) {
+      missing.push({ item: mat, have: cur, need });
+    }
+  }
+  if (missing.length > 0) return { ok: false, missing };
+
+  // Atomically deduct exact required quantities from live Bedrock container or mock inventory
+  const remaining = { ...recipe };
+  try {
+    const inv = player.getComponent && player.getComponent("minecraft:inventory");
+    const container = inv && inv.container;
+    if (container && typeof container.size === "number" && typeof container.getItem === "function" && typeof container.setItem === "function") {
+      for (let i = 0; i < container.size; i++) {
+        const it = container.getItem(i);
+        if (!it || !it.typeId) continue;
+        const shortId = it.typeId.replace("ngtimpact:", "");
+        const need = remaining[shortId] || 0;
+        if (need <= 0) continue;
+        const amt = it.amount || 1;
+        if (amt <= need) {
+          remaining[shortId] = need - amt;
+          container.setItem(i, undefined);
+        } else {
+          remaining[shortId] = 0;
+          container.setItem(i, new ItemStack(it.typeId, amt - need));
+        }
+      }
+    } else if (Array.isArray(player.inventoryItems)) {
+      for (let i = player.inventoryItems.length - 1; i >= 0; i--) {
+        const it = player.inventoryItems[i];
+        if (!it || !it.typeId) continue;
+        const shortId = it.typeId.replace("ngtimpact:", "");
+        const need = remaining[shortId] || 0;
+        if (need <= 0) continue;
+        const amt = it.amount || 1;
+        if (amt <= need) {
+          remaining[shortId] = need - amt;
+          player.inventoryItems.splice(i, 1);
+        } else {
+          remaining[shortId] = 0;
+          it.amount = amt - need;
+        }
+      }
+    }
+  } catch {}
+  return { ok: true, missing: [] };
+}
+
+/**
+ * Starts real Survival EVA construction at an `ngtimpact:eva_assembly_core` bay:
+ * 1. Validates chamber floor pad & clear vertical launch shaft
+ * 2. Verifies & atomically consumes exact `spec/evas.json` build_recipe items from inventory
+ * 3. Runs a persistent 30-second live assembly sequence that spawns the 49-block giant EVA when complete!
+ */
+export function startEvaManufacturing(player, evaId, bayPos, currentTick = 0) {
+  const ws = getWorldState();
+  const unitSpec = SPEC.evas.units.find(u => u.id === evaId);
+  if (!unitSpec) return { ok: false, reason: "unknown_eva" };
+  if (ws.evaAssembled[evaId]) {
+    player.sendMessage(`§a[EVA BAY] §f${unitSpec.designation} is already assembled and ready for deployment!`);
+    return { ok: false, reason: "already_assembled" };
+  }
+  if (ws.evaAssemblyJobs && ws.evaAssemblyJobs[evaId]) {
+    const job = ws.evaAssemblyJobs[evaId];
+    player.sendMessage(`§e[EVA BAY] §f${unitSpec.designation} assembly already in progress (§b${job.remainingSec}s§f remaining).`);
+    return { ok: false, reason: "already_building", remainingSec: job.remainingSec };
+  }
+
+  const chamber = validateEvaCreationChamber(bayPos, player.dimension);
+  if (!chamber.valid) {
+    player.sendMessage(`§c[EVA BAY REJECTED] §f${chamber.message}`);
+    return { ok: false, reason: "invalid_chamber", chamber };
+  }
+
+  const consumed = consumePlayerMaterials(player, unitSpec.build_recipe);
+  if (!consumed.ok) {
+    const missStr = consumed.missing.map(m => `${m.item} (${m.have}/${m.need})`).join(", ");
+    player.sendMessage(`§c[INSUFFICIENT MATERIALS] §fMissing for ${unitSpec.designation}: §e${missStr}`);
+    return { ok: false, reason: "missing_materials", missing: consumed.missing };
+  }
+
+  const totalSec = 30;
+  ws.evaAssemblyJobs = ws.evaAssemblyJobs || {};
+  ws.evaAssemblyJobs[evaId] = {
+    evaId,
+    designation: unitSpec.designation,
+    remainingSec: totalSec,
+    totalSec,
+    bayPos: {
+      x: Math.floor(bayPos?.x ?? player.location?.x ?? 0),
+      y: Math.floor(bayPos?.y ?? player.location?.y ?? 70),
+      z: Math.floor(bayPos?.z ?? player.location?.z ?? 0)
+    },
+    builderName: player.name,
+    startedAtTick: currentTick,
+    halfAnnounced: false
+  };
+  saveWorldState(ws);
+
+  playSoundSafe(player, "ngtimpact.sfx.lcl_flow", { volume: 0.9 });
+  broadcastRadioTransmission(
+    "maya",
+    "Maya Ibuki",
+    `Materials locked! Initiating ${unitSpec.designation} bio-armor assembly in Cage Bay (${totalSec}s). Clear the launch pad!`,
+    "§b"
+  );
+  return { ok: true, evaId, totalSec, bayPos: ws.evaAssemblyJobs[evaId].bayPos };
+}
+
+/**
+ * 1-second tick advancing active Survival EVA assembly jobs and spawning the finished 49-block EVA!
+ */
+export function tickEvaAssemblyJobsSecond(dimension, currentTick = 0) {
+  const ws = getWorldState();
+  const jobs = ws.evaAssemblyJobs || {};
+  const keys = Object.keys(jobs);
+  if (keys.length === 0) return [];
+
+  const completed = [];
+  for (const evaId of keys) {
+    const job = jobs[evaId];
+    if (!job) continue;
+    job.remainingSec = Math.max(0, (job.remainingSec || 0) - 1);
+
+    if (!job.halfAnnounced && job.remainingSec <= Math.floor((job.totalSec || 30) / 2) && job.remainingSec > 0) {
+      job.halfAnnounced = true;
+      broadcastRadioTransmission(
+        "ritsuko",
+        "Ritsuko Akagi",
+        `${job.designation} skeletal binding at 50% — pouring LCL neural matrix and seating restraint armor (${job.remainingSec}s left).`,
+        "§b"
+      );
+    }
+
+    if (job.remainingSec <= 0) {
+      ws.evaAssembled[evaId] = true;
+      delete jobs[evaId];
+      completed.push(evaId);
+      appendCampaignEvent("eva_assembled", `${job.designation} completed manufacturing in Survival Bay`, currentTick);
+
+      try {
+        if (dimension && typeof dimension.spawnEntity === "function" && job.bayPos) {
+          dimension.spawnEntity(`ngtimpact:${evaId}`, {
+            x: job.bayPos.x,
+            y: job.bayPos.y + 1,
+            z: job.bayPos.z
+          });
+        }
+      } catch {}
+
+      broadcastRadioTransmission(
+        "misato",
+        "Misato Katsuragi",
+        `${job.designation} assembly COMPLETE! Giant 49-block unit standing live in the bay — board via the EVA or NERV Operations Manual!`,
+        "§a"
+      );
+    }
+  }
+  ws.evaAssemblyJobs = jobs;
+  saveWorldState(ws);
+  return completed;
+}
+
+/**
+ * Opens the real Survival EVA Manufacturing Bay UI when interacting with `ngtimpact:eva_assembly_core`.
+ */
+export function openEvaManufacturingMenu(player, bayPos, currentTick = 0) {
+  const ws = getWorldState();
+  const chamber = validateEvaCreationChamber(bayPos, player.dimension);
+  const have = countPlayerMaterials(player);
+  const lines = [
+    `Chamber Status: ${chamber.valid ? "§aVALID OPEN-SKY BAY" : "§cOBSTRUCTED / INCOMPLETE"}`,
+    chamber.message,
+    ""
+  ];
+  const form = new ActionFormData().title("EVA MANUFACTURING BAY — CAGE CONTROL");
+
+  for (const u of SPEC.evas.units) {
+    const isBuilt = Boolean(ws.evaAssembled[u.id]);
+    const activeJob = ws.evaAssemblyJobs && ws.evaAssemblyJobs[u.id];
+    const reqParts = Object.entries(u.build_recipe).map(([k, v]) => {
+      const cur = have[k] || 0;
+      return `${cur >= v ? "§a" : "§c"}${k}:${cur}/${v}§f`;
+    });
+    lines.push(`§b${u.designation}§f — ${isBuilt ? "§aASSEMBLED" : (activeJob ? `§eBUILDING (${activeJob.remainingSec}s)` : reqParts.join(", "))}`);
+    const btnLabel = isBuilt
+      ? `${u.designation} [ASSEMBLED — Deploy Now]`
+      : (activeJob
+        ? `${u.designation} [ASSEMBLING: ${activeJob.remainingSec}s]`
+        : `Manufacture ${u.designation}`);
+    form.button(btnLabel);
+  }
+  form.body(lines.join("\n"));
+  form.button("Close");
+
+  form.show(player).then(res => {
+    if (res.canceled || res.selection >= SPEC.evas.units.length) return;
+    const chosen = SPEC.evas.units[res.selection];
+    if (ws.evaAssembled[chosen.id]) {
+      const boarded = boardEva(player, chosen.id);
+      if (boarded.ok) grantEvaHotbarControls(player);
+    } else {
+      startEvaManufacturing(player, chosen.id, bayPos, currentTick);
+    }
+  }).catch(() => {});
+}
+
 
