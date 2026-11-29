@@ -17,7 +17,7 @@ import {
 } from "./stateManager.js";
 import { broadcastRadioTransmission, playSoundSafe, playBgmForAll } from "./audioSystem.js";
 import { triggerCutscene } from "./cutsceneSystem.js";
-import { buildAntarcticaPrologueSite } from "./worldBuilder.js";
+import { buildAntarcticaPrologueSite, buildNervHqAndTokyo2 } from "./worldBuilder.js";
 
 /**
  * ACT 0 — Playable Antarctica Expedition Prologue!
@@ -48,8 +48,12 @@ export function triggerSecondImpactTransition(player) {
     title: "SECOND IMPACT",
     subtitle: "Adam's Egg awakens. Fifteen years later, you wake near Tokyo-2..."
   });
+  // Auto-build NERV HQ Command Pyramid, Open-Sky EVA Manufacturing Bay, 6 NERV NPCs, 4 Tokyo-2 Skyscrapers & Underground Terminal Dogma (with Lilith)!
+  if (player && player.dimension) {
+    buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 });
+  }
   for (const p of world.getAllPlayers()) {
-    p.sendMessage("§b[ACT 1 — TOKYO-2 & NERV] §fLocate the Geofront, restore NERV HQ power, and assemble Eva Unit 00 before the Pre-Invasion Countdown expires!");
+    p.sendMessage("§b[ACT 1 — TOKYO-2 & NERV] §fNERV HQ, Tokyo-2 Towers, EVA Manufacturing Bay & Terminal Dogma are initializing nearby! Mine ores, craft EVA components, and assemble your first giant EVA at the Assembly Core!");
   }
   return true;
 }

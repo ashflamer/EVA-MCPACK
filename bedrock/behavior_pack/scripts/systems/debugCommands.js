@@ -18,7 +18,8 @@ import { triggerCutscene } from "./cutsceneSystem.js";
 import { spawnAngelEncounter, neutralizeAngelAtField, damageActiveAngel, applyAngel9Choice } from "./angelSystem.js";
 import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice } from "./storySystem.js";
 import { beginInstrumentalitySequence, resolveEnding, openInWorldClassifiedArchive } from "./lclRealmSystem.js";
-import { boardEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery } from "./evaSystem.js";
+import { boardEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery, openEvaManufacturingMenu } from "./evaSystem.js";
+import { buildNervHqAndTokyo2 } from "./worldBuilder.js";
 import { computeCombatReadiness, ritsukoPreBattleBriefing } from "./tacticalAdvisor.js";
 import { SPEC } from "../data/specData.js";
 
@@ -95,16 +96,33 @@ export function openNervOperationsHub(player, currentTick = 0) {
     } else if (res.selection === 1) {
       openAccessibilityConfigUI(player);
     } else if (res.selection === 2) {
-      const evaId = ps.isLilithPilot ? "eva_unit_01" : "eva_unit_00";
+      // Real Survival EVA Gating: require at least one assembled EVA (manufactured at ngtimpact:eva_assembly_core)!
+      const assembledIds = Object.keys(ws.evaAssembled || {}).filter(id => ws.evaAssembled[id]);
+      if (assembledIds.length === 0) {
+        const activeJobs = Object.values(ws.evaAssemblyJobs || {});
+        if (activeJobs.length > 0) {
+          const j = activeJobs[0];
+          player.sendMessage(`§e[EVA BAY] §f${j.designation} is currently under construction (§b${j.remainingSec}s§f remaining).`);
+        } else {
+          const bayCoords = ws.hqOrigin ? `(${ws.hqOrigin.x + 16}, ${ws.hqOrigin.y}, ${ws.hqOrigin.z})` : "NERV HQ Cage Bay";
+          player.sendMessage(
+            `§c[NO EVA ASSEMBLED YET] §fIn Survival, manufacture your giant EVA first at the §bEVA Assembly Core§f in ${bayCoords}! ` +
+            `Mine Bakelite, NervSteel, A.T. Crystal, LCL, Soul Alloy & Adam/Lilith samples, then interact with §engtimpact:eva_assembly_core§f.`
+          );
+          openEvaManufacturingMenu(player, ws.hqOrigin ? { x: ws.hqOrigin.x + 16, y: ws.hqOrigin.y, z: ws.hqOrigin.z } : player.location, currentTick);
+        }
+        return;
+      }
+      const preferred = (ps.isLilithPilot && ws.evaAssembled.eva_unit_01) ? "eva_unit_01" : assembledIds[0];
       let spawnedEva = null;
       try {
-        spawnedEva = player.dimension.spawnEntity(`ngtimpact:${evaId}`, {
+        spawnedEva = player.dimension.spawnEntity(`ngtimpact:${preferred}`, {
           x: Math.floor(player.location.x) + 4,
           y: Math.floor(player.location.y),
           z: Math.floor(player.location.z) + 4
         });
       } catch {}
-      const boarded = boardEva(player, evaId);
+      const boarded = boardEva(player, preferred);
       if (boarded.ok) {
         grantEvaHotbarControls(player);
         try {
@@ -139,21 +157,26 @@ export function openAccessibilityConfigUI(player) {
     .toggle("Reduce HUD Static & Flicker", { defaultValue: Boolean(c.reduceStatic) })
     .toggle("Low-End / Aternos Performance Mode (32 blk/tick, 80 particles)", { defaultValue: Boolean(c.lowEndMode) })
     .toggle("Canonical Full-Scale EVAs (48 blk — High-End Devices Only)", { defaultValue: Boolean(c.fullScaleEvas) })
-    .toggle("Always Show Subtitles", { defaultValue: Boolean(c.subtitlesAlwaysOn) });
+    .toggle("Always Show Subtitles", { defaultValue: Boolean(c.subtitlesAlwaysOn) })
+    .toggle("Suppress Vanilla Hostile Mobs (Evangelion-Only Mode — Default ON)", { defaultValue: c.suppressVanillaHostiles !== false });
 
   form.show(player).then(res => {
     if (res.canceled) return;
-    const [flashes, shake, stat, lowEnd, fullScale, subs] = res.formValues;
+    const [flashes, shake, stat, lowEnd, fullScale, subs, suppressHostiles] = res.formValues;
     ws.config = {
       reduceFlashes: Boolean(flashes),
       reduceScreenShake: Boolean(shake),
       reduceStatic: Boolean(stat),
       lowEndMode: Boolean(lowEnd),
       fullScaleEvas: Boolean(fullScale),
-      subtitlesAlwaysOn: Boolean(subs)
+      subtitlesAlwaysOn: Boolean(subs),
+      suppressVanillaHostiles: suppressHostiles !== undefined ? Boolean(suppressHostiles) : true
     };
     saveWorldState(ws);
-    player.sendMessage("§a[CONFIG SAVED] §fAccessibility & performance preferences updated.");
+    player.sendMessage(
+      `§a[CONFIG SAVED] §fPreferences updated. Vanilla Hostile Mobs: ` +
+      `${ws.config.suppressVanillaHostiles ? "§bSUPPRESSED (Evangelion-Only)" : "§eENABLED (Normal Minecraft Mobs)"}`
+    );
   }).catch(() => {});
 }
 
@@ -212,6 +235,16 @@ export function handleDebugCommand(player, rawMessage, currentTick = 0) {
     case "board": {
       const evaId = args[1] || "eva_unit_00";
       boardEva(player, evaId);
+      return true;
+    }
+
+    case "build-hq": {
+      const res = buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 });
+      player.sendMessage(
+        res.alreadyBuilt
+          ? `§b[NERV HQ] §fAlready constructed at (${res.hqOrigin?.x}, ${res.hqOrigin?.y}, ${res.hqOrigin?.z}).`
+          : `§a[NERV HQ] §fTime-sliced build started (${res.queuedBlocks} blocks, ${res.queuedEntities} NPCs/Lilith).`
+      );
       return true;
     }
 

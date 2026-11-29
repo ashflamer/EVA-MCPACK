@@ -18,8 +18,8 @@ import {
   getPilotState,
   savePilotState
 } from "./systems/stateManager.js";
-import { tickDestructionQueue, registerRebuiltCityBlock, validateEvaCreationChamber } from "./systems/worldBuilder.js";
-import { tickPilotedEvaSecond, boardEva, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, runLclSyncCalibration } from "./systems/evaSystem.js";
+import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber } from "./systems/worldBuilder.js";
+import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, runLclSyncCalibration } from "./systems/evaSystem.js";
 import { damageActiveAngel, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
@@ -59,6 +59,66 @@ const DIRECT_WEAPONS = new Set([
   "ngtimpact:at_field_blade",
   "ngtimpact:spear_of_longinus"
 ]);
+
+/**
+ * Vanilla Minecraft hostile mobs suppressed by default (Evangelion-Only Mode: ws.config.suppressVanillaHostiles = true).
+ * Passive animals, villagers, players, and ALL `ngtimpact:*` Evangelion entities are NEVER suppressed!
+ * Players can turn this OFF anytime in `/ngtimpact:config`.
+ */
+export const VANILLA_HOSTILE_MOBS = new Set([
+  "minecraft:zombie",
+  "minecraft:zombie_villager",
+  "minecraft:zombie_villager_v2",
+  "minecraft:husk",
+  "minecraft:drowned",
+  "minecraft:skeleton",
+  "minecraft:stray",
+  "minecraft:bogged",
+  "minecraft:wither_skeleton",
+  "minecraft:creeper",
+  "minecraft:spider",
+  "minecraft:cave_spider",
+  "minecraft:enderman",
+  "minecraft:witch",
+  "minecraft:slime",
+  "minecraft:magma_cube",
+  "minecraft:phantom",
+  "minecraft:pillager",
+  "minecraft:vindicator",
+  "minecraft:evocation_illager",
+  "minecraft:ravager",
+  "minecraft:vex",
+  "minecraft:silverfish",
+  "minecraft:endermite",
+  "minecraft:breeze",
+  "minecraft:warden",
+  "minecraft:ghast",
+  "minecraft:blaze",
+  "minecraft:hoglin",
+  "minecraft:zoglin",
+  "minecraft:piglin_brute",
+  "minecraft:shulker",
+  "minecraft:guardian",
+  "minecraft:elder_guardian",
+  "minecraft:creaking"
+]);
+
+export function isVanillaHostileMob(typeId) {
+  return typeof typeId === "string" && VANILLA_HOSTILE_MOBS.has(typeId);
+}
+
+export function enforceHostileMobSuppression(entity) {
+  if (!entity || !isVanillaHostileMob(entity.typeId)) return false;
+  const ws = getWorldState();
+  if (ws.config.suppressVanillaHostiles === false) return false;
+  try {
+    if (typeof entity.remove === "function") {
+      entity.remove();
+      return true;
+    }
+  } catch {}
+  return false;
+}
 
 function registerNativeCustomCommands() {
   if (!system.beforeEvents || !system.beforeEvents.startup) return;
@@ -233,8 +293,7 @@ export function initializeThirdImpactPack() {
       if (block.typeId === "ngtimpact:magi_terminal") {
         openMagiTerminalMenu(player, openInWorldClassifiedArchive);
       } else if (block.typeId === "ngtimpact:eva_assembly_core") {
-        const v = validateEvaCreationChamber(block.location);
-        player.sendMessage(`§b[EVA CREATION CHAMBER] §f${v.message}`);
+        openEvaManufacturingMenu(player, block.location, tickCounter);
       } else if (block.typeId === "ngtimpact:lcl_tank") {
         runLclSyncCalibration(player, tickCounter);
       }
@@ -278,8 +337,17 @@ export function initializeThirdImpactPack() {
     });
   }
 
+  if (world.afterEvents.entitySpawn) {
+    world.afterEvents.entitySpawn.subscribe(ev => {
+      if (ev && ev.entity) {
+        enforceHostileMobSuppression(ev.entity);
+      }
+    });
+  }
+
   system.runInterval(() => {
     tickCounter++;
+    tickStructureBuildQueue();
     tickDestructionQueue();
 
     if (tickCounter % 20 === 0) {
@@ -290,13 +358,26 @@ export function initializeThirdImpactPack() {
         saveWorldState(ws);
       }
 
-      for (const player of world.getAllPlayers()) {
+      const allPlayers = world.getAllPlayers();
+      const primaryDim = allPlayers.length > 0 ? allPlayers[0].dimension : null;
+      tickEvaAssemblyJobsSecond(primaryDim, tickCounter);
+
+      for (const player of allPlayers) {
         tickPilotedEvaSecond(player, tickCounter);
         if (player.location && player.location.y < 48 && ws.blackoutRemainingSec === 0) {
           try {
             player.addEffect("night_vision", 20 * 14, { amplifier: 0, showParticles: false });
           } catch {}
         }
+      }
+
+      // Backup 2-second sweep for default-ON Vanilla Hostile Mob Suppression (Evangelion-Only Mode)
+      if (tickCounter % 40 === 0 && ws.config.suppressVanillaHostiles !== false && primaryDim && typeof primaryDim.getEntities === "function") {
+        try {
+          for (const ent of primaryDim.getEntities({ excludeTypes: ["minecraft:player"] })) {
+            enforceHostileMobSuppression(ent);
+          }
+        } catch {}
       }
     }
 

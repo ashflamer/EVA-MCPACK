@@ -9,7 +9,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { world, __mock, MockDimension } from "@minecraft/server";
 import { __uiMock } from "@minecraft/server-ui";
-import "../bedrock/behavior_pack/scripts/main.js";
+import {
+  isVanillaHostileMob,
+  enforceHostileMobSuppression
+} from "../bedrock/behavior_pack/scripts/main.js";
 import {
   getWorldState,
   saveWorldState,
@@ -36,7 +39,10 @@ import {
   repairEvaSubsystems,
   deployEvaDuringRecovery,
   performEvaDodge,
-  toggleEvaCameraMode
+  toggleEvaCameraMode,
+  countPlayerMaterials,
+  startEvaManufacturing,
+  tickEvaAssemblyJobsSecond
 } from "../bedrock/behavior_pack/scripts/systems/evaSystem.js";
 import {
   spawnAngelEncounter,
@@ -78,7 +84,13 @@ import {
 import {
   enqueueCityDestruction,
   tickDestructionQueue,
-  getDestructionQueueDepth
+  getDestructionQueueDepth,
+  buildAntarcticaPrologueSite,
+  buildNervHqAndTokyo2,
+  tickStructureBuildQueue,
+  validateEvaCreationChamber,
+  getPendingStructureBlockCount,
+  clearStructureBuildQueue
 } from "../bedrock/behavior_pack/scripts/systems/worldBuilder.js";
 import {
   beginInstrumentalitySequence,
@@ -98,6 +110,7 @@ import { addNpcBond, interactWithNpc, tryTriggerMonologue } from "../bedrock/beh
 function setupFreshWorld(playerCount = 2) {
   __mock.reset();
   resetWorldStateCache();
+  clearStructureBuildQueue();
   const dim = new MockDimension();
   const players = [];
   for (let i = 1; i <= playerCount; i++) {
@@ -1091,4 +1104,176 @@ test("30. Anti-Jitter Guards, Full Movement/Fighting Suite (All 5 Weapons, All 1
   ejectFromEva(p, false);
 });
 
-console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
+test("31. Survival Auto-Built Structures, Real EVA Manufacturing & Default-ON Vanilla Hostile Mob Suppression", () => {
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+
+  // --- SYSTEM 3: Vanilla Hostile Mob Suppression MUST be ON by default! ---
+  const initWs = getWorldState();
+  assert.equal(initWs.config.suppressVanillaHostiles, true, "suppressVanillaHostiles must default to TRUE!");
+  assert.equal(isVanillaHostileMob("minecraft:zombie"), true);
+  assert.equal(isVanillaHostileMob("minecraft:creeper"), true);
+  assert.equal(isVanillaHostileMob("minecraft:cow"), false);
+  assert.equal(isVanillaHostileMob("ngtimpact:sachiel"), false);
+
+  // Check Java ThirdImpactConfig.java parity too
+  const javaCfg = fs.readFileSync(path.join(process.cwd(), "java/common/src/main/java/com/ngtimpact/config/ThirdImpactConfig.java"), "utf8");
+  assert.ok(javaCfg.includes("suppressVanillaHostiles = true"), "Java ThirdImpactConfig must default suppressVanillaHostiles = true!");
+
+  // Spawning vanilla hostiles must immediately suppress them while ON
+  const z = dim.spawnEntity("minecraft:zombie", { x: 5, y: 70, z: 5 });
+  const c = dim.spawnEntity("minecraft:creeper", { x: 6, y: 70, z: 5 });
+  const sk = dim.spawnEntity("minecraft:skeleton", { x: 7, y: 70, z: 5 });
+  assert.equal(z.removed, true, "Zombie must be suppressed by default!");
+  assert.equal(c.removed, true, "Creeper must be suppressed by default!");
+  assert.equal(sk.removed, true, "Skeleton must be suppressed by default!");
+
+  // Passive mobs & Evangelion entities must NEVER be suppressed!
+  const cow = dim.spawnEntity("minecraft:cow", { x: 8, y: 70, z: 5 });
+  const angel = dim.spawnEntity("ngtimpact:sachiel", { x: 9, y: 70, z: 5 });
+  assert.equal(cow.removed, false, "Passive animals must NOT be suppressed!");
+  assert.equal(angel.removed, false, "ngtimpact:* Evangelion entities must NOT be suppressed!");
+
+  // Player toggles suppression OFF via /ngtimpact:config UI -> vanilla hostiles spawn normally!
+  __uiMock.nextFormValues = [false, false, false, false, false, true, false];
+  openAccessibilityConfigUI(p);
+  // Also verify toggling directly via ws.config matches the UI toggle
+  // (note: form.show() resolves asynchronously on the next microtask, verified below via async test!)
+  const cfgToggleForm = __uiMock.shownForms[__uiMock.shownForms.length - 1];
+  assert.equal(cfgToggleForm.kind, "ModalFormData");
+  assert.ok(cfgToggleForm.toggles.some(t => t.label.includes("Suppress Vanilla Hostile Mobs") && t.defaultValue === true),
+    "Config UI must expose Suppress Vanilla Hostile Mobs toggle defaulted to TRUE!");
+
+  const wsOff = getWorldState();
+  wsOff.config.suppressVanillaHostiles = false;
+  saveWorldState(wsOff);
+  const zAllowed = dim.spawnEntity("minecraft:zombie", { x: 10, y: 70, z: 5 });
+  assert.equal(zAllowed.removed, false, "Zombie must spawn normally when player turns suppression OFF!");
+
+  // Re-enable suppression -> active hostiles are cleaned up!
+  wsOff.config.suppressVanillaHostiles = true;
+  saveWorldState(wsOff);
+  assert.equal(enforceHostileMobSuppression(zAllowed), true, "Re-enabling suppression must clean up active hostiles!");
+
+  // --- SYSTEM 1: Auto-Built Structures (Antarctica Vault -> Second Impact -> NERV HQ + 6 NPCs + 4 Tokyo-2 Towers + Terminal Dogma + Lilith) ---
+  startAntarcticaPrologue(dim, { x: 0, y: 70, z: 0 });
+  assert.ok(getPendingStructureBlockCount() > 400, "Antarctica Vault must enqueue real enclosed lab blocks!");
+  assert.equal(getWorldState().structuresBuilt.antarctica, true);
+
+  // Trigger Second Impact -> auto-builds NERV HQ, EVA Cage Bay, 6 NERV NPCs, 4 Tokyo-2 Skyscrapers & Terminal Dogma + Lilith!
+  triggerSecondImpactTransition(p);
+  const wsAfter = getWorldState();
+  assert.equal(wsAfter.structuresBuilt.nervHq, true);
+  assert.equal(wsAfter.structuresBuilt.tokyo2, true);
+  assert.equal(wsAfter.structuresBuilt.terminalDogma, true);
+  assert.ok(wsAfter.hqOrigin, "hqOrigin must be saved in worldState!");
+
+  // Drain time-sliced build queue (verify Aternos per-tick cap <= 128 blocks/tick!)
+  let ticks = 0;
+  let maxBatch = 0;
+  while (getPendingStructureBlockCount() > 0 && ticks < 500) {
+    const placed = tickStructureBuildQueue();
+    if (placed > maxBatch) maxBatch = placed;
+    ticks++;
+  }
+  assert.equal(getPendingStructureBlockCount(), 0, "All auto-built structures must finish cleanly!");
+  assert.ok(maxBatch <= 128, `Structure builder exceeded Aternos per-tick cap: ${maxBatch}`);
+
+  // Verify key blocks placed in NERV HQ & EVA Cage Bay
+  const { x: hqX, y: hqY, z: hqZ } = wsAfter.hqOrigin;
+  assert.equal(dim.getBlock({ x: hqX, y: hqY, z: hqZ + 4 }).typeId, "ngtimpact:magi_terminal", "MAGI terminal must be placed in NERV HQ!");
+  assert.equal(dim.getBlock({ x: hqX - 3, y: hqY, z: hqZ + 4 }).typeId, "ngtimpact:lcl_tank", "LCL tank must be placed in NERV HQ!");
+  assert.equal(dim.getBlock({ x: hqX + 16, y: hqY, z: hqZ }).typeId, "ngtimpact:eva_assembly_core", "EVA Assembly Core must be placed in Cage Bay!");
+  assert.equal(dim.getBlock({ x: hqX + 16, y: hqY + 24, z: hqZ }).typeId, "minecraft:air", "EVA Cage Bay must have 24-block clear open sky above Assembly Core!");
+
+  // Verify all 6 NERV NPCs + Colossal Lilith spawned ONCE (no duplicates on second call!)
+  const expectedEntities = [
+    "ngtimpact:npc_misato", "ngtimpact:npc_ritsuko", "ngtimpact:npc_maya",
+    "ngtimpact:npc_makoto", "ngtimpact:npc_shigeru", "ngtimpact:npc_kaworu",
+    "ngtimpact:lilith"
+  ];
+  for (const entId of expectedEntities) {
+    assert.equal(dim.spawnedEntities.filter(e => e.typeId === entId).length, 1, `Expected exactly 1 ${entId} auto-spawned!`);
+  }
+  const dupCheck = buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 });
+  assert.equal(dupCheck.alreadyBuilt, true, "Re-calling buildNervHqAndTokyo2 must NOT duplicate HQ or NPCs!");
+
+  // --- SYSTEM 2: Real Survival EVA Manufacturing & Gating ---
+  const bayPos = { x: hqX + 16, y: hqY, z: hqZ };
+  const validBay = validateEvaCreationChamber(bayPos, dim);
+  assert.equal(validBay.valid, true, `Auto-built EVA Cage Bay must validate cleanly! Got: ${validBay.message}`);
+
+  // Obstructing the launch shaft must fail validation!
+  dim.getBlock({ x: bayPos.x, y: bayPos.y + 5, z: bayPos.z }).setType("minecraft:stone");
+  assert.equal(validateEvaCreationChamber(bayPos, dim).valid, false, "Obstructed EVA launch shaft must fail validation!");
+  dim.getBlock({ x: bayPos.x, y: bayPos.y + 5, z: bayPos.z }).setType("minecraft:air");
+
+  // Attempting to manufacture Unit 00 with empty inventory must fail with missing materials!
+  const failMfg = startEvaManufacturing(p, "eva_unit_00", bayPos, 510);
+  assert.equal(failMfg.ok, false);
+  assert.equal(failMfg.reason, "missing_materials");
+
+  // Grant exact Unit 00 recipe items from spec/evas.json (+ 1 extra bakelite_composite!) into player inventory!
+  const invSlots = [
+    { typeId: "ngtimpact:bakelite_composite", amount: 17 },
+    { typeId: "ngtimpact:nervsteel_ingot", amount: 12 },
+    { typeId: "ngtimpact:crystallized_lcl", amount: 4 },
+    { typeId: "ngtimpact:at_shard", amount: 6 },
+    { typeId: "ngtimpact:soul_matrix", amount: 6 },
+    { typeId: "ngtimpact:adam_sample", amount: 3 }
+  ];
+  p.inventoryComponent = {
+    container: {
+      size: invSlots.length,
+      getItem: (i) => invSlots[i],
+      setItem: (i, v) => { invSlots[i] = v; }
+    }
+  };
+  assert.equal(countPlayerMaterials(p).bakelite_composite, 17);
+
+  // Start manufacturing Unit 00 -> consumes exact recipe, leaves 1 spare bakelite_composite!
+  const startMfg = startEvaManufacturing(p, "eva_unit_00", bayPos, 520);
+  assert.equal(startMfg.ok, true, "EVA Unit 00 manufacturing must start once materials & chamber are valid!");
+  assert.equal(countPlayerMaterials(p).bakelite_composite, 1, "Manufacturing must consume exact 16 bakelite_composite, leaving 1!");
+  assert.equal(countPlayerMaterials(p).adam_sample || 0, 0, "Manufacturing must consume all 3 adam_sample!");
+
+  // Advance 30 seconds -> spawns giant ngtimpact:eva_unit_00 and unlocks Survival deployment!
+  let finished = [];
+  for (let sec = 0; sec < 30; sec++) {
+    finished = finished.concat(tickEvaAssemblyJobsSecond(dim, 520 + sec * 20));
+  }
+  assert.deepEqual(finished, ["eva_unit_00"], "EVA Unit 00 must complete assembly after 30s!");
+  assert.equal(getWorldState().evaAssembled.eva_unit_00, true);
+  assert.ok(dim.spawnedEntities.some(e => e.typeId === "ngtimpact:eva_unit_00"), "Completed EVA Unit 00 must spawn in the bay!");
+});
+
+// Async UI verification for Survival Manual Deploy gating + Config UI toggle callback!
+await (async () => {
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+
+  // 1. Config UI toggle OFF persists ws.config.suppressVanillaHostiles === false
+  __uiMock.nextFormValues = [false, false, false, false, false, true, false];
+  openAccessibilityConfigUI(p);
+  await new Promise(r => setImmediate(r));
+  assert.equal(getWorldState().config.suppressVanillaHostiles, false, "Config UI toggle OFF must persist suppressVanillaHostiles=false!");
+
+  // 2. Survival Manual Deploy BEFORE manufacturing an EVA must NOT board!
+  __uiMock.nextSelection = 2; // "Deploy / Board EVA Unit"
+  openNervOperationsHub(p, 500);
+  await new Promise(r => setImmediate(r));
+  assert.equal(getPilotState(p).pilotingEvaId, null, "Survival Manual Deploy must be gated until an EVA is manufactured!");
+
+  // 3. Once Unit 00 is assembled, Manual Deploy boards Unit 00 cleanly!
+  const ws = getWorldState();
+  ws.evaAssembled.eva_unit_00 = true;
+  saveWorldState(ws);
+  __uiMock.nextSelection = 2;
+  openNervOperationsHub(p, 600);
+  await new Promise(r => setImmediate(r));
+  assert.equal(getPilotState(p).pilotingEvaId, "eva_unit_00", "Once assembled, Survival Manual Deploy must board EVA Unit 00!");
+  passed++;
+  console.log("  [PASS] 32. Async UI Verification: Config Hostile-Mob Toggle Persistence & Survival EVA Deploy Gating");
+})();
+
+console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

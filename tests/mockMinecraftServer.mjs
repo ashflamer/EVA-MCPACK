@@ -28,9 +28,22 @@ export class MockDimension {
     };
   }
   spawnEntity(typeId, loc) {
-    const e = { typeId, location: loc };
+    const e = {
+      typeId,
+      location: loc,
+      removed: false,
+      remove: () => {
+        e.removed = true;
+        const idx = this.spawnedEntities.indexOf(e);
+        if (idx >= 0) this.spawnedEntities.splice(idx, 1);
+      }
+    };
     this.spawnedEntities.push(e);
+    world.afterEvents.entitySpawn.fire({ entity: e });
     return e;
+  }
+  getEntities() {
+    return [...this.spawnedEntities];
   }
 }
 
@@ -87,6 +100,7 @@ export const world = {
     playerSpawn: makeEvent(),
     playerLeave: makeEvent(),
     itemUse: makeEvent(),
+    entitySpawn: makeEvent(),
     playerInteractWithBlock: makeEvent(),
     playerInteractWithEntity: makeEvent(),
     playerPlaceBlock: makeEvent()

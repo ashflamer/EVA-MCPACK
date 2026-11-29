@@ -43,7 +43,15 @@ export function defaultWorldState() {
     atProjectorsPowered: 0,
     watchtowersBuilt: 0,
     nervHqPowered: false,
+    structuresBuilt: {
+      antarctica: false,
+      nervHq: false,
+      tokyo2: false,
+      terminalDogma: false
+    },
+    hqOrigin: null,
     evaAssembled: { eva_unit_00: false, eva_unit_01: false, eva_unit_02: false },
+    evaAssemblyJobs: {},
     evaArmorIntegrity: { eva_unit_00: 100, eva_unit_01: 100, eva_unit_02: 100 },
     evaCondition: {
       eva_unit_00: defaultEvaSubsystemCondition(),
@@ -104,7 +112,8 @@ export function defaultWorldState() {
       reduceStatic: false,
       lowEndMode: false,
       fullScaleEvas: true,
-      subtitlesAlwaysOn: true
+      subtitlesAlwaysOn: true,
+      suppressVanillaHostiles: true
     }
   };
 }
@@ -167,6 +176,8 @@ function mergeWorldState(rawObj) {
   const merged = { ...def, ...(rawObj || {}) };
   merged.recovery = { ...def.recovery, ...(rawObj?.recovery || {}) };
   merged.config = { ...def.config, ...(rawObj?.config || {}) };
+  merged.structuresBuilt = { ...def.structuresBuilt, ...(rawObj?.structuresBuilt || {}) };
+  merged.evaAssemblyJobs = { ...(rawObj?.evaAssemblyJobs || {}) };
   merged.behavioralFlags = { ...def.behavioralFlags, ...(rawObj?.behavioralFlags || {}) };
   merged.evaCondition = {
     eva_unit_00: { ...defaultEvaSubsystemCondition(), ...(rawObj?.evaCondition?.eva_unit_00 || {}) },
