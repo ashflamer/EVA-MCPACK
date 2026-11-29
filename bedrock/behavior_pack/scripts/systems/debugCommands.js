@@ -18,8 +18,8 @@ import { triggerCutscene } from "./cutsceneSystem.js";
 import { spawnAngelEncounter, neutralizeAngelAtField, damageActiveAngel, applyAngel9Choice } from "./angelSystem.js";
 import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice } from "./storySystem.js";
 import { beginInstrumentalitySequence, resolveEnding, openInWorldClassifiedArchive } from "./lclRealmSystem.js";
-import { boardEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery, openEvaManufacturingMenu } from "./evaSystem.js";
-import { buildNervHqAndTokyo2 } from "./worldBuilder.js";
+import { boardEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery, openEvaManufacturingMenu, toggleEvaCameraMode } from "./evaSystem.js";
+import { buildNervHqAndTokyo2, findGroundY } from "./worldBuilder.js";
 import { computeCombatReadiness, ritsukoPreBattleBriefing } from "./tacticalAdvisor.js";
 import { SPEC } from "../data/specData.js";
 
@@ -116,11 +116,10 @@ export function openNervOperationsHub(player, currentTick = 0) {
       const preferred = (ps.isLilithPilot && ws.evaAssembled.eva_unit_01) ? "eva_unit_01" : assembledIds[0];
       let spawnedEva = null;
       try {
-        spawnedEva = player.dimension.spawnEntity(`ngtimpact:${preferred}`, {
-          x: Math.floor(player.location.x) + 4,
-          y: Math.floor(player.location.y),
-          z: Math.floor(player.location.z) + 4
-        });
+        const sx = Math.floor(player.location.x) + 4;
+        const sz = Math.floor(player.location.z) + 4;
+        const sy = findGroundY(player.dimension, sx, sz, player.location.y);
+        spawnedEva = player.dimension.spawnEntity(`ngtimpact:${preferred}`, { x: sx, y: sy, z: sz });
       } catch {}
       const boarded = boardEva(player, preferred);
       if (boarded.ok) {
@@ -234,17 +233,62 @@ export function handleDebugCommand(player, rawMessage, currentTick = 0) {
 
     case "board": {
       const evaId = args[1] || "eva_unit_00";
-      boardEva(player, evaId);
+      let spawnedEva = null;
+      try {
+        const sx = Math.floor(player.location?.x ?? 0) + 4;
+        const sz = Math.floor(player.location?.z ?? 0) + 4;
+        const sy = findGroundY(player.dimension, sx, sz, player.location?.y ?? 70);
+        spawnedEva = player.dimension && player.dimension.spawnEntity(`ngtimpact:${evaId}`, { x: sx, y: sy, z: sz });
+      } catch {}
+      const boarded = boardEva(player, evaId);
+      if (boarded.ok) {
+        grantEvaHotbarControls(player);
+        try {
+          const rideable = spawnedEva && typeof spawnedEva.getComponent === "function" ? spawnedEva.getComponent("minecraft:rideable") : null;
+          if (rideable && typeof rideable.addRider === "function") rideable.addRider(player);
+        } catch {}
+      }
       return true;
     }
 
-    case "build-hq": {
-      const res = buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 });
+    case "camera": {
+      toggleEvaCameraMode(player);
+      return true;
+    }
+
+    case "build-hq":
+    case "build-world": {
+      const force = sub === "build-world";
+      const res = buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 }, force);
       player.sendMessage(
         res.alreadyBuilt
-          ? `§b[NERV HQ] §fAlready constructed at (${res.hqOrigin?.x}, ${res.hqOrigin?.y}, ${res.hqOrigin?.z}).`
-          : `§a[NERV HQ] §fTime-sliced build started (${res.queuedBlocks} blocks, ${res.queuedEntities} NPCs/Lilith).`
+          ? `§b[CUSTOM TOKYO-2 MAP] §fAlready built at HQ (${res.hqOrigin?.x}, ${res.hqOrigin?.y}, ${res.hqOrigin?.z}). Run §e/ngtimpact:cmd build-world§f to rebuild, or §e/ngtimpact:cmd tp hq|bay|dogma|volcano§f!`
+          : `§a[CUSTOM TOKYO-2 MAP] §fTerraforming Geofront Basin, NERV Mega-Pyramid, 56-Blk EVA Cage, 6 Skyscrapers, Mt. Hakone Volcano & 60-Blk Terminal Dogma (${res.queuedFills || 0} fill volumes, ${res.queuedBlocks} machines/blocks, ${res.queuedEntities} NPCs/Lilith/Heli)!`
       );
+      return true;
+    }
+
+    case "tp": {
+      const dest = (args[1] || "hq").toLowerCase();
+      const mapCoords = {
+        hq: ws.hqOrigin,
+        bay: ws.evaBayOrigin || (ws.hqOrigin ? { x: ws.hqOrigin.x + 30, y: ws.hqOrigin.y, z: ws.hqOrigin.z } : null),
+        dogma: ws.terminalDogmaOrigin || (ws.hqOrigin ? { x: ws.hqOrigin.x - 8, y: Math.max(-52, ws.hqOrigin.y - 62), z: ws.hqOrigin.z - 2 } : null),
+        volcano: ws.volcanoOrigin || (ws.hqOrigin ? { x: ws.hqOrigin.x - 58, y: ws.hqOrigin.y + 43, z: ws.hqOrigin.z + 52 } : null)
+      };
+      const target = mapCoords[dest];
+      if (!target) {
+        player.sendMessage("§c[MAP] §fBuild the Custom Tokyo-2 World first via §e/ngtimpact:cmd build-world§f (or trigger Second Impact)!");
+        return true;
+      }
+      try {
+        if (typeof player.teleport === "function") {
+          player.teleport({ x: target.x, y: target.y + 1, z: target.z });
+        } else {
+          player.runCommand(`tp @s ${target.x} ${target.y + 1} ${target.z}`);
+        }
+      } catch {}
+      player.sendMessage(`§b[NERV TRANSIT] §fArrived at §e${dest.toUpperCase()}§f (${target.x}, ${target.y}, ${target.z}).`);
       return true;
     }
 
@@ -256,7 +300,7 @@ export function handleDebugCommand(player, rawMessage, currentTick = 0) {
 
     case "trigger-ending": {
       const key = (args[1] || "a").toLowerCase();
-      if (key === "void") beginInstrumentalitySequence(currentTick);
+      if (key === "void") beginInstrumentalitySequence(currentTick, { autoPromptUI: true });
       else if (key === "a") resolveEnding("true_end", currentTick);
       else if (key === "b") resolveEnding("instrumentality", currentTick);
       else if (key === "c") resolveEnding("third_impact", currentTick);

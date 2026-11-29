@@ -41,6 +41,10 @@
         "value": 128,
         "max": 128
       },
+      "minecraft:can_fly": {},
+      "minecraft:flying_speed": {
+        "value": 0.45
+      },
       "minecraft:movement.fly": {},
       "minecraft:navigation.fly": {
         "can_path_over_water": true,
@@ -49,12 +53,17 @@
       "minecraft:behavior.float": {
         "priority": 0
       },
+      "minecraft:boss": {
+        "should_darken_sky": false,
+        "hud_range": 180,
+        "name": "Mass-Production S2-Engine EVA (SEELE)"
+      },
       "minecraft:attack": {
         "damage": 16
       },
       "minecraft:behavior.nearest_attackable_target": {
         "priority": 1,
-        "within_radius": 128.0,
+        "within_radius": 160.0,
         "entity_types": [
           {
             "filters": {
@@ -62,7 +71,7 @@
               "subject": "other",
               "value": "eva"
             },
-            "max_dist": 128
+            "max_dist": 160
           },
           {
             "filters": {
@@ -70,14 +79,15 @@
               "subject": "other",
               "value": "player"
             },
-            "max_dist": 128
+            "max_dist": 160
           }
         ]
       },
-      "minecraft:behavior.melee_attack": {
+      "minecraft:behavior.melee_box_attack": {
         "priority": 2,
-        "speed_multiplier": 1.15,
-        "track_target": true
+        "speed_multiplier": 1.25,
+        "track_target": true,
+        "reach_multiplier": 2.4
       },
       "minecraft:behavior.random_stroll": {
         "priority": 4,

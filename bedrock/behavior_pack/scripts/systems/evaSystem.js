@@ -19,7 +19,7 @@ import {
 } from "./stateManager.js";
 import { playSoundSafe, playReactiveEvaHum, broadcastRadioTransmission } from "./audioSystem.js";
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
-import { getActiveEncounter, neutralizeAngelAtField, damageActiveAngel, resumePreservedEncounterFromRecovery } from "./angelSystem.js";
+import { getActiveEncounter, neutralizeAngelAtField, damageActiveAngel, resumePreservedEncounterFromRecovery, formatAngelBossBar } from "./angelSystem.js";
 import { computeCombatReadiness, deliverDialogue, ritsukoCriticalDamageWarning } from "./tacticalAdvisor.js";
 import { validateEvaCreationChamber } from "./worldBuilder.js";
 
@@ -390,11 +390,14 @@ export function tickPilotedEvaSecond(player, tickCount) {
   const crackStr = ps.traumaTier > 0 ? ` §c[${"▓".repeat(ps.traumaTier)}]` : "";
   const colorPrefix = unitSpec && unitSpec.id === "eva_unit_00" ? "§9" : (unitSpec && unitSpec.id === "eva_unit_02" ? "§c" : "§b");
 
+  const activeEnc = getActiveEncounter();
+  const bossSuffix = activeEnc && activeEnc.hp > 0 ? ` §8| ${formatAngelBossBar(activeEnc)}` : "";
+
   if (ws.blackoutRemainingSec > 0 && !(ps.isLilithPilot && ps.pilotingEvaId === "eva_unit_01")) {
     player.onScreenDisplay.setActionBar("§8[HUD OFFLINE — BLACKOUT ACTIVE — USE ILLUMINATION FLARES]");
   } else {
     player.onScreenDisplay.setActionBar(
-      `${colorPrefix}[${unitCode}] §fSYNC:${ps.syncRate}% §8| ${powerStr} §8| ${atStr} §8| §fCITY:${ws.cityIntegrity}%${crackStr}`
+      `${colorPrefix}[${unitCode}] §fSYNC:${ps.syncRate}% §8| ${powerStr} §8| ${atStr} §8| §fCITY:${ws.cityIntegrity}%${crackStr}${bossSuffix}`
     );
   }
 
@@ -452,7 +455,7 @@ export function runLclSyncCalibration(player, currentTick) {
 /**
  * Handles Bedrock EVA Hotbar Control Items (honest platform design — no fake button remaps).
  */
-export function handleEvaControlItem(player, itemId, currentTick) {
+export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstrumentality = null) {
   const ps = getPilotState(player);
   if (!ps.pilotingEvaId) {
     player.sendMessage("§7Board an EVA unit first to use Cockpit Control Modules.");
@@ -477,6 +480,9 @@ export function handleEvaControlItem(player, itemId, currentTick) {
       if (enc) {
         const res = damageActiveAngel(player, totalDmg, ps.equippedWeapon, player.dimension, currentTick);
         player.sendMessage(`§b[PRIMARY STRIKE] §f${ps.equippedWeapon} hit ${enc.spec.name} for §e${totalDmg} DMG§f${res.remainingHp !== undefined ? ` (${res.remainingHp}/${enc.maxHp} HP)` : ""}!`);
+        if (res && res.triggerInstrumentality && typeof onTriggerInstrumentality === "function") {
+          onTriggerInstrumentality(currentTick);
+        }
       } else {
         player.sendMessage(`§b[PRIMARY STRIKE] §fExecuted ${ps.equippedWeapon} combo (§e${totalDmg} DMG§f).`);
       }
@@ -506,6 +512,9 @@ export function handleEvaControlItem(player, itemId, currentTick) {
         neutralizeAngelAtField(player, "N");
         const res = damageActiveAngel(player, shotDmg, "positron_rifle", player.dimension, currentTick);
         player.sendMessage(`§b[POSITRON RIFLE] §fFocused beam fired at ${enc.spec.name} (§e${shotDmg} DMG§f${res.remainingHp !== undefined ? `, ${res.remainingHp}/${enc.maxHp} HP` : ""})!`);
+        if (res && res.triggerInstrumentality && typeof onTriggerInstrumentality === "function") {
+          onTriggerInstrumentality(currentTick);
+        }
       } else {
         player.sendMessage("§b[POSITRON RIFLE] §fCapacitors charged — awaiting Pattern Blue target lock.");
       }
@@ -613,17 +622,21 @@ export function grantEvaHotbarControls(player) {
 export function handleDirectWeaponUse(player, itemId, currentTick) {
   const weaponKey = itemId.replace("ngtimpact:", "");
   const weaponSpecMap = {
-    progressive_knife: { label: "Progressive Knife (PKN-01C)", baseDmg: 24, range: 8, sfx: "ngtimpact.sfx.prog_knife_extend", breaksAt: true },
-    pallet_rifle:      { label: "NERV Pallet Rifle",          baseDmg: 18, range: 26, sfx: "ngtimpact.sfx.pallet_rifle_fire", breaksAt: false },
-    positron_rifle:    { label: "Positron Sniper Rifle",      baseDmg: 68, range: 48, sfx: "ngtimpact.sfx.positron_charge", breaksAt: true },
-    at_field_blade:    { label: "A.T. Field Energy Blade",    baseDmg: 42, range: 10, sfx: "ngtimpact.sfx.at_field_deploy", breaksAt: true },
-    spear_of_longinus: { label: "Spear of Longinus",          baseDmg: 999, range: 40, sfx: "ngtimpact.sfx.at_field_shatter", breaksAt: true }
+    progressive_knife: { label: "Progressive Knife (PKN-01C)", baseDmg: 24, range: 8,  sfx: "ngtimpact.sfx.prog_knife_extend", breaksAt: true,  evaOnly: false },
+    pallet_rifle:      { label: "NERV Pallet Rifle",          baseDmg: 18, range: 26, sfx: "ngtimpact.sfx.pallet_rifle_fire", breaksAt: false, evaOnly: true },
+    positron_rifle:    { label: "Positron Sniper Rifle",      baseDmg: 68, range: 48, sfx: "ngtimpact.sfx.positron_charge",   breaksAt: true,  evaOnly: true },
+    at_field_blade:    { label: "A.T. Field Energy Blade",    baseDmg: 42, range: 10, sfx: "ngtimpact.sfx.at_field_deploy",   breaksAt: true,  evaOnly: true },
+    spear_of_longinus: { label: "Spear of Longinus",          baseDmg: 999, range: 40, sfx: "ngtimpact.sfx.at_field_shatter", breaksAt: true,  evaOnly: true }
   };
   const spec = weaponSpecMap[weaponKey];
   if (!spec) return { ok: false, reason: "unknown_weapon" };
 
   const ps = getPilotState(player);
   const inEva = Boolean(ps.pilotingEvaId);
+  if (spec.evaOnly && !inEva) {
+    player.sendMessage(`§c[EVA REQUIRED] §f${spec.label} is an EVA-scale weapon! Board an Evangelion Entry Plug first to wield it.`);
+    return { ok: false, reason: "requires_eva", weapon: weaponKey };
+  }
   if (inEva && ps.equippedWeapon !== weaponKey) {
     ps.equippedWeapon = weaponKey;
     savePilotState(player, ps);

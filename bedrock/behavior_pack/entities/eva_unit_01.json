@@ -63,7 +63,7 @@
         "family_types": [
           "player"
         ],
-        "interact_text": "Board Giant EVA Cockpit (360\u00b0 Panoramic View)",
+        "interact_text": "Enter EVA Entry Plug (1st-Person POV)",
         "seats": [
           {
             "position": [
@@ -75,6 +75,10 @@
             "lock_rider_rotation": 180
           }
         ]
+      },
+      "minecraft:nameable": {
+        "always_show": true,
+        "allow_name_tag_renaming": false
       }
     }
   }
