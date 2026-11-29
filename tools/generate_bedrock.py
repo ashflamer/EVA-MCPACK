@@ -481,8 +481,7 @@ def main():
             comps["minecraft:behavior.melee_box_attack"] = {
                 "priority": 2,
                 "speed_multiplier": 1.25,
-                "track_target": True,
-                "reach_multiplier": 2.4
+                "track_target": True
             }
             comps["minecraft:behavior.random_stroll"] = {"priority": 4, "speed_multiplier": 0.8}
         if is_npc:
