@@ -59,150 +59,187 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
                    winged: bool = False, replica_spear: bool = False,
                    with_cable: bool = True, scale: float = 1.65):
     geo_id = f"geometry.ngtimpact.{unit_id}"
-    m = VoxelModelBuilder(geo_id, tex_w=256, tex_h=256, vis_w=20, vis_h=24, vis_y=12)
+    m = VoxelModelBuilder(geo_id, tex_w=512, tex_h=512, vis_w=20, vis_h=24, vis_y=12)
     s = scale
 
-    # Predatory gaunt forward-hunched Evangelion anatomy (wasp-waist -> jagged armored thorax -> towering blade pylons!)
+    # RAZOR-SHARP ANIME EVANGELION ANATOMY:
+    # Multi-plane angled V-tapered chest wedges, razor wasp-waist, blade pylons, wedge skull, pointed knee blades & splayed claws!
     m.bone("root", pivot=(0, 0, 0))
-    m.bone("pelvis", "root", pivot=(0, 28 * s, 0))
-    # Narrow angled pelvis + sharp waist restraint plates
-    m.cube("pelvis", (-4.4 * s, 25 * s, -3.2 * s), (8.8 * s, 4.5 * s, 6.4 * s), secondary, "armor", accent=accent, trim=trim)
-    m.cube("pelvis", (-2.6 * s, 23 * s, -3.8 * s), (5.2 * s, 5.2 * s, 2 * s), primary, "armor_stripe", accent=accent, trim=trim)
-    m.cube("pelvis", (-5.4 * s, 24.5 * s, -2.8 * s), (1.8 * s, 4.2 * s, 5.6 * s), primary, "armor", accent=accent, rotation=(0, 0, 14), pivot=(-4.4 * s, 28 * s, 0))
-    m.cube("pelvis", (3.6 * s, 24.5 * s, -2.8 * s), (1.8 * s, 4.2 * s, 5.6 * s), primary, "armor", accent=accent, rotation=(0, 0, -14), pivot=(4.4 * s, 28 * s, 0))
+    m.bone("pelvis", "root", pivot=(0, 29 * s, 0))
+    # Narrow angular V-tapered pelvis + sharp angled hip-blade skirts
+    m.cube("pelvis", (-3.8 * s, 26 * s, -2.8 * s), (7.6 * s, 4.2 * s, 5.6 * s), secondary, "armor", accent=accent, trim=trim)
+    m.cube("pelvis", (-2.2 * s, 22.8 * s, -3.7 * s), (4.4 * s, 6.0 * s, 2.2 * s), primary, "armor_stripe", accent=accent, trim=trim, rotation=(-12, 0, 0), pivot=(0, 28 * s, -3 * s))
+    m.cube("pelvis", (-5.2 * s, 24.2 * s, -2.6 * s), (1.6 * s, 5.2 * s, 5.2 * s), primary, "armor", accent=accent, rotation=(6, 0, 22), pivot=(-4.0 * s, 29 * s, 0))
+    m.cube("pelvis", (3.6 * s, 24.2 * s, -2.6 * s), (1.6 * s, 5.2 * s, 5.2 * s), primary, "armor", accent=accent, rotation=(6, 0, -22), pivot=(4.0 * s, 29 * s, 0))
 
-    # Forward-hunched gaunt segmented wasp-waist -> broad predatory armored thorax!
-    m.bone("torso", "pelvis", pivot=(0, 29.5 * s, 0), rotation=(10 if head_style != "mp" else 14, 0, 0))
-    m.cube("torso", (-3.1 * s, 29.5 * s, -2.5 * s), (6.2 * s, 6.5 * s, 5 * s), secondary, "flesh_blood" if head_style == "mp" else "ribs", accent=accent, trim=trim)
-    m.cube("torso", (-4.2 * s, 35.5 * s, -3.2 * s), (8.4 * s, 5 * s, 6.4 * s), primary, "ribs", accent=accent, trim=trim)
-    # Broad angular hunched upper thorax + armored chest sternum
-    m.cube("torso", (-7.4 * s, 40 * s, -4.8 * s), (14.8 * s, 9.5 * s, 9.4 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim)
-    m.cube("torso", (-5.8 * s, 41.2 * s, -5.8 * s), (11.6 * s, 6.8 * s, 2 * s), secondary if head_style != "mp" else "#DDD8D8",
-           "ribs" if head_style == "mp" else "armor", accent=accent, trim=trim, front_emblem="chest_v" if head_style != "mp" else None, eye_color=eye)
+    # Forward-hunched razor-thin segmented wasp-waist -> ANGLED MULTI-PLANE V-SHAPED THORAX!
+    m.bone("torso", "pelvis", pivot=(0, 30 * s, 0), rotation=(12 if head_style != "mp" else 15, 0, 0))
+    # 3 stepped tapering rib-restraint rings narrowing sharply toward the waist
+    m.cube("torso", (-2.5 * s, 29.8 * s, -2.1 * s), (5.0 * s, 4.2 * s, 4.2 * s), secondary, "flesh_blood" if head_style == "mp" else "ribs", accent=accent, trim=trim)
+    m.cube("torso", (-3.2 * s, 33.6 * s, -2.6 * s), (6.4 * s, 3.6 * s, 5.2 * s), primary, "ribs", accent=accent, trim=trim, rotation=(4, 0, 0), pivot=(0, 35 * s, 0))
+    m.cube("torso", (-4.1 * s, 36.8 * s, -3.1 * s), (8.2 * s, 3.6 * s, 6.2 * s), secondary, "ribs", accent=accent, trim=trim, rotation=(6, 0, 0), pivot=(0, 38 * s, 0))
+    # Core inner thorax spine + ANGLED SWEPT LEFT/RIGHT PECTORAL ARMOR WEDGES (breaks boxiness completely!)
+    m.cube("torso", (-5.6 * s, 40 * s, -4.0 * s), (11.2 * s, 9.5 * s, 8.2 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim)
+    m.cube("torso", (0.2 * s, 40.2 * s, -5.8 * s), (7.6 * s, 8.4 * s, 4.4 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim,
+           rotation=(-10, 18, -12), pivot=(0, 44 * s, -4 * s))
+    m.cube("torso", (-7.8 * s, 40.2 * s, -5.8 * s), (7.6 * s, 8.4 * s, 4.4 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim,
+           rotation=(-10, -18, 12), pivot=(0, 44 * s, -4 * s))
+    # Sharp projecting V-chevron sternum keel plate
+    m.cube("torso", (-4.6 * s, 41.2 * s, -6.4 * s), (9.2 * s, 6.4 * s, 2.0 * s), secondary if head_style != "mp" else "#DDD8D8",
+           "ribs" if head_style == "mp" else "armor", accent=accent, trim=trim, front_emblem="chest_v" if head_style != "mp" else None, eye_color=eye,
+           rotation=(-14, 0, 0), pivot=(0, 44 * s, -5 * s))
     if head_style == "mp":
-        # Exposed bloody skeletal rib arcs + glowing crimson S2 Engine core in MP-EVA chest!
-        m.cube("torso", (-2.6 * s, 42.5 * s, -6.3 * s), (5.2 * s, 5.2 * s, 1.6 * s), "#CC0A18", "core", accent="#FF5533")
-        for ry in (36.5, 38.8):
-            m.cube("torso", (-4.8 * s, ry * s, -3.6 * s), (9.6 * s, 1.1 * s, 1.2 * s), "#E8E2DA", "bone")
-    # Hunched Entry Plug spine collar & razor vertebrae dorsal fins jutting out back!
-    m.cube("torso", (-4.6 * s, 48 * s, -0.5 * s), (9.2 * s, 4.2 * s, 7.2 * s), secondary, "armor_vent", accent=accent, trim=trim, rotation=(18, 0, 0), pivot=(0, 48.5 * s, 2 * s))
-    for i, vy in enumerate([46.5, 42.5, 38.5, 34.5]):
-        m.cube("torso", (-1.3 * s, vy * s, 4.4 * s), (2.6 * s, 3.0 * s, 3.8 * s), accent if i == 0 else primary, "armor", trim=trim, rotation=(-18, 0, 0), pivot=(0, vy * s, 4.5 * s))
+        # Exposed bloody skeletal ribcage + blazing crimson S2 Engine core
+        m.cube("torso", (-2.4 * s, 42.5 * s, -6.9 * s), (4.8 * s, 4.8 * s, 1.6 * s), "#CC0A18", "core", accent="#FF5533")
+        for ry in (35.5, 37.8, 40.0):
+            m.cube("torso", (-4.4 * s, ry * s, -3.7 * s), (8.8 * s, 1.0 * s, 1.2 * s), "#E8E2DA", "bone")
+    # Sharp swept-back clavicle blades & jagged dorsal spine vertebrae fins!
+    m.cube("torso", (-4.4 * s, 48.2 * s, -0.5 * s), (8.8 * s, 4.0 * s, 7.6 * s), secondary, "armor_vent", accent=accent, trim=trim, rotation=(24, 0, 0), pivot=(0, 48.5 * s, 2 * s))
+    for i, vy in enumerate([47.0, 43.2, 39.4, 35.6, 32.0]):
+        m.cube("torso", (-1.0 * s, vy * s, 4.2 * s), (2.0 * s, 2.6 * s, 4.4 * s), accent if i == 0 else primary, "armor", trim=trim, rotation=(-30, 0, 0), pivot=(0, vy * s, 4.2 * s))
 
-    # TOWERING RAZOR-BLADE SHOULDER PYLONS (jutting dramatically high above the hunched head!)
-    for side, sx, rotz in [("l", 1, -10), ("r", -1, 10)]:
+    # NEEDLE-SHARP 3-STAGE TAPERED BLADE SHOULDER PYLONS (classic jagged Evangelion silhouette!)
+    for side, sx, rotz in [("l", 1, -13), ("r", -1, 13)]:
         pname = f"shoulder_pylon_{side}"
-        m.bone(pname, "torso", pivot=(sx * 9.2 * s, 47.5 * s, 0), rotation=(4, 0, rotz))
-        ox = (7.8 * s) if sx > 0 else (-11.6 * s)
-        m.cube(pname, (ox, 43.5 * s, -4.2 * s), (3.8 * s, 18.5 * s, 8.2 * s), primary, "armor", accent=accent, trim=trim, side_emblem=numeral, eye_color=eye)
-        # Sharp swept-back blade fin cap atop pylon
-        ox2 = (8.3 * s) if sx > 0 else (-11.1 * s)
-        m.cube(pname, (ox2, 61.5 * s, -3.4 * s), (2.8 * s, 5 * s, 6.2 * s), accent, "armor_vent", trim=trim, rotation=(-20, 0, 0), pivot=(sx * 9.6 * s, 61.5 * s, 0))
+        m.bone(pname, "torso", pivot=(sx * 8.6 * s, 47.5 * s, 0), rotation=(6, sx * -10, rotz))
+        ox = (7.2 * s) if sx > 0 else (-10.6 * s)
+        # Lower armored pylon housing
+        m.cube(pname, (ox, 43.0 * s, -4.4 * s), (3.4 * s, 11.5 * s, 8.6 * s), primary, "armor", accent=accent, trim=trim, side_emblem=numeral, eye_color=eye)
+        # Mid tapered blade section angling sharply upward & backward
+        ox2 = (7.5 * s) if sx > 0 else (-10.3 * s)
+        m.cube(pname, (ox2, 54.0 * s, -3.6 * s), (2.8 * s, 9.0 * s, 6.4 * s), primary, "armor_stripe", accent=accent, trim=trim,
+               rotation=(-16, 0, 0), pivot=(sx * 8.8 * s, 54.5 * s, 0))
+        # Razor knife-tip crest blade jutting high above the skull!
+        ox3 = (7.9 * s) if sx > 0 else (-9.9 * s)
+        m.cube(pname, (ox3, 62.0 * s, -1.8 * s), (2.0 * s, 6.8 * s, 3.8 * s), accent, "armor_vent", trim=trim,
+               rotation=(-28, 0, 0), pivot=(sx * 8.8 * s, 62.0 * s, 0))
 
-    # HUNCHED PREDATORY NECK & TERRIFYING ANIME HEAD PER UNIT
-    m.bone("head_cockpit", "torso", pivot=(0, 49.5 * s, -2.5 * s), rotation=(-8, 0, 0))
-    m.cube("head_cockpit", (-2.0 * s, 48.5 * s, -3.5 * s), (4.0 * s, 4.5 * s, 5.2 * s), secondary, "ribs", trim=trim)
+    # HUNCHED PREDATORY NECK & RAZOR-ANGULAR WEDGE ANIME SKULL PER UNIT!
+    m.bone("head_cockpit", "torso", pivot=(0, 49.5 * s, -2.5 * s), rotation=(-10, 0, 0))
+    m.cube("head_cockpit", (-1.7 * s, 48.5 * s, -3.4 * s), (3.4 * s, 4.8 * s, 4.8 * s), secondary, "ribs", trim=trim)
     if head_style == "eva01":
-        # Unit 01: gaunt angular demon-helm, furious glowing yellow slit eyes, long jagged horn, parted fanged Berserk jaw!
-        m.cube("head_cockpit", (-3.3 * s, 52.5 * s, -7.2 * s), (6.6 * s, 6.2 * s, 10.8 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva01_face", eye_color=eye)
-        # Long razor swept forehead horn
-        m.cube("head_cockpit", (-0.9 * s, 57.5 * s, -7.8 * s), (1.8 * s, 6.5 * s, 2.4 * s), accent, "armor", trim=trim, rotation=(-28, 0, 0), pivot=(0, 57.5 * s, -6.5 * s))
-        m.cube("head_cockpit", (-0.5 * s, 63 * s, -10 * s), (1.0 * s, 5.2 * s, 1.4 * s), "#C8FFCF", "armor", trim=trim, rotation=(-35, 0, 0), pivot=(0, 63 * s, -9 * s))
-        # Swept demonic cheek-crest fins
-        m.cube("head_cockpit", (3.0 * s, 53 * s, -3 * s), (1.1 * s, 5.2 * s, 7.8 * s), primary, "armor_stripe", accent=accent, rotation=(18, 10, 0), pivot=(3.3 * s, 55 * s, -1 * s))
-        m.cube("head_cockpit", (-4.1 * s, 53 * s, -3 * s), (1.1 * s, 5.2 * s, 7.8 * s), primary, "armor_stripe", accent=accent, rotation=(18, -10, 0), pivot=(-3.3 * s, 55 * s, -1 * s))
-        # Hinged Berserk Jaw cracked slightly open exposing white metallic fangs!
-        m.bone("jaw", "head_cockpit", pivot=(0, 52.4 * s, -2 * s), rotation=(15, 0, 0))
-        m.cube("jaw", (-2.7 * s, 50.0 * s, -7.4 * s), (5.4 * s, 2.4 * s, 7.0 * s), primary, "armor", accent=accent, front_emblem="eva_teeth")
+        # Unit 01: razor-narrow angled wedge snout, fierce glowing yellow slit eyes, swept cheekbone blades, 3-tier curved horn & parted fanged Berserk jaw!
+        m.cube("head_cockpit", (-2.8 * s, 52.6 * s, -7.8 * s), (5.6 * s, 5.4 * s, 11.4 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva01_face", eye_color=eye)
+        # Sharp tapered crown wedge sloping backward
+        m.cube("head_cockpit", (-2.2 * s, 57.4 * s, -6.8 * s), (4.4 * s, 2.2 * s, 10.6 * s), primary, "armor", accent=accent, rotation=(-14, 0, 0), pivot=(0, 57.5 * s, -3 * s))
+        # Overhanging angry angled brow-visor hood
+        m.cube("head_cockpit", (-3.1 * s, 56.2 * s, -8.8 * s), (6.2 * s, 1.4 * s, 3.4 * s), accent, "armor", trim=trim, rotation=(18, 0, 0), pivot=(0, 56.5 * s, -7 * s))
+        # 3-tier curved razor forehead horn!
+        m.cube("head_cockpit", (-0.8 * s, 57.6 * s, -8.4 * s), (1.6 * s, 5.6 * s, 2.2 * s), accent, "armor", trim=trim, rotation=(-26, 0, 0), pivot=(0, 57.6 * s, -7.2 * s))
+        m.cube("head_cockpit", (-0.55 * s, 62.6 * s, -10.6 * s), (1.1 * s, 4.8 * s, 1.5 * s), "#C8FFCF", "armor", trim=trim, rotation=(-36, 0, 0), pivot=(0, 62.6 * s, -9.6 * s))
+        m.cube("head_cockpit", (-0.35 * s, 66.8 * s, -13.0 * s), (0.7 * s, 3.4 * s, 1.0 * s), "#EEFFF2", "plasma", trim=trim, rotation=(-44, 0, 0), pivot=(0, 66.8 * s, -12.2 * s))
+        # Razor swept-back cheekbone blades (dramatic triangular anime face silhouette!)
+        m.cube("head_cockpit", (2.6 * s, 52.8 * s, -4.5 * s), (1.0 * s, 4.6 * s, 9.2 * s), primary, "armor_stripe", accent=accent, rotation=(22, 18, -8), pivot=(2.8 * s, 54.5 * s, -2 * s))
+        m.cube("head_cockpit", (-3.6 * s, 52.8 * s, -4.5 * s), (1.0 * s, 4.6 * s, 9.2 * s), primary, "armor_stripe", accent=accent, rotation=(22, -18, 8), pivot=(-2.8 * s, 54.5 * s, -2 * s))
+        # Narrow angular hinged Berserk Jaw cracked open showing razor fangs!
+        m.bone("jaw", "head_cockpit", pivot=(0, 52.4 * s, -2 * s), rotation=(16, 0, 0))
+        m.cube("jaw", (-2.2 * s, 50.0 * s, -8.2 * s), (4.4 * s, 2.3 * s, 7.6 * s), primary, "armor", accent=accent, front_emblem="eva_teeth")
     elif head_style == "eva00":
-        # Unit 00: stark scarred prototype helm, unblinking cyclops lens, heavy sensor crest
-        m.cube("head_cockpit", (-3.5 * s, 52 * s, -6.4 * s), (7.0 * s, 7.0 * s, 10 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva00_face", eye_color=eye)
-        m.cube("head_cockpit", (-1.4 * s, 58.5 * s, -5 * s), (2.8 * s, 2.8 * s, 8 * s), "#B8C6D6", "armor_vent", accent=accent)
-        m.cube("head_cockpit", (-4.0 * s, 52.5 * s, -3.5 * s), (1 * s, 4.8 * s, 5.5 * s), "#B8C6D6", "armor", trim=trim)
-        m.cube("head_cockpit", (3.0 * s, 52.5 * s, -3.5 * s), (1 * s, 4.8 * s, 5.5 * s), "#B8C6D6", "armor", trim=trim)
-        m.bone("jaw", "head_cockpit", pivot=(0, 52 * s, -2 * s))
-        m.cube("jaw", (-2.5 * s, 50.2 * s, -6 * s), (5.0 * s, 1.9 * s, 5.8 * s), "#B4C2D2", "armor", trim=trim)
+        # Unit 00: razor-tapered prototype visor-hood, deep-set unblinking cyclops lens, dual swept sensor antennae
+        m.cube("head_cockpit", (-3.1 * s, 52.2 * s, -7.2 * s), (6.2 * s, 6.2 * s, 10.6 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva00_face", eye_color=eye)
+        m.cube("head_cockpit", (-1.2 * s, 58.0 * s, -6.2 * s), (2.4 * s, 2.6 * s, 9.5 * s), "#C2D0DE", "armor_vent", accent=accent, rotation=(-16, 0, 0), pivot=(0, 58 * s, -2 * s))
+        m.cube("head_cockpit", (2.8 * s, 53.0 * s, -4.0 * s), (0.9 * s, 4.4 * s, 8.0 * s), "#C2D0DE", "armor", trim=trim, rotation=(18, 16, 0), pivot=(3.0 * s, 55 * s, -2 * s))
+        m.cube("head_cockpit", (-3.7 * s, 53.0 * s, -4.0 * s), (0.9 * s, 4.4 * s, 8.0 * s), "#C2D0DE", "armor", trim=trim, rotation=(18, -16, 0), pivot=(-3.0 * s, 55 * s, -2 * s))
+        m.bone("jaw", "head_cockpit", pivot=(0, 52.0 * s, -2 * s))
+        m.cube("jaw", (-2.1 * s, 50.2 * s, -6.8 * s), (4.2 * s, 1.8 * s, 6.2 * s), "#B4C2D2", "armor", trim=trim)
     elif head_style == "eva02":
-        # Unit 02: predatory crimson helmet, 4 glowing emerald insectoid eyes, sharp swept brow blades
-        m.cube("head_cockpit", (-3.4 * s, 52.2 * s, -7 * s), (6.8 * s, 6.8 * s, 10.5 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva02_face", eye_color=eye)
-        m.cube("head_cockpit", (-1.8 * s, 58.5 * s, -6 * s), (3.6 * s, 2.5 * s, 8.5 * s), accent, "armor", trim=trim, rotation=(-14, 0, 0), pivot=(0, 58.5 * s, -3 * s))
-        m.cube("head_cockpit", (3.2 * s, 54 * s, -5 * s), (1.2 * s, 3.2 * s, 8 * s), accent, "armor", rotation=(14, 14, 0), pivot=(3.3 * s, 55 * s, -2 * s))
-        m.cube("head_cockpit", (-4.4 * s, 54 * s, -5 * s), (1.2 * s, 3.2 * s, 8 * s), accent, "armor", rotation=(14, -14, 0), pivot=(-3.3 * s, 55 * s, -2 * s))
+        # Unit 02: sharp swept crimson insectoid wedge helm, 4 glowing emerald eyes, pointed brow mandibles
+        m.cube("head_cockpit", (-3.0 * s, 52.4 * s, -7.8 * s), (6.0 * s, 6.0 * s, 11.0 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva02_face", eye_color=eye)
+        m.cube("head_cockpit", (-1.6 * s, 58.2 * s, -6.8 * s), (3.2 * s, 2.4 * s, 9.4 * s), accent, "armor", trim=trim, rotation=(-18, 0, 0), pivot=(0, 58.2 * s, -3 * s))
+        m.cube("head_cockpit", (2.8 * s, 53.6 * s, -5.8 * s), (1.0 * s, 2.8 * s, 9.2 * s), accent, "armor", rotation=(20, 18, -6), pivot=(2.9 * s, 54.5 * s, -2 * s))
+        m.cube("head_cockpit", (-3.8 * s, 53.6 * s, -5.8 * s), (1.0 * s, 2.8 * s, 9.2 * s), accent, "armor", rotation=(20, -18, 6), pivot=(-2.9 * s, 54.5 * s, -2 * s))
         m.bone("jaw", "head_cockpit", pivot=(0, 52.2 * s, -2 * s))
-        m.cube("jaw", (-2.6 * s, 50.2 * s, -6.8 * s), (5.2 * s, 2 * s, 6.2 * s), "#DDDCE2", "armor", trim=trim)
+        m.cube("jaw", (-2.2 * s, 50.2 * s, -7.4 * s), (4.4 * s, 2.0 * s, 6.6 * s), "#DDDCE2", "armor", trim=trim)
     else:
-        # MP-EVA S2: End of Evangelion EYELESS porcelain vulture-skull split by a HUGE bloody grinning mouth + fangs!
-        m.cube("head_cockpit", (-3.2 * s, 52.8 * s, -10.5 * s), (6.4 * s, 5.6 * s, 15 * s), "#ECEAE6", "flesh_blood", accent="#9E0814", front_emblem="mp_grin", side_emblem="mp_grin")
-        m.cube("head_cockpit", (-2.4 * s, 57.6 * s, -8.5 * s), (4.8 * s, 2.2 * s, 12.2 * s), "#DFDCD6", "bone")
-        # Hinged lower jaw permanently parted open exposing teeth & bloody gums!
-        m.bone("jaw", "head_cockpit", pivot=(0, 52.5 * s, -2.5 * s), rotation=(20, 0, 0))
-        m.cube("jaw", (-2.9 * s, 50.0 * s, -10.4 * s), (5.8 * s, 2.6 * s, 11.2 * s), "#ECEAE6", "flesh_blood", front_emblem="eva_teeth", side_emblem="eva_teeth")
+        # MP-EVA S2: Sleek 3-step tapered eyeless porcelain vulture-beak skull + HUGE bloody fanged grin!
+        m.cube("head_cockpit", (-2.9 * s, 53.0 * s, -10.0 * s), (5.8 * s, 5.0 * s, 14.2 * s), "#ECEAE6", "flesh_blood", accent="#9E0814", front_emblem="mp_grin", side_emblem="mp_grin")
+        m.cube("head_cockpit", (-2.1 * s, 53.6 * s, -13.6 * s), (4.2 * s, 3.8 * s, 4.2 * s), "#F0EEEA", "bone", front_emblem="mp_grin", side_emblem="mp_grin")
+        m.cube("head_cockpit", (-2.0 * s, 57.4 * s, -9.0 * s), (4.0 * s, 2.0 * s, 12.6 * s), "#DFDCD6", "bone", rotation=(-10, 0, 0), pivot=(0, 57.5 * s, -4 * s))
+        m.bone("jaw", "head_cockpit", pivot=(0, 52.5 * s, -2.5 * s), rotation=(22, 0, 0))
+        m.cube("jaw", (-2.5 * s, 50.0 * s, -12.6 * s), (5.0 * s, 2.4 * s, 13.0 * s), "#ECEAE6", "flesh_blood", front_emblem="eva_teeth", side_emblem="eva_teeth")
 
-    # LONG GAUNT SPINDLY ARMS ENDING IN 3 SPLAYED CLAWED FINGERS!
+    # LONG RAZOR-GAUNT ARMS WITH SHARP ELBOW SPURS, FOREARM BLADE FINS & 4 SPLAYED CLAWS!
     for side, sx in [("l", 1), ("r", -1)]:
         aname = f"arm_{side}"
         fname = f"forearm_{side}"
-        m.bone(aname, "torso", pivot=(sx * 8.6 * s, 45.5 * s, 0), rotation=(-12, 0, sx * -6))
-        ux = (7.0 * s) if sx > 0 else (-10.4 * s)
-        m.cube(aname, (ux, 33 * s, -1.9 * s), (3.4 * s, 13 * s, 3.8 * s), secondary, "ribs", accent=accent, trim=trim)
-        m.bone(fname, aname, pivot=(sx * 8.7 * s, 33 * s, 0), rotation=(-14, 0, 0))
-        m.cube(fname, (ux - (0.1 * s if sx < 0 else 0), 21 * s, -2.2 * s), (3.6 * s, 12.2 * s, 4.4 * s), primary, "armor_stripe", accent=accent, trim=trim)
-        # Sculpted palm + 3 sharp splayed mechanical claws!
-        m.cube(fname, (ux + 0.3 * s, 17.5 * s, -2.0 * s), (3.0 * s, 3.6 * s, 4.0 * s), secondary, "armor_vent", trim=trim)
-        for ci, cz in enumerate([-1.8, -0.3, 1.2]):
-            m.cube(fname, (ux + 0.7 * s, 14.0 * s, cz * s), (1.0 * s, 3.8 * s, 0.9 * s), "#C8CCD6" if head_style == "mp" else accent, "bone", rotation=(-18, 0, 0), pivot=(ux + 1.2 * s, 17.5 * s, cz * s))
+        m.bone(aname, "torso", pivot=(sx * 8.2 * s, 45.8 * s, 0), rotation=(-14, 0, sx * -9))
+        ux = (6.8 * s) if sx > 0 else (-9.8 * s)
+        m.cube(aname, (ux, 33 * s, -1.7 * s), (3.0 * s, 13.2 * s, 3.4 * s), secondary, "ribs", accent=accent, trim=trim)
+        # Sharp elbow blade spur jutting backward
+        m.cube(aname, (ux + 0.6 * s, 32.2 * s, 1.4 * s), (1.8 * s, 3.4 * s, 2.6 * s), accent, "armor", rotation=(32, 0, 0), pivot=(ux + 1.5 * s, 33 * s, 1.8 * s))
+        m.bone(fname, aname, pivot=(sx * 8.3 * s, 33 * s, 0), rotation=(-18, 0, 0))
+        m.cube(fname, (ux - (0.1 * s if sx < 0 else 0), 21 * s, -2.0 * s), (3.2 * s, 12.4 * s, 4.0 * s), primary, "armor_stripe", accent=accent, trim=trim)
+        # Razor outer forearm blade-fin
+        fin_x = (ux + 3.0 * s) if sx > 0 else (ux - 1.0 * s)
+        m.cube(fname, (fin_x, 22.5 * s, -0.8 * s), (1.0 * s, 10.5 * s, 2.8 * s), accent, "armor", rotation=(8, 0, sx * -10), pivot=(fin_x, 27 * s, 0))
+        # Gaunt palm + 4 razor splayed claws!
+        m.cube(fname, (ux + 0.3 * s, 17.6 * s, -1.8 * s), (2.6 * s, 3.5 * s, 3.6 * s), secondary, "armor_vent", trim=trim)
+        for ci, cz in enumerate([-1.7, -0.6, 0.5, 1.5]):
+            m.cube(fname, (ux + 0.6 * s, 13.4 * s, cz * s), (0.8 * s, 4.4 * s, 0.75 * s), "#D8DCE4" if head_style == "mp" else accent, "bone", rotation=(-24 + ci * 4, 0, sx * 6), pivot=(ux + 1.0 * s, 17.6 * s, cz * s))
         if replica_spear and side == "r":
-            # MP-EVA S2 Heavy Double-Bladed Lance of Longinus Replica!
-            m.bone("replica_spear", fname, pivot=(-8.7 * s, 18.5 * s, -1 * s), rotation=(76, 0, 0))
-            m.cube("replica_spear", (-9.6 * s, -10 * s, -2 * s), (1.6 * s, 50 * s, 1.6 * s), "#3A3F4A", "armor", accent="#88101C", trim="#16181F")
-            m.cube("replica_spear", (-10.9 * s, 38 * s, -2.4 * s), (4.2 * s, 13 * s, 2.4 * s), "#707888", "armor", accent="#CC1426")
-            m.cube("replica_spear", (-10.9 * s, -19 * s, -2.4 * s), (4.2 * s, 11 * s, 2.4 * s), "#707888", "armor", accent="#CC1426")
+            m.bone("replica_spear", fname, pivot=(-8.3 * s, 18.5 * s, -1 * s), rotation=(76, 0, 0))
+            m.cube("replica_spear", (-9.2 * s, -12 * s, -2 * s), (1.5 * s, 54 * s, 1.5 * s), "#3A3F4A", "armor", accent="#88101C", trim="#16181F")
+            m.cube("replica_spear", (-10.6 * s, 40 * s, -2.2 * s), (4.4 * s, 14 * s, 2.2 * s), "#788090", "armor", accent="#CC1426")
+            m.cube("replica_spear", (-10.6 * s, -22 * s, -2.2 * s), (4.4 * s, 12 * s, 2.2 * s), "#788090", "armor", accent="#CC1426")
 
-    # LONG GAUNT CRANE-LIKE EVANGELION LEGS (narrow thighs -> razor knee guards -> armored shins!)
+    # LONG TAPERED CRANE LEGS WITH POINTED KNEE BLADE SPIKES & SLEEK TALON FEET!
     for side, sx in [("l", 1), ("r", -1)]:
         lname = f"leg_{side}"
         sname = f"shin_{side}"
-        m.bone(lname, "pelvis", pivot=(sx * 3.3 * s, 26 * s, 0), rotation=(-6, 0, 0))
-        lx = (1.3 * s) if sx > 0 else (-5.1 * s)
-        m.cube(lname, (lx, 13.5 * s, -2.4 * s), (3.8 * s, 13 * s, 4.8 * s), primary, "armor", accent=accent, trim=trim)
-        m.bone(sname, lname, pivot=(sx * 3.3 * s, 13.5 * s, -0.5 * s), rotation=(8, 0, 0))
-        m.cube(sname, (lx + 0.2 * s, 11.2 * s, -3.5 * s), (3.4 * s, 4.4 * s, 2 * s), accent, "armor", trim=trim)
-        m.cube(sname, (lx + 0.1 * s, 2.5 * s, -2.3 * s), (3.6 * s, 11.2 * s, 4.6 * s), primary, "armor_stripe", accent=accent, trim=trim)
-        m.cube(sname, (lx - 0.1 * s, 0, -4.6 * s), (4.0 * s, 2.6 * s, 7.6 * s), secondary, "armor_vent", accent=accent, trim=trim)
+        m.bone(lname, "pelvis", pivot=(sx * 3.1 * s, 26.8 * s, 0), rotation=(-8, 0, sx * -3))
+        lx = (1.2 * s) if sx > 0 else (-4.7 * s)
+        m.cube(lname, (lx, 14.0 * s, -2.2 * s), (3.5 * s, 13.5 * s, 4.5 * s), primary, "armor", accent=accent, trim=trim)
+        m.bone(sname, lname, pivot=(sx * 3.1 * s, 14.0 * s, -0.5 * s), rotation=(10, 0, 0))
+        # Sharp forward-jutting triangular knee spike blade!
+        m.cube(sname, (lx + 0.4 * s, 11.4 * s, -4.4 * s), (2.7 * s, 5.2 * s, 2.4 * s), accent, "armor", trim=trim, rotation=(-24, 0, 0), pivot=(lx + 1.7 * s, 14.0 * s, -3 * s))
+        # Tapered upper & lower shin armor
+        m.cube(sname, (lx + 0.2 * s, 6.2 * s, -2.1 * s), (3.1 * s, 8.0 * s, 4.2 * s), primary, "armor_stripe", accent=accent, trim=trim)
+        m.cube(sname, (lx + 0.45 * s, 1.8 * s, -1.7 * s), (2.6 * s, 4.8 * s, 3.4 * s), secondary, "ribs", accent=accent, trim=trim)
+        # Sleek sharp angled talon boot
+        m.cube(sname, (lx + 0.1 * s, 0, -5.2 * s), (3.3 * s, 2.3 * s, 8.2 * s), secondary, "armor_vent", accent=accent, trim=trim)
 
     # 6-SEGMENT ARTICULATED 3D UMBILICAL CABLE CHAIN ON DORSAL SOCKET!
     if with_cable:
-        m.bone("umbilical_socket", "torso", pivot=(0, 38 * s, 5.5 * s))
-        m.cube("umbilical_socket", (-2.4 * s, 35.5 * s, 4.8 * s), (4.8 * s, 5 * s, 3.2 * s), "#2B2F3A", "armor_vent", accent="#FFAA00", trim="#12141A")
+        m.bone("umbilical_socket", "torso", pivot=(0, 39 * s, 5.2 * s))
+        m.cube("umbilical_socket", (-2.2 * s, 36.5 * s, 4.4 * s), (4.4 * s, 4.8 * s, 3.2 * s), "#222630", "armor_vent", accent="#FFAA00", trim="#101218")
         parent_b = "umbilical_socket"
-        cy = 37 * s
-        cz = 8 * s
+        cy = 38 * s
+        cz = 7.4 * s
         for seg in range(1, 7):
             cname = f"cable_{seg}"
             m.bone(cname, parent_b, pivot=(0, cy, cz))
             seg_len = 6.2 * s
             ang = 32 - seg * 4
-            m.cube(cname, (-1.6 * s, cy - seg_len, cz - 1.6 * s), (3.2 * s, seg_len + 0.6 * s, 3.2 * s),
-                   "#1C2028", "cable", accent="#FFB800" if seg % 2 == 1 else "#00C8FF",
+            m.cube(cname, (-1.5 * s, cy - seg_len, cz - 1.5 * s), (3.0 * s, seg_len + 0.6 * s, 3.0 * s),
+                   "#181B22", "cable", accent="#FFB800" if seg % 2 == 1 else "#00C8FF",
                    rotation=(ang, 0, 0), pivot=(0, cy, cz))
             rad = math.radians(ang)
             cy -= seg_len * math.cos(rad)
             cz += seg_len * math.sin(rad)
             parent_b = cname
 
-    # MULTI-JOINTED FEATHERED ANGEL WINGS FOR MP-EVA S2!
+    # RAZOR-FEATHERED JAGGED VULTURE ANGEL WINGS FOR MP-EVA S2 (stepped sweeping primary blades, NOT flat rectangles!)
     if winged:
         for side, sx in [("l", 1), ("r", -1)]:
             w1 = f"wing_{side}_inner"
             w2 = f"wing_{side}_outer"
-            m.bone(w1, "torso", pivot=(sx * 5 * s, 43 * s, 5 * s), rotation=(10, sx * -14, sx * -8))
-            ox1 = (4 * s) if sx > 0 else (-22 * s)
-            m.cube(w1, (ox1, 39 * s, 4.5 * s), (18 * s, 7 * s, 1.8 * s), "#F4F6FA", "wing", accent="#DDE4F0")
-            m.cube(w1, (ox1 + (2 * s if sx > 0 else 0), 33 * s, 5 * s), (15 * s, 6.5 * s, 1.4 * s), "#EAEFF6", "wing", accent="#CCD6E6")
-            m.bone(w2, w1, pivot=(sx * 22 * s, 42 * s, 5 * s), rotation=(0, sx * -10, sx * 6))
-            ox2 = (22 * s) if sx > 0 else (-44 * s)
-            m.cube(w2, (ox2, 38 * s, 4.8 * s), (22 * s, 8 * s, 1.6 * s), "#FFFFFF", "wing", accent="#DDE4F0")
-            m.cube(w2, (ox2 + (4 * s if sx > 0 else 2 * s), 31 * s, 5.2 * s), (16 * s, 7.5 * s, 1.2 * s), "#E8EEF5", "wing", accent="#C4D0E2")
+            m.bone(w1, "torso", pivot=(sx * 4.5 * s, 45 * s, 4.5 * s), rotation=(14, sx * -18, sx * -20))
+            ox1 = (3.5 * s) if sx > 0 else (-22.5 * s)
+            # Swept skeletal wing spar + stepped sharp feather blades
+            m.cube(w1, (ox1, 43.5 * s, 4.2 * s), (19 * s, 3.2 * s, 2.2 * s), "#EAE6E0", "bone", accent="#9E0A18")
+            for fi in range(4):
+                fx = (4.5 + fi * 4.4) * s if sx > 0 else (-8.0 - fi * 4.4) * s
+                fl = (11.5 + fi * 2.2) * s
+                m.cube(w1, (fx, 44.0 * s - fl, 4.6 * s), (3.4 * s, fl, 1.3 * s), "#F2F0EC", "wing", accent="#CCC6BE",
+                       rotation=(6, 0, sx * (12 + fi * 3)), pivot=(fx + 1.7 * s, 44 * s, 5 * s))
+            m.bone(w2, w1, pivot=(sx * 22.5 * s, 45 * s, 4.8 * s), rotation=(0, sx * -14, sx * 12))
+            ox2 = (22.0 * s) if sx > 0 else (-46.0 * s)
+            m.cube(w2, (ox2, 44.0 * s, 4.6 * s), (24 * s, 2.6 * s, 1.8 * s), "#F4F2EE", "bone")
+            for fi in range(5):
+                fx = (23.0 + fi * 4.6) * s if sx > 0 else (-26.5 - fi * 4.6) * s
+                fl = (19.0 - fi * 2.4) * s
+                m.cube(w2, (fx, 44.5 * s - fl, 4.9 * s), (3.2 * s, fl, 1.1 * s), "#FFFFFF", "wing", accent="#D2CEC8",
+                       rotation=(4, 0, sx * (22 + fi * 5)), pivot=(fx + 1.6 * s, 44.5 * s, 5 * s))
 
     return m.to_geo_json(), m.img
 
@@ -559,55 +596,93 @@ def build_angel_sahaquiel():
 
 
 def build_angel_bardiel():
-    """Corrupted matte-black EVA-03 chassis with fractured violet visor & 6 writhing parasite tendrils!"""
-    geo, _ = build_eva_unit(
-        "angel_bardiel_rogue",
-        primary="#181822", secondary="#0F0F16", accent="#AA22FF",
-        trim="#8B0020", eye="#FF2244", head_style="eva01", numeral="num_01",
-        winged=False, with_cable=False, scale=1.55
-    )
-    # Rebuild directly with VoxelModelBuilder so the 6 multi-jointed tendrils share the same UV atlas!
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_bardiel_rogue", 256, 256, 22, 24, 12)
-    s = 1.55
+    """RAZOR-SHARP 13th Angel / Corrupted EVA-03: Hunched angled V-thorax ruptured open with bloody necrotic ribs,
+    twisted broken blade pylons, angular narrow demon skull with unhinged fanged jaw, elongated gaunt clawed arms,
+    pointed knee blades, and 6 needle-tapered writhing violet-crimson parasite tendrils!"""
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_bardiel_rogue", 512, 512, 22, 24, 12)
+    s = 1.60
     m.bone("root", pivot=(0, 0, 0))
-    m.bone("pelvis", "root", pivot=(0, 26 * s, 0))
-    m.cube("pelvis", (-5 * s, 23 * s, -3.5 * s), (10 * s, 5 * s, 7 * s), "#14141C", "corrupt", accent="#AA22FF")
-    m.bone("torso", "pelvis", pivot=(0, 28 * s, 0))
-    m.cube("torso", (-4.5 * s, 28 * s, -3 * s), (9 * s, 9 * s, 6 * s), "#121219", "ribs", accent="#8811DD")
-    m.cube("torso", (-7.5 * s, 37 * s, -5 * s), (15 * s, 10 * s, 10 * s), "#1A1A26", "corrupt", accent="#CC22FF", front_emblem="chest_v", eye_color="#FF2244")
-    # Asymmetric ruptured shoulder pylons
-    m.bone("shoulder_pylon_l", "torso", pivot=(9 * s, 45 * s, 0), rotation=(0, 0, -14))
-    m.cube("shoulder_pylon_l", (8 * s, 42 * s, -4 * s), (4 * s, 15 * s, 8 * s), "#1E1C2A", "corrupt", accent="#CC33FF")
-    m.bone("shoulder_pylon_r", "torso", pivot=(-9 * s, 45 * s, 0), rotation=(18, 0, 22))
-    m.cube("shoulder_pylon_r", (-12 * s, 42 * s, -4 * s), (4 * s, 10 * s, 8 * s), "#2B1028", "corrupt", accent="#FF2255")
-    # Corrupted cracked head & WIDE GAPING FANGED JAW!
-    m.bone("head_cockpit", "torso", pivot=(0, 47.5 * s, -1.5 * s), rotation=(-8, 0, 0))
-    m.cube("head_cockpit", (-3.8 * s, 50 * s, -6.5 * s), (7.6 * s, 7 * s, 10.5 * s), "#12101A", "corrupt", accent="#CC22FF", front_emblem="eva01_face", eye_color="#FF102A")
-    m.bone("jaw", "head_cockpit", pivot=(0, 50 * s, -1 * s), rotation=(26, 0, 0))
-    m.cube("jaw", (-3 * s, 47.6 * s, -6.5 * s), (6 * s, 2.5 * s, 6.8 * s), "#18101E", "flesh_blood", front_emblem="eva_teeth")
-    # Elongated monstrous stretching arms & legs
+    m.bone("pelvis", "root", pivot=(0, 28 * s, 0))
+    m.cube("pelvis", (-3.8 * s, 25.5 * s, -2.8 * s), (7.6 * s, 4.2 * s, 5.6 * s), "#14141C", "corrupt", accent="#AA22FF", trim="#660022")
+    m.cube("pelvis", (-2.2 * s, 22.5 * s, -3.7 * s), (4.4 * s, 5.8 * s, 2.2 * s), "#1A1826", "corrupt", accent="#CC22FF", rotation=(-12, 0, 0), pivot=(0, 28 * s, -3 * s))
+    m.cube("pelvis", (-5.2 * s, 24.0 * s, -2.5 * s), (1.5 * s, 5.0 * s, 5.0 * s), "#181624", "corrupt", accent="#AA22FF", rotation=(8, 0, 24), pivot=(-4 * s, 28 * s, 0))
+    m.cube("pelvis", (3.7 * s, 24.0 * s, -2.5 * s), (1.5 * s, 5.0 * s, 5.0 * s), "#181624", "corrupt", accent="#AA22FF", rotation=(8, 0, -24), pivot=(4 * s, 28 * s, 0))
+
+    # Violently hunched wasp-waist & shattered angled V-pectoral EVA-03 thorax!
+    m.bone("torso", "pelvis", pivot=(0, 29.5 * s, 0), rotation=(18, 0, -4))
+    m.cube("torso", (-2.5 * s, 29.5 * s, -2.2 * s), (5.0 * s, 4.2 * s, 4.4 * s), "#14101B", "ribs", accent="#8811DD")
+    m.cube("torso", (-3.2 * s, 33.4 * s, -2.7 * s), (6.4 * s, 3.6 * s, 5.4 * s), "#1A1224", "flesh_blood", accent="#FF1144", rotation=(5, 0, 0), pivot=(0, 35 * s, 0))
+    m.cube("torso", (-4.0 * s, 36.6 * s, -3.2 * s), (8.0 * s, 3.6 * s, 6.4 * s), "#161422", "corrupt", accent="#BB22FF", rotation=(7, 0, 0), pivot=(0, 38 * s, 0))
+    # Core thorax + fractured angled left/right pectoral wedges bursting apart around glowing parasite core!
+    m.cube("torso", (-5.4 * s, 39.8 * s, -4.0 * s), (10.8 * s, 9.2 * s, 8.2 * s), "#161622", "corrupt", accent="#AA22FF")
+    m.cube("torso", (0.4 * s, 40.0 * s, -5.8 * s), (7.6 * s, 8.2 * s, 4.4 * s), "#1A1828", "corrupt", accent="#CC22FF",
+           rotation=(-10, 22, -16), pivot=(0, 44 * s, -4 * s))
+    m.cube("torso", (-8.0 * s, 40.0 * s, -5.8 * s), (7.6 * s, 8.2 * s, 4.4 * s), "#241022", "flesh_blood", accent="#FF2244",
+           rotation=(-14, -22, 18), pivot=(0, 44 * s, -4 * s))
+    # Bursting blood-violet Angelic infection core + cracked EVA-03 chest plate
+    m.cube("torso", (-2.2 * s, 42.0 * s, -6.4 * s), (4.4 * s, 4.6 * s, 2.0 * s), "#CC1144", "core", accent="#FF44CC")
+    for vy in [46.8, 43.0, 39.2, 35.4]:
+        m.cube("torso", (-1.0 * s, vy * s, 4.2 * s), (2.0 * s, 2.8 * s, 4.8 * s), "#281434", "corrupt", accent="#FF2288", rotation=(-34, 0, 0), pivot=(0, vy * s, 4.2 * s))
+
+    # ASYMMETRIC SHATTERED BLADE SHOULDER PYLONS (left bent outward sharply, right snapped open with parasite spikes!)
+    m.bone("shoulder_pylon_l", "torso", pivot=(8.6 * s, 47.0 * s, 0), rotation=(8, -14, -18))
+    m.cube("shoulder_pylon_l", (7.2 * s, 42.8 * s, -4.2 * s), (3.4 * s, 11.2 * s, 8.4 * s), "#181826", "corrupt", accent="#CC22FF")
+    m.cube("shoulder_pylon_l", (7.6 * s, 53.5 * s, -3.4 * s), (2.6 * s, 8.6 * s, 6.0 * s), "#221632", "corrupt", accent="#FF22AA", rotation=(-18, 0, -6), pivot=(8.8 * s, 54 * s, 0))
+    m.cube("shoulder_pylon_l", (8.0 * s, 61.2 * s, -1.6 * s), (1.8 * s, 6.2 * s, 3.6 * s), "#AA22FF", "plasma", rotation=(-32, 0, -8), pivot=(8.8 * s, 61.5 * s, 0))
+    m.bone("shoulder_pylon_r", "torso", pivot=(-8.6 * s, 47.0 * s, 0), rotation=(22, 16, 26))
+    m.cube("shoulder_pylon_r", (-10.6 * s, 42.8 * s, -4.2 * s), (3.4 * s, 10.0 * s, 8.4 * s), "#281024", "flesh_blood", accent="#FF1144")
+    # Jagged parasite crystal shards erupting out of the shattered right pylon!
+    m.cube("shoulder_pylon_r", (-10.0 * s, 51.8 * s, -2.5 * s), (2.0 * s, 7.2 * s, 2.2 * s), "#CC11AA", "crystal", accent="#FF55EE", rotation=(-24, 0, 18), pivot=(-9 * s, 52 * s, 0))
+
+    # RAZOR-ANGULAR CORRUPTED EVA-03 DEMON SKULL & WIDE UNHINGED BLOODY FANGED JAW!
+    m.bone("head_cockpit", "torso", pivot=(0, 49.0 * s, -2.4 * s), rotation=(-14, 0, 5))
+    m.cube("head_cockpit", (-1.7 * s, 48.0 * s, -3.4 * s), (3.4 * s, 4.8 * s, 4.8 * s), "#14101C", "ribs", accent="#AA22FF")
+    m.cube("head_cockpit", (-2.8 * s, 52.0 * s, -8.2 * s), (5.6 * s, 5.4 * s, 11.8 * s), "#12101C", "corrupt", accent="#CC22FF", front_emblem="eva01_face", eye_color="#FF102A")
+    m.cube("head_cockpit", (-2.1 * s, 56.8 * s, -7.2 * s), (4.2 * s, 2.2 * s, 10.6 * s), "#1A1426", "corrupt", accent="#FF2288", rotation=(-16, 0, 0), pivot=(0, 57 * s, -3 * s))
+    # Swept razor black cheek-crest blades + fractured forehead crest
+    m.cube("head_cockpit", (2.6 * s, 52.4 * s, -4.5 * s), (1.0 * s, 4.6 * s, 9.2 * s), "#1A1626", "corrupt", accent="#AA22FF", rotation=(22, 20, -10), pivot=(2.8 * s, 54 * s, -2 * s))
+    m.cube("head_cockpit", (-3.6 * s, 52.4 * s, -4.5 * s), (1.0 * s, 4.6 * s, 9.2 * s), "#1A1626", "corrupt", accent="#AA22FF", rotation=(22, -20, 10), pivot=(-2.8 * s, 54 * s, -2 * s))
+    m.bone("jaw", "head_cockpit", pivot=(0, 52.0 * s, -2.0 * s), rotation=(32, 0, 0))
+    m.cube("jaw", (-2.3 * s, 49.4 * s, -8.6 * s), (4.6 * s, 2.4 * s, 8.0 * s), "#220E1E", "flesh_blood", front_emblem="eva_teeth")
+
+    # ELONGATED RAZOR-GAUNT PARASITE ARMS WITH ELBOW SPURS, FOREARM FINS & HUGE SPLAYED CLAWS!
     for side, sx in [("l", 1), ("r", -1)]:
         aname = f"arm_{side}"
-        m.bone(aname, "torso", pivot=(sx * 9 * s, 43 * s, 0))
-        ux = 7.5 * s if sx > 0 else -11.5 * s
-        m.cube(aname, (ux, 18 * s, -2.5 * s), (4 * s, 25 * s, 5 * s), "#161620", "corrupt", accent="#AA22FF")
+        m.bone(aname, "torso", pivot=(sx * 8.4 * s, 45.2 * s, 0), rotation=(-22, 0, sx * -14))
+        ux = (7.0 * s) if sx > 0 else (-9.8 * s)
+        # Elongated spindly upper arm
+        m.cube(aname, (ux, 31.0 * s, -1.6 * s), (2.8 * s, 14.5 * s, 3.2 * s), "#141220", "corrupt", accent="#9911EE")
+        m.cube(aname, (ux + 0.5 * s, 30.2 * s, 1.4 * s), (1.6 * s, 3.8 * s, 2.8 * s), "#BB22FF", "crystal", rotation=(38, 0, 0), pivot=(ux + 1.4 * s, 31 * s, 1.6 * s))
+        # Grotesquely stretched razor forearm angling forward
+        m.cube(aname, (ux - 0.1 * s, 15.0 * s, -4.8 * s), (3.0 * s, 16.5 * s, 3.6 * s), "#181626", "corrupt", accent="#CC22FF", rotation=(-18, 0, 0), pivot=(ux + 1.4 * s, 31 * s, 0))
+        # 4 Huge Needle-Sharp Splayed Demon Claws!
+        for ci, cz in enumerate([-6.2, -5.0, -3.8, -2.6]):
+            m.cube(aname, (ux + 0.5 * s, 9.2 * s, cz * s), (0.75 * s, 6.2 * s, 0.75 * s), "#E6D8F4", "bone", accent="#FF2255", rotation=(-32 + ci * 4, 0, sx * 8), pivot=(ux + 1.0 * s, 15.0 * s, cz * s))
+
+        # Tapered Predatory Crane Legs with Pointed Knee Blades!
         lname = f"leg_{side}"
-        m.bone(lname, "pelvis", pivot=(sx * 3.8 * s, 24 * s, 0))
-        lx = 1.6 * s if sx > 0 else -5.8 * s
-        m.cube(lname, (lx, 0, -2.8 * s), (4.2 * s, 24 * s, 5.6 * s), "#14141E", "corrupt", accent="#8811DD")
-    # 6 Writhing 2-segment black-purple parasite tendrils bursting from back & shoulders!
+        m.bone(lname, "pelvis", pivot=(sx * 3.1 * s, 26.5 * s, 0), rotation=(-10, 0, sx * -4))
+        lx = (1.2 * s) if sx > 0 else (-4.7 * s)
+        m.cube(lname, (lx, 13.5 * s, -2.2 * s), (3.5 * s, 13.5 * s, 4.4 * s), "#14141E", "corrupt", accent="#8811DD")
+        m.cube(lname, (lx + 0.4 * s, 11.2 * s, -4.4 * s), (2.6 * s, 5.2 * s, 2.4 * s), "#AA22FF", "crystal", rotation=(-26, 0, 0), pivot=(lx + 1.7 * s, 13.8 * s, -3 * s))
+        m.cube(lname, (lx + 0.25 * s, 2.0 * s, -1.9 * s), (3.0 * s, 11.8 * s, 4.0 * s), "#161422", "corrupt", accent="#CC22FF")
+        m.cube(lname, (lx + 0.1 * s, 0, -5.2 * s), (3.3 * s, 2.3 * s, 8.2 * s), "#12101A", "armor_vent", accent="#FF2255")
+
+    # 6 RAZOR-TAPERED WRITHING BLACK-VIOLET PARASITE TENDRILS ERUPTING FROM BACK & SHOULDERS!
     tendril_mounts = [
-        ("t1", 6, 44, 5, 25, -30), ("t2", -6, 44, 5, 25, 30),
-        ("t3", 8, 38, 5, 10, -55), ("t4", -8, 38, 5, 10, 55),
-        ("t5", 3, 47, 4, 42, -15), ("t6", -3, 47, 4, 42, 15),
+        ("t1", 5.5, 44.5, 4.8, 32, -36), ("t2", -5.5, 44.5, 4.8, 32, 36),
+        ("t3", 7.5, 38.5, 4.8, 16, -62), ("t4", -7.5, 38.5, 4.8, 16, 62),
+        ("t5", 2.8, 47.5, 4.0, 48, -18), ("t6", -2.8, 47.5, 4.0, 48, 18),
     ]
     for tid, tx, ty, tz, rx, rz in tendril_mounts:
         b1 = f"tendril_{tid}_a"
         b2 = f"tendril_{tid}_b"
         m.bone(b1, "torso", pivot=(tx * s, ty * s, tz * s), rotation=(rx, 0, rz))
-        m.cube(b1, (tx * s - 1.2 * s, ty * s, tz * s - 1.2 * s), (2.4 * s, 12 * s, 2.4 * s), "#240C30", "corrupt", accent="#FF33CC")
-        m.bone(b2, b1, pivot=(tx * s, (ty + 12) * s, tz * s), rotation=(-28, 0, rz * 0.4))
-        m.cube(b2, (tx * s - 0.9 * s, (ty + 12) * s, tz * s - 0.9 * s), (1.8 * s, 11 * s, 1.8 * s), "#551177", "plasma", accent="#FF77EE")
+        m.cube(b1, (tx * s - 1.1 * s, ty * s, tz * s - 1.1 * s), (2.2 * s, 11.5 * s, 2.2 * s), "#240C30", "corrupt", accent="#FF33CC")
+        m.bone(b2, b1, pivot=(tx * s, (ty + 11.5) * s, tz * s), rotation=(-34, 0, rz * 0.45))
+        m.cube(b2, (tx * s - 0.75 * s, (ty + 11.5) * s, tz * s - 0.75 * s), (1.5 * s, 9.5 * s, 1.5 * s), "#551177", "crystal", accent="#FF77EE")
+        # Needle whip tip!
+        m.cube(b2, (tx * s - 0.4 * s, (ty + 20.8) * s, tz * s - 0.4 * s), (0.8 * s, 6.5 * s, 0.8 * s), "#FF44CC", "plasma", accent="#FFFFFF")
 
     return m.to_geo_json(), m.img
 
@@ -618,17 +693,21 @@ def build_angel_bardiel():
 
 def build_lilith():
     """Terminal Dogma Horror: Wax-pale giant nailed to blood-stained crimson cross, 7-eyed SEELE mask,
-    clusters of eerie tiny pale humanoid legs dangling from severed lower torso, LCL blood drips & Spear of Longinus!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.lilith", 256, 256, 18, 22, 11)
+    clusters of eerie tiny pale humanoid legs dangling from severed lower torso, dripping crimson LCL wound,
+    and the double-helical Spear of Longinus PHYSICALLY PIERCING STRAIGHT THROUGH THE CENTER OF HER CHEST!"""
+    m = VoxelModelBuilder("geometry.ngtimpact.lilith", 512, 512, 18, 22, 11)
     s = 1.25
     m.bone("root", pivot=(0, 0, 0))
     # Towering dark blood-stained Crimson Crucifixion Cross
     m.bone("cross", "root", pivot=(0, 32 * s, 4 * s))
     m.cube("cross", (-4.5 * s, 0, 2.5 * s), (9 * s, 72 * s, 6 * s), "#5E0910", "armor_stripe", accent="#8C1018", trim="#2A0306")
     m.cube("cross", (-31 * s, 45 * s, 2.5 * s), (62 * s, 8 * s, 6 * s), "#5E0910", "armor_stripe", accent="#8C1018", trim="#2A0306")
-    # Pale Waxy Giant Torso streaked with dark LCL blood drips
+    # Pale Waxy Giant Torso streaked with dark LCL blood drips + impalement wound right at chest center (x=0, y=35*s)!
     m.bone("figure", "root", pivot=(0, 36 * s, 0))
     m.cube("figure", (-8.5 * s, 22 * s, -4.2 * s), (17 * s, 27 * s, 7.6 * s), "#EDEAE4", "flesh_blood", accent="#9A0E18")
+    # Dark gushing crimson LCL entry wound & blood streaks directly beneath where the Spear pierces her chest!
+    m.cube("figure", (-2.6 * s, 32.8 * s, -4.6 * s), (5.2 * s, 4.8 * s, 1.0 * s), "#7A0410", "flesh_blood", accent="#CC0A1A")
+    m.cube("figure", (-1.4 * s, 22.4 * s, -4.5 * s), (2.8 * s, 10.6 * s, 0.8 * s), "#8E0814", "flesh_blood", accent="#B80C1C")
     # Iconic Anime Horror: Clusters of eerie tiny pale humanoid legs dangling from Lilith's severed lower torso!
     for lx, ly, lz, rotz in [(-6.5, 11, -3.5, 14), (-3.5, 9, -2.0, 6), (-0.5, 8, -3.8, -4), (2.5, 10, -2.5, -10), (5.5, 12, -3.2, -16), (-2.0, 12, 0.5, 8), (3.5, 11, 0.2, -12)]:
         m.cube("figure", (lx * s, ly * s, lz * s), (2.2 * s, 12 * s, 2.2 * s), "#E8E4DC", "flesh_blood", rotation=(8, 0, rotz), pivot=(lx * s, 22 * s, lz * s))
@@ -637,14 +716,26 @@ def build_lilith():
     m.cube("figure", (-29.5 * s, 44 * s, -2 * s), (21 * s, 4.8 * s, 4.8 * s), "#EAE6DF", "flesh_blood")
     m.cube("figure", (25 * s, 45 * s, -4 * s), (2.8 * s, 2.8 * s, 9 * s), "#282C34", "armor", accent="#8E0E18")
     m.cube("figure", (-27.8 * s, 45 * s, -4 * s), (2.8 * s, 2.8 * s, 9 * s), "#282C34", "armor", accent="#8E0E18")
-    # Iconic 7-eyed SEELE Mask Head!
-    m.bone("head", "figure", pivot=(0, 49 * s, -1.5 * s), rotation=(10, 0, 0))
+    # Iconic 7-eyed SEELE Mask Head tilted lifelessly forward!
+    m.bone("head", "figure", pivot=(0, 49 * s, -1.5 * s), rotation=(12, 0, 0))
     m.cube("head", (-6.2 * s, 49 * s, -6.5 * s), (12.4 * s, 14.5 * s, 9 * s), "#E4DFF0", "bone", front_emblem="seele_mask")
-    # Twisted Crimson Spear of Longinus driven diagonally straight through Lilith's chest!
-    m.bone("spear_pierce", "figure", pivot=(6 * s, 32 * s, -5 * s), rotation=(22, 0, -46))
-    m.cube("spear_pierce", (5 * s, 10 * s, -6.2 * s), (2.0 * s, 48 * s, 2.0 * s), "#A8081A", "crystal", accent="#FF3348")
-    m.cube("spear_pierce", (3.2 * s, 54 * s, -6.2 * s), (1.4 * s, 13 * s, 1.4 * s), "#CC0C22", "crystal", accent="#FF5566")
-    m.cube("spear_pierce", (7.2 * s, 54 * s, -6.2 * s), (1.4 * s, 13 * s, 1.4 * s), "#CC0C22", "crystal", accent="#FF5566")
+
+    # DOUBLE-HELICAL CRIMSON SPEAR OF LONGINUS PHYSICALLY DRIVEN STRAIGHT *THROUGH* THE CENTER OF LILITH'S CHEST!
+    # Z runs from -34*s (forked twin prongs jutting OUT THE FRONT of her chest) -> through torso (z=0) -> to +24*s (shaft exiting OUT THE BACK behind the cross)!
+    m.bone("spear_pierce", "figure", pivot=(0, 35.0 * s, 0), rotation=(12, -8, 10))
+    # Twisted double-helix crimson shaft skewering all the way through torso & cross!
+    for i in range(11):
+        z_seg = (20.0 - i * 3.8) * s
+        ang = i * 48
+        dx = math.cos(math.radians(ang)) * 0.75 * s
+        dy = math.sin(math.radians(ang)) * 0.75 * s
+        m.cube("spear_pierce", (dx - 0.8 * s, 35.0 * s + dy - 0.8 * s, z_seg - 4.2 * s), (1.6 * s, 1.6 * s, 4.4 * s), "#B80A1E", "crystal", accent="#FF4455")
+        m.cube("spear_pierce", (-dx - 0.8 * s, 35.0 * s - dy - 0.8 * s, z_seg - 4.2 * s), (1.6 * s, 1.6 * s, 4.4 * s), "#7E0614", "armor", accent="#E02036")
+    # Twin diverging razor prongs jutting dramatically OUT THE FRONT of Lilith's impaled chest!
+    m.cube("spear_pierce", (-2.6 * s, 34.2 * s, -32.0 * s), (1.4 * s, 1.5 * s, 12.5 * s), "#CC0C22", "crystal", accent="#FF5568", rotation=(0, 12, 0), pivot=(-1.0 * s, 35.0 * s, -19.5 * s))
+    m.cube("spear_pierce", (1.2 * s, 34.2 * s, -32.0 * s), (1.4 * s, 1.5 * s, 12.5 * s), "#CC0C22", "crystal", accent="#FF5568", rotation=(0, -12, 0), pivot=(1.0 * s, 35.0 * s, -19.5 * s))
+    m.cube("spear_pierce", (-3.5 * s, 34.4 * s, -39.0 * s), (1.1 * s, 1.2 * s, 7.5 * s), "#E81C34", "crystal", accent="#FF8899")
+    m.cube("spear_pierce", (2.4 * s, 34.4 * s, -39.0 * s), (1.1 * s, 1.2 * s, 7.5 * s), "#E81C34", "crystal", accent="#FF8899")
     return m.to_geo_json(), m.img
 
 
@@ -734,14 +825,26 @@ def build_3d_weapons():
     m.cube("rightitem", (2.0, 32, -0.55), (1.1, 7.5, 1.1), "#DF1A30", "crystal", accent="#FF7788")
     weapons["spear_of_longinus"] = (m.to_geo_json(), m.img)
 
-    # 2. Progressive Knife — heavy tactical hilt + glowing high-frequency cyan-steel blade
+    # 2. Progressive Knife (PKN-01C) — Razor-sharp tactical Eva combat knife: angled ribbed grip, hazard finger-guard,
+    #    tapered beveled brushed-titanium spine, serrated back-teeth, needle-sharp spear-point & glowing high-frequency cyan edge!
     m = VoxelModelBuilder("geometry.ngtimpact.weapon_progressive_knife", 128, 128, 3, 3, 1.5)
     m.bone("rightitem", pivot=(0, 0, 0))
-    m.cube("rightitem", (-1.1, -4, -1.3), (2.2, 7, 2.6), "#232834", "armor_vent", accent="#FF9900")
-    m.cube("rightitem", (-1.6, 3, -2.0), (3.2, 1.6, 4.0), "#465066", "armor", accent="#00D4FF")
-    m.cube("rightitem", (-0.6, 4.5, -1.6), (1.2, 13, 3.0), "#B8C6DA", "armor_stripe", accent="#00E5FF")
-    m.cube("rightitem", (-0.4, 4.5, -2.1), (0.8, 13, 0.8), "#00E5FF", "plasma", accent="#FFFFFF")
-    m.cube("rightitem", (-0.5, 17.5, -1.2), (1.0, 3.5, 2.0), "#E4F4FF", "plasma", accent="#FFFFFF")
+    # Pommel + angled tactical ribbed grip
+    m.cube("rightitem", (-1.1, -6.2, -1.2), (2.2, 2.0, 2.8), "#181C24", "armor", accent="#FF9900")
+    m.cube("rightitem", (-0.95, -4.4, -1.1), (1.9, 6.8, 2.4), "#232834", "armor_vent", accent="#FF9900")
+    # Angled tactical finger-guard + NERV oscillator emitter block
+    m.cube("rightitem", (-1.45, 2.2, -2.5), (2.9, 1.6, 4.8), "#3D465A", "armor", accent="#FF9900", trim="#12151C")
+    m.cube("rightitem", (-0.85, 3.6, -1.4), (1.7, 3.0, 2.8), "#4D5870", "armor_stripe", accent="#00E5FF")
+    # Heavy titanium tapered blade spine + serrated sawback notches
+    m.cube("rightitem", (-0.55, 6.0, -1.1), (1.1, 11.5, 2.6), "#B6C4D8", "armor_stripe", accent="#7C8EA6")
+    for si in range(4):
+        m.cube("rightitem", (-0.4, 7.0 + si * 2.4, 1.3), (0.8, 1.2, 0.9), "#8B9AB0", "armor", rotation=(32, 0, 0), pivot=(0, 7.5 + si * 2.4, 1.4))
+    # Razor-thin glowing high-frequency oscillating cutting edge!
+    m.cube("rightitem", (-0.25, 4.2, -2.05), (0.5, 13.8, 1.05), "#00E5FF", "plasma", accent="#FFFFFF")
+    # 3-step seamless razor-sharp tapered tanto / spear-point tip (zero gap!)
+    m.cube("rightitem", (-0.44, 17.5, -1.85), (0.88, 2.2, 2.4), "#C8D8EC", "armor", accent="#00F0FF")
+    m.cube("rightitem", (-0.34, 19.6, -1.95), (0.68, 2.1, 1.55), "#DFF2FF", "armor", accent="#00F0FF")
+    m.cube("rightitem", (-0.22, 21.6, -2.02), (0.44, 2.0, 0.75), "#EEFFFF", "plasma", accent="#FFFFFF")
     weapons["progressive_knife"] = (m.to_geo_json(), m.img)
 
     # 3. Positron Rifle — colossal blue-white railgun sniper with scope, cooling fins & glowing amber core!

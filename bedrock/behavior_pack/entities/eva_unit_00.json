@@ -19,8 +19,8 @@
         "max": 400
       },
       "minecraft:collision_box": {
-        "width": 2.08,
-        "height": 6.86
+        "width": 2.02,
+        "height": 7.09
       },
       "minecraft:movement": {
         "value": 0.38
@@ -32,14 +32,24 @@
       "minecraft:knockback_resistance": {
         "value": 0.9
       },
-      "minecraft:movement.basic": {},
+      "minecraft:movement.basic": {
+        "max_turn": 45.0
+      },
       "minecraft:jump.static": {},
       "minecraft:navigation.walk": {
         "can_path_over_water": true,
         "avoid_damage_blocks": true
       },
+      "minecraft:is_saddled": {},
       "minecraft:input_ground_controlled": {},
+      "minecraft:can_power_jump": {},
+      "minecraft:horse.jump_strength": {
+        "value": 0.85
+      },
       "minecraft:can_climb": {},
+      "minecraft:behavior.float": {
+        "priority": 0
+      },
       "minecraft:rideable": {
         "seat_count": 1,
         "controlling_seat": 0,
@@ -51,7 +61,7 @@
           {
             "position": [
               0.0,
-              4.8,
+              4.96,
               0.0
             ],
             "rotate_rider_by": 0

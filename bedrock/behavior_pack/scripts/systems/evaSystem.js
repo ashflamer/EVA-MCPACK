@@ -3,7 +3,7 @@
  * Unit-Specific Cockpit Panels, Anti-AFK LCL Sync, 6 Specialities & Berserk Mode.
  */
 
-import { world } from "@minecraft/server";
+import { world, ItemStack } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { SPEC } from "../data/specData.js";
 import {
@@ -364,3 +364,105 @@ export function openCockpitControlForm(player, currentTick) {
     }
   }).catch(() => {});
 }
+
+/**
+ * Grants all 8 EVA Cockpit Control Modules + 3D Progressive Knife cleanly to a boarding pilot.
+ */
+export function grantEvaHotbarControls(player) {
+  const ctrls = [
+    "ngtimpact:progressive_knife",
+    "ngtimpact:eva_ctrl_primary_strike",
+    "ngtimpact:eva_ctrl_grapple",
+    "ngtimpact:eva_ctrl_positron_aim",
+    "ngtimpact:eva_ctrl_at_field",
+    "ngtimpact:eva_ctrl_weapon_cycle",
+    "ngtimpact:eva_ctrl_cable_toggle",
+    "ngtimpact:eva_ctrl_radio_panel",
+    "ngtimpact:eva_ctrl_eject"
+  ];
+  let granted = 0;
+  for (const id of ctrls) {
+    try {
+      const inv = player.getComponent("minecraft:inventory");
+      if (inv && inv.container) {
+        inv.container.addItem(new ItemStack(id, 1));
+        granted++;
+        continue;
+      }
+    } catch {}
+    try {
+      player.runCommand(`give @s ${id} 1`);
+      granted++;
+    } catch {}
+  }
+  return granted;
+}
+
+/**
+ * Handles direct handheld use of ALL 5 sculpted 3D weapons (Progressive Knife, Pallet Rifle,
+ * Positron Rifle, AT Field Blade, Spear of Longinus) — both on foot and while piloting an EVA!
+ */
+export function handleDirectWeaponUse(player, itemId, currentTick) {
+  const weaponKey = itemId.replace("ngtimpact:", "");
+  const weaponSpecMap = {
+    progressive_knife: { label: "Progressive Knife (PKN-01C)", baseDmg: 24, range: 8, sfx: "ngtimpact.sfx.prog_knife_extend", breaksAt: true },
+    pallet_rifle:      { label: "NERV Pallet Rifle",          baseDmg: 18, range: 26, sfx: "ngtimpact.sfx.pallet_rifle_fire", breaksAt: false },
+    positron_rifle:    { label: "Positron Sniper Rifle",      baseDmg: 68, range: 48, sfx: "ngtimpact.sfx.positron_charge", breaksAt: true },
+    at_field_blade:    { label: "A.T. Field Energy Blade",    baseDmg: 42, range: 10, sfx: "ngtimpact.sfx.at_field_deploy", breaksAt: true },
+    spear_of_longinus: { label: "Spear of Longinus",          baseDmg: 999, range: 40, sfx: "ngtimpact.sfx.at_field_shatter", breaksAt: true }
+  };
+  const spec = weaponSpecMap[weaponKey];
+  if (!spec) return { ok: false, reason: "unknown_weapon" };
+
+  const ps = getPilotState(player);
+  const inEva = Boolean(ps.pilotingEvaId);
+  if (inEva && ps.equippedWeapon !== weaponKey) {
+    ps.equippedWeapon = weaponKey;
+    savePilotState(player, ps);
+  }
+
+  const mult = inEva ? getEvaCombatStats(player).damageMultiplier : 0.75;
+  const totalDmg = Math.max(4, Math.round(spec.baseDmg * mult));
+  playSoundSafe(player, spec.sfx, { volume: 0.9 });
+
+  const enc = getActiveEncounter();
+  if (enc) {
+    if (spec.breaksAt) neutralizeAngelAtField(player, "N");
+    const res = damageActiveAngel(player, totalDmg, weaponKey, player.dimension, currentTick);
+    player.sendMessage(
+      `§b[${spec.label.toUpperCase()}] §fHigh-frequency strike on ${enc.spec.name}: §e${totalDmg} DMG` +
+      `${res.remainingHp !== undefined ? ` §7(${res.remainingHp}/${enc.maxHp} HP)` : ""}`
+    );
+    return { ok: true, weapon: weaponKey, damage: totalDmg, hitAngel: true, ...res };
+  }
+
+  // Also damage nearby hostile entities in live Bedrock worlds when no Angel boss is active
+  let hits = 0;
+  try {
+    if (player.dimension && typeof player.dimension.getEntities === "function" && player.location) {
+      const nearby = player.dimension.getEntities({
+        location: player.location,
+        maxDistance: inEva ? spec.range * 1.5 : spec.range,
+        excludeTypes: ["minecraft:player"]
+      });
+      for (const ent of nearby) {
+        if (!ent || ent.id === player.id) continue;
+        if (typeof ent.typeId === "string" && (ent.typeId.startsWith("ngtimpact:eva_unit_") || ent.typeId.startsWith("ngtimpact:npc_"))) continue;
+        try {
+          if (typeof ent.applyDamage === "function") {
+            ent.applyDamage(totalDmg);
+            hits++;
+          }
+        } catch {}
+      }
+    }
+  } catch {}
+
+  player.sendMessage(
+    hits > 0
+      ? `§b[${spec.label.toUpperCase()}] §fHigh-frequency strike hit §e${hits}§f target(s) for §e${totalDmg} DMG§f!`
+      : `§b[${spec.label.toUpperCase()}] §fOscillating blade engaged (§e${totalDmg} DMG§f ready).`
+  );
+  return { ok: true, weapon: weaponKey, damage: totalDmg, hitAngel: false, hits };
+}
+

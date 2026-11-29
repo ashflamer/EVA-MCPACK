@@ -31,10 +31,10 @@ public final class ModEntityTypes {
 
     private static final List<EntitySpec> SPECS = List.of(
         // 3 Equal-Base Playable EVAs + MP-EVA S2 (hitboxes matched 1:1 to visible .geo.json models)
-        new EntitySpec("eva_unit_00", "eva", MobCategory.MISC, 2.08f, 6.86f, 400, 0.38, 18),
-        new EntitySpec("eva_unit_01", "eva", MobCategory.MISC, 2.39f, 7.03f, 400, 0.38, 18),
-        new EntitySpec("eva_unit_02", "eva", MobCategory.MISC, 2.10f, 6.86f, 400, 0.38, 18),
-        new EntitySpec("mp_eva_s2",   "angel", MobCategory.MONSTER, 6.57f, 8.82f, 450, 0.34, 22),
+        new EntitySpec("eva_unit_00", "eva", MobCategory.MISC, 2.02f, 7.09f, 400, 0.38, 18),
+        new EntitySpec("eva_unit_01", "eva", MobCategory.MISC, 2.23f, 7.24f, 400, 0.38, 18),
+        new EntitySpec("eva_unit_02", "eva", MobCategory.MISC, 2.23f, 7.09f, 400, 0.38, 18),
+        new EntitySpec("mp_eva_s2",   "angel", MobCategory.MONSTER, 6.97f, 9.36f, 450, 0.34, 22),
 
         // All 10 Angels (hitboxes matched 1:1 to visible .geo.json models)
         new EntitySpec("angel_sachiel",          "angel", MobCategory.MONSTER, 2.59f, 4.76f, 500, 0.28, 16),
@@ -45,8 +45,8 @@ public final class ModEntityTypes {
         new EntitySpec("angel_sandalphon",       "angel", MobCategory.MONSTER, 4.50f, 1.41f, 680, 0.30, 21),
         new EntitySpec("angel_matarael",         "angel", MobCategory.MONSTER, 2.33f, 3.36f, 640, 0.29, 19),
         new EntitySpec("angel_sahaquiel",        "angel", MobCategory.MONSTER, 6.31f, 1.15f, 900, 0.32, 30),
-        new EntitySpec("angel_bardiel_rogue",    "angel", MobCategory.MONSTER, 1.94f, 6.78f, 780, 0.35, 24),
-        new EntitySpec("angel_mp_eva_s2_assault","angel", MobCategory.MONSTER, 6.57f, 8.82f, 950, 0.36, 28),
+        new EntitySpec("angel_bardiel_rogue",    "angel", MobCategory.MONSTER, 2.12f, 7.48f, 780, 0.35, 24),
+        new EntitySpec("angel_mp_eva_s2_assault","angel", MobCategory.MONSTER, 6.97f, 9.36f, 950, 0.36, 28),
 
         // All 6 Anime Player-Style NERV NPCs (exact Minecraft player 0.6 x 1.8 hitbox)
         new EntitySpec("npc_misato",  "npc", MobCategory.CREATURE, 0.60f, 1.80f, 100, 0.24, 4),
@@ -57,7 +57,7 @@ public final class ModEntityTypes {
         new EntitySpec("npc_shigeru", "npc", MobCategory.CREATURE, 0.60f, 1.80f, 100, 0.24, 4),
 
         // 4 Special Story Entities (hitboxes matched 1:1 to visible .geo.json models)
-        new EntitySpec("lilith",           "story", MobCategory.MISC, 3.56f, 5.62f, 9999, 0.0, 0),
+        new EntitySpec("lilith",           "story", MobCategory.MISC, 4.84f, 5.62f, 9999, 0.0, 0),
         new EntitySpec("adam_egg",         "story", MobCategory.MISC, 1.73f, 2.59f, 9999, 0.0, 0),
         new EntitySpec("seele_helicopter", "angel", MobCategory.MONSTER, 6.04f, 1.87f, 160, 0.36, 12),
         new EntitySpec("training_drone",   "story", MobCategory.MISC, 1.25f, 0.62f, 120, 0.26, 4)

@@ -19,7 +19,7 @@ import {
   savePilotState
 } from "./systems/stateManager.js";
 import { tickDestructionQueue, registerRebuiltCityBlock, validateEvaCreationChamber } from "./systems/worldBuilder.js";
-import { tickPilotedEvaSecond, boardEva, handleEvaControlItem, runLclSyncCalibration } from "./systems/evaSystem.js";
+import { tickPilotedEvaSecond, boardEva, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, runLclSyncCalibration } from "./systems/evaSystem.js";
 import { damageActiveAngel } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
@@ -52,17 +52,13 @@ function giveItemSafe(player, itemId, amount = 1) {
   return false;
 }
 
-function grantEvaHotbarControls(player) {
-  const ctrls = [
-    "ngtimpact:eva_ctrl_at_field",
-    "ngtimpact:eva_ctrl_primary_strike",
-    "ngtimpact:eva_ctrl_weapon_cycle",
-    "ngtimpact:eva_ctrl_cable_toggle",
-    "ngtimpact:eva_ctrl_radio_panel",
-    "ngtimpact:eva_ctrl_eject"
-  ];
-  for (const id of ctrls) giveItemSafe(player, id, 1);
-}
+const DIRECT_WEAPONS = new Set([
+  "ngtimpact:progressive_knife",
+  "ngtimpact:pallet_rifle",
+  "ngtimpact:positron_rifle",
+  "ngtimpact:at_field_blade",
+  "ngtimpact:spear_of_longinus"
+]);
 
 function registerNativeCustomCommands() {
   if (!system.beforeEvents || !system.beforeEvents.startup) return;
@@ -183,12 +179,30 @@ export function initializeThirdImpactPack() {
         handleEvaControlItem(player, itemId, tickCounter);
       } else if (itemId === "ngtimpact:nerv_field_guide") {
         openNervOperationsHub(player, tickCounter);
-      } else if (itemId === "ngtimpact:spear_of_longinus") {
-        const res = damageActiveAngel(player, 999, "spear_of_longinus", player.dimension, tickCounter);
+      } else if (DIRECT_WEAPONS.has(itemId)) {
+        const res = handleDirectWeaponUse(player, itemId, tickCounter);
         if (res && res.triggerInstrumentality) {
           beginInstrumentalitySequence(tickCounter);
         }
       }
+    });
+  }
+
+  if (world.afterEvents.entityHitEntity) {
+    world.afterEvents.entityHitEntity.subscribe(ev => {
+      const attacker = ev.damagingEntity;
+      if (!attacker || attacker.typeId !== "minecraft:player") return;
+      try {
+        const eq = attacker.getComponent("minecraft:equippable");
+        const held = eq && typeof eq.getEquipment === "function" ? eq.getEquipment("Mainhand") : null;
+        const heldId = held?.typeId;
+        if (heldId === "ngtimpact:progressive_knife" || heldId === "ngtimpact:at_field_blade" || heldId === "ngtimpact:spear_of_longinus") {
+          const res = handleDirectWeaponUse(attacker, heldId, tickCounter);
+          if (res && res.triggerInstrumentality) {
+            beginInstrumentalitySequence(tickCounter);
+          }
+        }
+      } catch {}
     });
   }
 

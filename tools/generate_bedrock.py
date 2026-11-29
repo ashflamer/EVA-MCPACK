@@ -324,8 +324,13 @@ def main():
             comps["minecraft:navigation.walk"] = {"can_path_over_water": True, "avoid_damage_blocks": True}
 
         if rideable:
+            comps["minecraft:is_saddled"] = {}
             comps["minecraft:input_ground_controlled"] = {}
+            comps["minecraft:can_power_jump"] = {}
+            comps["minecraft:horse.jump_strength"] = {"value": 0.85}
             comps["minecraft:can_climb"] = {}
+            comps["minecraft:movement.basic"] = {"max_turn": 45.0}
+            comps["minecraft:behavior.float"] = {"priority": 0}
             comps["minecraft:rideable"] = {
                 "seat_count": 1,
                 "controlling_seat": 0,

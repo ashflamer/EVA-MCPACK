@@ -18,7 +18,7 @@ import { triggerCutscene } from "./cutsceneSystem.js";
 import { spawnAngelEncounter, neutralizeAngelAtField, damageActiveAngel, applyAngel9Choice } from "./angelSystem.js";
 import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice } from "./storySystem.js";
 import { beginInstrumentalitySequence, resolveEnding, openInWorldClassifiedArchive } from "./lclRealmSystem.js";
-import { boardEva } from "./evaSystem.js";
+import { boardEva, grantEvaHotbarControls } from "./evaSystem.js";
 
 export function openNervOperationsHub(player, currentTick = 0) {
   const ws = getWorldState();
@@ -43,14 +43,22 @@ export function openNervOperationsHub(player, currentTick = 0) {
       openAccessibilityConfigUI(player);
     } else if (res.selection === 2) {
       const evaId = ps.isLilithPilot ? "eva_unit_01" : "eva_unit_00";
+      let spawnedEva = null;
       try {
-        player.dimension.spawnEntity(`ngtimpact:${evaId}`, {
+        spawnedEva = player.dimension.spawnEntity(`ngtimpact:${evaId}`, {
           x: Math.floor(player.location.x) + 4,
           y: Math.floor(player.location.y),
           z: Math.floor(player.location.z) + 4
         });
       } catch {}
-      boardEva(player, evaId);
+      const boarded = boardEva(player, evaId);
+      if (boarded.ok) {
+        grantEvaHotbarControls(player);
+        try {
+          const rideable = spawnedEva && spawnedEva.getComponent("minecraft:rideable");
+          if (rideable && typeof rideable.addRider === "function") rideable.addRider(player);
+        } catch {}
+      }
     } else if (res.selection === 3) {
       const nextNum = Math.min(10, ws.angelsDefeated.length + 1);
       spawnAngelEncounter(nextNum, player.dimension, {
@@ -69,12 +77,12 @@ export function openAccessibilityConfigUI(player) {
   const c = ws.config;
   const form = new ModalFormData()
     .title("THIRD IMPACT — ACCESSIBILITY & PERFORMANCE")
-    .toggle("Reduce Flashing Alerts (Smooth Fades)", c.reduceFlashes)
-    .toggle("Reduce Camera Screen Shake", c.reduceScreenShake)
-    .toggle("Reduce HUD Static & Flicker", c.reduceStatic)
-    .toggle("Low-End / Aternos Performance Mode (32 blk/tick, 80 particles)", c.lowEndMode)
-    .toggle("Canonical Full-Scale EVAs (48 blk — High-End Devices Only)", c.fullScaleEvas)
-    .toggle("Always Show Subtitles", c.subtitlesAlwaysOn);
+    .toggle("Reduce Flashing Alerts (Smooth Fades)", { defaultValue: Boolean(c.reduceFlashes) })
+    .toggle("Reduce Camera Screen Shake", { defaultValue: Boolean(c.reduceScreenShake) })
+    .toggle("Reduce HUD Static & Flicker", { defaultValue: Boolean(c.reduceStatic) })
+    .toggle("Low-End / Aternos Performance Mode (32 blk/tick, 80 particles)", { defaultValue: Boolean(c.lowEndMode) })
+    .toggle("Canonical Full-Scale EVAs (48 blk — High-End Devices Only)", { defaultValue: Boolean(c.fullScaleEvas) })
+    .toggle("Always Show Subtitles", { defaultValue: Boolean(c.subtitlesAlwaysOn) });
 
   form.show(player).then(res => {
     if (res.canceled) return;

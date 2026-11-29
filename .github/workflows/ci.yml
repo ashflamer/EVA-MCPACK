@@ -94,11 +94,15 @@ jobs:
             "summon ngtimpact:eva_unit_00 -4 5 0" \
             "summon ngtimpact:eva_unit_01 0 5 0" \
             "summon ngtimpact:eva_unit_02 4 5 0" \
+            "summon ngtimpact:mp_eva_s2 -6 10 0" \
             "summon ngtimpact:angel_sachiel 10 5 10" \
             "summon ngtimpact:angel_ramiel 16 12 16" \
+            "summon ngtimpact:angel_gaghiel -12 8 -6" \
             "summon ngtimpact:angel_matarael -10 5 10" \
             "summon ngtimpact:angel_sahaquiel 0 18 16" \
+            "summon ngtimpact:angel_bardiel_rogue 12 5 -8" \
             "summon ngtimpact:npc_misato 2 5 2" \
+            "summon ngtimpact:npc_ritsuko 3 5 3" \
             "summon ngtimpact:npc_kaworu -2 5 2" \
             "summon ngtimpact:lilith 0 5 -10" \
             "summon ngtimpact:seele_helicopter 8 12 -8" \
@@ -128,14 +132,14 @@ jobs:
           ERR_LINES=$(grep -iE "ERROR\]|\[Scripting\]\[error\]|\[Actor\].*ERROR|\[Blocks\].*ERROR|\[Items\].*ERROR|\[Recipes\].*ERROR|Syntax error|Unable to parse|Invalid JSON|failed to load" /tmp/bds_stdout.log /tmp/bds_content.log | head -n 20 || true)
           TAIL_OUT=$(tail -n 25 /tmp/bds_stdout.log | tr '\n' ' | ')
 
-          echo "::notice title=LIVE BDS SUMMARY::$BDS_VER | pack_loaded=$PACK_OK | summon_ok=$SUMMON_OK/11 | block_ok=$BLOCK_OK/3 | cmd_ok=$CMD_OK"
+          echo "::notice title=LIVE BDS SUMMARY::$BDS_VER | pack_loaded=$PACK_OK | summon_ok=$SUMMON_OK/15 | block_ok=$BLOCK_OK/3 | cmd_ok=$CMD_OK"
           echo "::notice title=LIVE BDS TAIL::$TAIL_OUT"
           if [ -n "$ERR_LINES" ]; then
             echo "::error title=LIVE BDS ERRORS::$(echo "$ERR_LINES" | tr '\n' ' | ')"
             exit 1
           fi
-          if [ "$PACK_OK" -lt 1 ] || [ "$SUMMON_OK" -lt 11 ] || [ "$BLOCK_OK" -lt 3 ]; then
-            echo "::error title=LIVE BDS COMMAND FAILURE::pack_loaded=$PACK_OK summon_ok=$SUMMON_OK/11 block_ok=$BLOCK_OK/3"
+          if [ "$PACK_OK" -lt 1 ] || [ "$SUMMON_OK" -lt 15 ] || [ "$BLOCK_OK" -lt 3 ]; then
+            echo "::error title=LIVE BDS COMMAND FAILURE::pack_loaded=$PACK_OK summon_ok=$SUMMON_OK/15 block_ok=$BLOCK_OK/3"
             exit 1
           fi
           echo "LIVE BEDROCK DEDICATED SERVER TEST PASSED!"
