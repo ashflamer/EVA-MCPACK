@@ -75,6 +75,7 @@ export const world = {
   getAllPlayers: () => mockPlayers,
   afterEvents: {
     playerSpawn: makeEvent(),
+    playerLeave: makeEvent(),
     itemUse: makeEvent(),
     playerInteractWithBlock: makeEvent(),
     playerInteractWithEntity: makeEvent(),
@@ -134,6 +135,15 @@ export const __mock = {
       : null;
     mockPlayers.push(p);
     return p;
+  },
+  removePlayer(id) {
+    const idx = mockPlayers.findIndex(p => p.id === id);
+    if (idx >= 0) return mockPlayers.splice(idx, 1)[0];
+    return null;
+  },
+  reattachPlayer(player) {
+    if (!mockPlayers.some(p => p.id === player.id)) mockPlayers.push(player);
+    return player;
   },
   soundsPlayed,
   messagesSent,

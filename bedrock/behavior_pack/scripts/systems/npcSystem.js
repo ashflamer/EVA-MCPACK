@@ -9,6 +9,16 @@ import { SPEC } from "../data/specData.js";
 import { getWorldState, saveWorldState, getPilotState, savePilotState } from "./stateManager.js";
 import { playSoundSafe } from "./audioSystem.js";
 import { completeQuest } from "./storySystem.js";
+import { repairEvaSubsystems, deployEvaDuringRecovery } from "./evaSystem.js";
+import { deliverDialogue, ritsukoPreBattleBriefing, ritsukoRecoveryGuidance } from "./tacticalAdvisor.js";
+
+const ICONIC_DIALOGUE_BY_NPC = {
+  misato: "misato.iconic.rally",
+  maya: "maya.iconic.telemetry",
+  makoto: "makoto.iconic.pattern_blue",
+  shigeru: "shigeru.iconic.comms",
+  kaworu: "kaworu.iconic.grace"
+};
 
 export function addNpcBond(player, npcId, amount) {
   const ps = getPilotState(player);
@@ -18,14 +28,54 @@ export function addNpcBond(player, npcId, amount) {
   return ps.bonds[npcId];
 }
 
-export function interactWithNpc(player, npcId) {
+export function interactWithNpc(player, npcId, currentTick = 0) {
   const ch = SPEC.voices.characters.find(c => c.id === npcId);
   if (!ch) return false;
+  const ws = getWorldState();
+  const ps = getPilotState(player);
   const newBond = addNpcBond(player, npcId, npcId === "kaworu" ? 5 : 2);
-  playSoundSafe(player, `ngtimpact.voice.voice_${npcId}`, { volume: 0.85 });
+
+  if (ICONIC_DIALOGUE_BY_NPC[npcId]) {
+    deliverDialogue(ICONIC_DIALOGUE_BY_NPC[npcId], { players: [player], currentTick });
+  } else {
+    playSoundSafe(player, `ngtimpact.voice.voice_${npcId}`, { volume: ps.audioVolume ?? 0.85 });
+  }
 
   const lineValues = Object.values(ch.lines);
   const greeting = lineValues[newBond % lineValues.length];
+
+  // Dr. Ritsuko Akagi — Active Tactical Adviser, EVA Maintenance Lead & Recovery Director
+  if (npcId === "ritsuko") {
+    const targetId = ws.activeAngelId || ws.recovery.preservedAngelId || "sachiel";
+    const evaId = ps.pilotingEvaId || (ps.isLilithPilot ? "eva_unit_01" : "eva_unit_00");
+    const recNote = ws.recovery.active
+      ? `\n\n[10-DAY RECOVERY ACTIVE] Target ${ws.recovery.preservedAngelId} held at ${ws.recovery.preservedAngelHp} HP.`
+      : "";
+    const form = new ActionFormData()
+      .title(`${ch.name} — ${ch.role}`)
+      .body(`"${greeting}"\n\nBond Score: ${newBond}/100${recNote}`)
+      .button("Request Tactical Briefing & Win Probability")
+      .button("Run Maintenance Bay EVA Subsystem Repair (+40%)")
+      .button("Deploy Early (Accept Remaining Damage Risk)")
+      .button("Check In / Build Rapport (+3 Bond)")
+      .button("Close");
+
+    form.show(player).then(res => {
+      if (res.canceled || res.selection === 4) return;
+      if (res.selection === 0) {
+        ritsukoPreBattleBriefing(player, targetId, currentTick);
+        if (ws.recovery.active) ritsukoRecoveryGuidance(player, currentTick);
+      } else if (res.selection === 1) {
+        repairEvaSubsystems(player, evaId, 40, "ritsuko_maintenance", currentTick);
+      } else if (res.selection === 2) {
+        deployEvaDuringRecovery(player, evaId, true, currentTick);
+      } else if (res.selection === 3) {
+        const updated = addNpcBond(player, npcId, 3);
+        player.sendMessage(`§b[${ch.name}] §fBond strengthened → §e${updated}/100`);
+      }
+    }).catch(() => {});
+    return true;
+  }
 
   const form = new ActionFormData()
     .title(`${ch.name} — ${ch.role}`)

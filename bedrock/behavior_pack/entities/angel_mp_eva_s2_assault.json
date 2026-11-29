@@ -9,8 +9,9 @@
     "components": {
       "minecraft:type_family": {
         "family": [
-          "angel",
-          "monster",
+          "mp_eva",
+          "seele",
+          "hostile_eva",
           "mp_eva_s2_assault",
           "flying"
         ]
@@ -40,40 +41,6 @@
       },
       "minecraft:behavior.float": {
         "priority": 0
-      },
-      "minecraft:attack": {
-        "damage": 16
-      },
-      "minecraft:behavior.nearest_attackable_target": {
-        "priority": 1,
-        "within_radius": 64.0,
-        "entity_types": [
-          {
-            "filters": {
-              "test": "is_family",
-              "subject": "other",
-              "value": "eva"
-            },
-            "max_dist": 64
-          },
-          {
-            "filters": {
-              "test": "is_family",
-              "subject": "other",
-              "value": "player"
-            },
-            "max_dist": 64
-          }
-        ]
-      },
-      "minecraft:behavior.melee_attack": {
-        "priority": 2,
-        "speed_multiplier": 1.15,
-        "track_target": true
-      },
-      "minecraft:behavior.random_stroll": {
-        "priority": 4,
-        "speed_multiplier": 0.8
       },
       "minecraft:loot": {
         "table": "loot_tables/entities/angel_mp_eva_s2_assault.json"

@@ -11,9 +11,28 @@ import { SPEC } from "../data/specData.js";
 const WORLD_KEY = "ngtimpact:world_state_v21";
 const PLAYER_PREFIX = "ngtimpact:pilot_";
 
+export const TICKS_PER_CAMPAIGN_DAY = 24000;
+export const RECOVERY_DURATION_DAYS = 10;
+export const RECOVERY_DURATION_TICKS = TICKS_PER_CAMPAIGN_DAY * RECOVERY_DURATION_DAYS; // 240,000 ticks
+
+export function defaultEvaSubsystemCondition() {
+  return {
+    structural: 100,
+    legs: 100,
+    arms: 100,
+    weapons: 100,
+    energy: 100,
+    syncInstability: 100,
+    defeated: false,
+    upgrades: []
+  };
+}
+
 export function defaultWorldState() {
   return {
     act: 0, // 0=Antarctica Prologue, 1=Tokyo-2 & NERV, 2=Angel War, 3=Fracture/Finale, 4=Instrumentality
+    campaignClockTicks: 0, // Unified monotonic Minecraft campaign clock (24,000 ticks/day)
+    battleState: "IDLE", // IDLE | PREPARATION | ACTIVE | PAUSED | VICTORY | RETREAT | DEFEAT | AFTERMATH
     ngPlus: false,
     ngPlusUnlocked: false,
     classifiedArchiveUnlocked: false,
@@ -26,6 +45,28 @@ export function defaultWorldState() {
     nervHqPowered: false,
     evaAssembled: { eva_unit_00: false, eva_unit_01: false, eva_unit_02: false },
     evaArmorIntegrity: { eva_unit_00: 100, eva_unit_01: 100, eva_unit_02: 100 },
+    evaCondition: {
+      eva_unit_00: defaultEvaSubsystemCondition(),
+      eva_unit_01: defaultEvaSubsystemCondition(),
+      eva_unit_02: defaultEvaSubsystemCondition()
+    },
+    recovery: {
+      active: false,
+      wipeCount: 0,
+      startedAtCampaignTick: 0,
+      endsAtCampaignTick: 0,
+      preservedAngelId: null,
+      preservedAngelHp: 0,
+      preservedAngelMaxHp: 0,
+      preservedBattlePhase: 1,
+      earlyDeploymentApproved: false,
+      repairMissionsCompleted: 0,
+      expiredHandled: false
+    },
+    activeEncounterSync: null,
+    discoveredLocations: ["antarctica_site"],
+    eventSeq: 0,
+    missedEventLog: [], // Capped last 20 significant campaign events for concise reconnect briefings
     preInvasionCountdownSec: SPEC.quests.pre_invasion_countdown.default_cycles * SPEC.quests.pre_invasion_countdown.cycle_duration_seconds,
     operationalCycle: 1,
     operationalHour: 8,
@@ -72,6 +113,12 @@ export function defaultPilotState(playerName) {
   return {
     name: playerName,
     contentWarningSeen: false,
+    joinedMidCampaign: false,
+    audioVolume: 0.85,
+    subtitlesEnabled: true,
+    seenDialogueIds: [],
+    lastSeenEventSeq: 0,
+    chosenStrategy: "balanced", // aggressive | balanced | defensive | flank
     syncRate: 45,
     peakSyncRate: 45,
     traumaTier: 0,
@@ -114,12 +161,28 @@ export function defaultPilotState(playerName) {
 
 let cachedWorldState = null;
 
+function mergeWorldState(rawObj) {
+  const def = defaultWorldState();
+  const merged = { ...def, ...(rawObj || {}) };
+  merged.recovery = { ...def.recovery, ...(rawObj?.recovery || {}) };
+  merged.config = { ...def.config, ...(rawObj?.config || {}) };
+  merged.behavioralFlags = { ...def.behavioralFlags, ...(rawObj?.behavioralFlags || {}) };
+  merged.evaCondition = {
+    eva_unit_00: { ...defaultEvaSubsystemCondition(), ...(rawObj?.evaCondition?.eva_unit_00 || {}) },
+    eva_unit_01: { ...defaultEvaSubsystemCondition(), ...(rawObj?.evaCondition?.eva_unit_01 || {}) },
+    eva_unit_02: { ...defaultEvaSubsystemCondition(), ...(rawObj?.evaCondition?.eva_unit_02 || {}) }
+  };
+  if (!Array.isArray(merged.discoveredLocations)) merged.discoveredLocations = ["antarctica_site"];
+  if (!Array.isArray(merged.missedEventLog)) merged.missedEventLog = [];
+  return merged;
+}
+
 export function getWorldState() {
   if (cachedWorldState) return cachedWorldState;
   try {
     const raw = world.getDynamicProperty(WORLD_KEY);
     if (typeof raw === "string" && raw.length > 0) {
-      cachedWorldState = { ...defaultWorldState(), ...JSON.parse(raw) };
+      cachedWorldState = mergeWorldState(JSON.parse(raw));
       return cachedWorldState;
     }
   } catch {
@@ -144,6 +207,43 @@ export function saveWorldState(state) {
 
 export function resetWorldStateCache() {
   cachedWorldState = null;
+}
+
+export function appendCampaignEvent(kind, summary, tick = 0) {
+  const ws = getWorldState();
+  ws.eventSeq = (ws.eventSeq || 0) + 1;
+  ws.missedEventLog.push({ seq: ws.eventSeq, tick, kind, summary });
+  if (ws.missedEventLog.length > 20) {
+    ws.missedEventLog = ws.missedEventLog.slice(-20);
+  }
+  saveWorldState(ws);
+  return ws.eventSeq;
+}
+
+export function getEvaCondition(evaId) {
+  const ws = getWorldState();
+  if (!ws.evaCondition[evaId]) {
+    ws.evaCondition[evaId] = defaultEvaSubsystemCondition();
+    saveWorldState(ws);
+  }
+  return ws.evaCondition[evaId];
+}
+
+export function saveEvaCondition(evaId, cond) {
+  const ws = getWorldState();
+  ws.evaCondition[evaId] = { ...defaultEvaSubsystemCondition(), ...cond };
+  ws.evaArmorIntegrity[evaId] = Math.round(ws.evaCondition[evaId].structural);
+  saveWorldState(ws);
+}
+
+export function discoverLocation(locationId) {
+  const ws = getWorldState();
+  if (!ws.discoveredLocations.includes(locationId)) {
+    ws.discoveredLocations.push(locationId);
+    saveWorldState(ws);
+    return true;
+  }
+  return false;
 }
 
 export function getPilotState(player) {

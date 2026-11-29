@@ -401,6 +401,19 @@ export const SPEC = {
         "color": "#4B2E83",
         "stack_size": 1,
         "locked_until_endgame": true
+      },
+      {
+        "id": "eva_repair_kit",
+        "name": "NERV EVA Subsystem Repair Kit",
+        "color": "#2ECC71",
+        "stack_size": 16,
+        "recipe": {
+          "bakelite_composite": 2,
+          "nervsteel_ingot": 2,
+          "crystallized_lcl": 2
+        },
+        "output_count": 1,
+        "note": "Restores +35% integrity across damaged EVA subsystems during Maintenance or 10-Day Post-Wipe Recovery."
       }
     ],
     "weapons": [
@@ -1219,7 +1232,9 @@ export const SPEC = {
         "number": 10,
         "id": "mp_eva_s2_assault",
         "name": "Mass-Production S2-Engine EVA Squadron",
-        "designation": "10th / Final Assault \u2014 SEELE Instrumentality Force",
+        "designation": "Final Assault \u2014 SEELE Mass-Production Evangelion Series (NOT an Angel)",
+        "is_angel": false,
+        "lore_classification": "seele_mass_production_eva_not_angel",
         "difficulty": "EXTREME",
         "is_hard_tier": true,
         "learning_role": "adapt",
@@ -3549,5 +3564,476 @@ export const SPEC = {
       "emergency_backup_vial_at_magi": true,
       "behavior": "If the bonded Lilith pilot disconnects permanently or admin reassigns, NERV Command authorizes emergency neural transfer so Eva Unit 01 and the Spear of Longinus Sync Sacrifice can never softlock a multiplayer server."
     }
+  },
+  "recovery": {
+    "schema_version": "2.2.0",
+    "continuity_registry": {
+      "policy": "All Evangelion lore entries are explicitly tagged as canon, project_original, alternate_universe, or deliberate_deviation. Never present original/AU additions as canon.",
+      "entries": [
+        {
+          "id": "lore_mp_eva_classification",
+          "tag": "canon",
+          "topic": "Mass Production Evangelions (EVA-05..13)",
+          "statement": "Mass Production EVAs are SEELE's S2-Engine-equipped Evangelion units (artificial humans cloned from Adam), NOT Angels. In this modpack they serve as the final SEELE assault encounter."
+        },
+        {
+          "id": "lore_eva01_origin_vs_pilot",
+          "tag": "canon",
+          "topic": "EVA Unit-01 Origin vs Pilot Identity",
+          "statement": "Evangelion Unit-01 is uniquely cloned from Lilith (unlike other EVAs cloned from Adam) and houses Yui Ikari's soul. The pilot's personal identity is distinct from the EVA's biological origin."
+        },
+        {
+          "id": "lore_tokyo2_setting",
+          "tag": "deliberate_deviation",
+          "topic": "Tokyo-2 Fortified Perimeter vs Canonical Hakone Fortress City",
+          "statement": "In Neon Genesis Evangelion canon, NERV Headquarters and the GeoFront lie beneath the third-iteration fortress city in Hakone, while Tokyo-2 is the interim capital in Nagano. This modpack deliberately sets its playable alternate-universe perimeter at Tokyo-2 as an AU campaign continuity."
+        },
+        {
+          "id": "lore_antarctica_prologue",
+          "tag": "project_original",
+          "topic": "Playable Act 0 Antarctica Prologue",
+          "statement": "Canon establishes Second Impact occurred in Antarctica on September 13, 2000 via the Katsuragi Expedition's contact experiment with Adam. The playable Act 0 Minecraft prologue around Adam's Embryo is a project-original gameplay opening."
+        },
+        {
+          "id": "lore_ten_day_recovery",
+          "tag": "project_original",
+          "topic": "Ten-Day Total Party Wipe Recovery Protocol",
+          "statement": "The 10-Minecraft-day NERV repair and tactical recovery window following a total squad defeat is a project-original gameplay system inspired by NERV's extended EVA reconstruction cycles in canon."
+        },
+        {
+          "id": "lore_angel_classifications",
+          "tag": "canon",
+          "topic": "Angel Classifications (Sachiel through Bardiel)",
+          "statement": "Sachiel (3rd), Shamshel (4th), Ramiel (5th), Gaghiel (6th), Israfel (7th), Sandalphon (8th), Matarael (9th), Sahaquiel (10th), and Bardiel (13th, parasitic infection of EVA-03) follow Neon Genesis Evangelion television series numbering."
+        }
+      ]
+    },
+    "campaign_clock": {
+      "unit": "minecraft_campaign_days",
+      "ticks_per_day": 24000,
+      "recovery_duration_days": 10,
+      "recovery_duration_ticks": 240000,
+      "notes": "Unified monotonic campaign clock persisted in Bedrock Dynamic Properties and Java SavedData. 10 Minecraft days = 240,000 game ticks (200 real minutes at 20 TPS). Does NOT mix real-world wall-clock days with Minecraft days. Offline players take zero damage."
+    },
+    "eva_subsystems": {
+      "structural": {
+        "label": "Structural Frame & Armor",
+        "min_integrity": 0,
+        "max_integrity": 100,
+        "penalty_effect": "Increases incoming damage vulnerability up to +60% at 0% integrity."
+      },
+      "legs": {
+        "label": "Leg Actuators & Mobility",
+        "min_integrity": 0,
+        "max_integrity": 100,
+        "penalty_effect": "Reduces EVA movement speed and dodge effectiveness by up to 45%."
+      },
+      "arms": {
+        "label": "Arm Hydraulics & Manipulators",
+        "min_integrity": 0,
+        "max_integrity": 100,
+        "penalty_effect": "Reduces melee & grapple attack multiplier by up to 40%."
+      },
+      "weapons": {
+        "label": "Weapon Mounts & Oscillators",
+        "min_integrity": 0,
+        "max_integrity": 100,
+        "penalty_effect": "Reduces Progressive Knife, Rifle & Blade output by up to 35%."
+      },
+      "energy": {
+        "label": "Internal Power & Umbilical Bus",
+        "min_integrity": 0,
+        "max_integrity": 100,
+        "penalty_effect": "Reduces internal battery duration & A.T. Field recharge by up to 50%."
+      },
+      "sync_instability": {
+        "label": "Neural Sync Stability",
+        "min_integrity": 0,
+        "max_integrity": 100,
+        "penalty_effect": "Lower stability increases sync drift and pain-transfer risk."
+      }
+    },
+    "angel_intelligence": {
+      "sachiel": {
+        "classification": "3rd Angel",
+        "is_angel": true,
+        "recommended_weapons": [
+          "progressive_knife",
+          "at_field_blade"
+        ],
+        "weakness": "Close-quarters high-frequency core puncture after neutralizing single-layer A.T. Field.",
+        "environmental_risk": "Self-destruct blast radius (36 blocks) below 10% HP."
+      },
+      "shamshel": {
+        "classification": "4th Angel",
+        "is_angel": true,
+        "recommended_weapons": [
+          "progressive_knife",
+          "pallet_rifle"
+        ],
+        "weakness": "Exposed lower core between whip sweeps; protect Umbilical Cable.",
+        "environmental_risk": "High-voltage plasma whips sever Umbilical Cables."
+      },
+      "ramiel": {
+        "classification": "5th Angel",
+        "is_angel": true,
+        "recommended_weapons": [
+          "positron_rifle",
+          "at_field_blade"
+        ],
+        "weakness": "Long-range Positron Sniper beam synced with defensive A.T. shield cover.",
+        "environmental_risk": "High-energy particle beam pierces weak A.T. barriers across open terrain."
+      },
+      "gaghiel": {
+        "classification": "6th Angel",
+        "is_angel": true,
+        "recommended_weapons": [
+          "positron_rifle",
+          "progressive_knife"
+        ],
+        "weakness": "Internal throat core exposed during 28-degree jaw lunge.",
+        "environmental_risk": "Aquatic drag slows EVA leg actuators and limits dodging."
+      },
+      "israfel": {
+        "classification": "7th Angel",
+        "is_angel": true,
+        "recommended_weapons": [
+          "progressive_knife",
+          "at_field_blade"
+        ],
+        "weakness": "Synchronized flanking strike destroying Alpha and Beta cores within the 10-second split window.",
+        "environmental_risk": "Desynchronized kills trigger rapid mitotic regeneration."
+      },
+      "sandalphon": {
+        "classification": "8th Angel",
+        "is_angel": true,
+        "recommended_weapons": [
+          "progressive_knife",
+          "positron_rifle"
+        ],
+        "weakness": "Thermal shock via coolant + high-frequency Progressive Knife puncture.",
+        "environmental_risk": "Extreme magma pressure and thermal energy drain."
+      },
+      "matarael": {
+        "classification": "9th Angel",
+        "is_angel": true,
+        "recommended_weapons": [
+          "pallet_rifle",
+          "positron_rifle"
+        ],
+        "weakness": "Central ventral eye exposed from underneath during acid deluge.",
+        "environmental_risk": "GeoFront Blackout disables standard HUD and umbilical grid."
+      },
+      "sahaquiel": {
+        "classification": "10th Angel",
+        "is_angel": true,
+        "recommended_weapons": [
+          "at_field_blade",
+          "progressive_knife"
+        ],
+        "weakness": "Multi-unit A.T. Field intercept catch followed by central core shatter.",
+        "environmental_risk": "Catastrophic orbital kinetic impact threatening Tokyo-2."
+      },
+      "bardiel_rogue": {
+        "classification": "13th Angel (Parasitic Infection of EVA-03)",
+        "is_angel": true,
+        "recommended_weapons": [
+          "progressive_knife",
+          "at_field_blade"
+        ],
+        "weakness": "Severing dorsal parasite tendrils disrupts mirrored EVA combat adaptations.",
+        "environmental_risk": "Mirrors pilot primary weapon and flank habits; Entry Plug hazard."
+      },
+      "mp_eva_s2_assault": {
+        "classification": "SEELE Mass-Production S2-Engine EVA Series (NOT an Angel)",
+        "is_angel": false,
+        "recommended_weapons": [
+          "spear_of_longinus",
+          "at_field_blade",
+          "progressive_knife"
+        ],
+        "weakness": "Destroy internal S2 cores completely; severed limbs regenerate if S2 Engine stays intact.",
+        "environmental_risk": "Coordinated aerial flanking with Replica Lances and infinite S2 power."
+      }
+    },
+    "world_locations": [
+      {
+        "id": "antarctica_site",
+        "name": "Antarctica Prologue Expedition Site",
+        "act_min": 0,
+        "coords": [
+          0,
+          70,
+          0
+        ],
+        "continuity": "project_original"
+      },
+      {
+        "id": "tokyo2_perimeter",
+        "name": "Tokyo-2 Fortified Perimeter",
+        "act_min": 1,
+        "coords": [
+          0,
+          72,
+          120
+        ],
+        "continuity": "deliberate_deviation"
+      },
+      {
+        "id": "nerv_hq_bridge",
+        "name": "NERV HQ Tactical Command Bridge",
+        "act_min": 1,
+        "coords": [
+          0,
+          42,
+          0
+        ],
+        "continuity": "canon"
+      },
+      {
+        "id": "geofront_dome",
+        "name": "GeoFront Subterranean Cavern",
+        "act_min": 1,
+        "coords": [
+          0,
+          32,
+          -40
+        ],
+        "continuity": "canon"
+      },
+      {
+        "id": "maintenance_bay",
+        "name": "NERV EVA Cage & Maintenance Bay",
+        "act_min": 1,
+        "coords": [
+          28,
+          36,
+          -12
+        ],
+        "continuity": "canon"
+      },
+      {
+        "id": "terminal_dogma",
+        "name": "Terminal Dogma \u2014 Central Shaft",
+        "act_min": 2,
+        "coords": [
+          0,
+          -24,
+          -64
+        ],
+        "continuity": "canon"
+      },
+      {
+        "id": "volcanic_site",
+        "name": "Mount Asama Volcanic Excavation Site",
+        "act_min": 2,
+        "coords": [
+          240,
+          68,
+          -180
+        ],
+        "continuity": "canon"
+      }
+    ],
+    "dialogue_registry": [
+      {
+        "id": "ritsuko.pre_battle.briefing",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_pre_battle_briefing",
+        "channel": "RITSUKO_TACTICAL",
+        "priority": 3,
+        "cooldown_ticks": 400,
+        "duration_ticks": 110,
+        "subtitle": "MAGI tactical projection online. Review target pattern, subsystem integrity, and weapon loadouts before launch."
+      },
+      {
+        "id": "ritsuko.battle.incoming_attack",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_incoming_attack",
+        "channel": "CRITICAL_ALERT",
+        "priority": 4,
+        "cooldown_ticks": 160,
+        "duration_ticks": 85,
+        "subtitle": "High-energy spike detected on target core! Evasive maneuvers \u2014 reinforce your A.T. Field now!"
+      },
+      {
+        "id": "ritsuko.battle.weakness_found",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_weakness_found",
+        "channel": "RITSUKO_TACTICAL",
+        "priority": 3,
+        "cooldown_ticks": 240,
+        "duration_ticks": 100,
+        "subtitle": "MAGI spectral analysis confirms A.T. Field phase fracture. Target core is exposed \u2014 focus fire!"
+      },
+      {
+        "id": "ritsuko.battle.critical_damage",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_critical_damage",
+        "channel": "CRITICAL_ALERT",
+        "priority": 4,
+        "cooldown_ticks": 200,
+        "duration_ticks": 100,
+        "subtitle": "Warning: EVA structural and actuator integrity dropping into the red zone. Energy bus destabilizing!"
+      },
+      {
+        "id": "ritsuko.battle.retreat_advised",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_retreat_advised",
+        "channel": "CRITICAL_ALERT",
+        "priority": 4,
+        "cooldown_ticks": 300,
+        "duration_ticks": 105,
+        "subtitle": "Projected survival probability has fallen below acceptable thresholds. Tactical withdrawal to Maintenance Bay recommended."
+      },
+      {
+        "id": "ritsuko.battle.pilot_disconnected",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_pilot_disconnected",
+        "channel": "MISSION_UPDATE",
+        "priority": 2,
+        "cooldown_ticks": 120,
+        "duration_ticks": 95,
+        "subtitle": "Pilot neural link dropped. Holding unit in protective standby and recalculating squad combat readiness."
+      },
+      {
+        "id": "ritsuko.battle.paused_no_pilots",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_battle_paused",
+        "channel": "MISSION_UPDATE",
+        "priority": 2,
+        "cooldown_ticks": 120,
+        "duration_ticks": 90,
+        "subtitle": "All pilots offline. Engagement state and target telemetry suspended safely until squad reconnection."
+      },
+      {
+        "id": "ritsuko.post_battle.victory",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_post_victory",
+        "channel": "RITSUKO_TACTICAL",
+        "priority": 3,
+        "cooldown_ticks": 200,
+        "duration_ticks": 100,
+        "subtitle": "Target silenced. Return units to the cages for LCL filtration, armor diagnostics, and neural debrief."
+      },
+      {
+        "id": "ritsuko.post_battle.wipe_analysis",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_wipe_analysis",
+        "channel": "CRITICAL_ALERT",
+        "priority": 4,
+        "cooldown_ticks": 200,
+        "duration_ticks": 120,
+        "subtitle": "All active Evangelions neutralized. Target remains at damaged status. Initiating 10-day NERV reconstruction protocol."
+      },
+      {
+        "id": "ritsuko.recovery.guidance",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_recovery_guidance",
+        "channel": "RITSUKO_TACTICAL",
+        "priority": 3,
+        "cooldown_ticks": 300,
+        "duration_ticks": 115,
+        "subtitle": "Use the 10-day window to fabricate EVA Repair Kits and restore damaged actuators \u2014 or deploy early if you accept the risk."
+      },
+      {
+        "id": "ritsuko.recovery.early_deploy_warning",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_early_deploy",
+        "channel": "CRITICAL_ALERT",
+        "priority": 4,
+        "cooldown_ticks": 160,
+        "duration_ticks": 110,
+        "subtitle": "Repairs are incomplete. Launching now retains all subsystem penalties against the target. Proceed with extreme caution."
+      },
+      {
+        "id": "ritsuko.reconnect.missed_briefing",
+        "speaker": "ritsuko",
+        "speaker_name": "Dr. Ritsuko Akagi",
+        "sound_id": "ngtimpact.voice.ritsuko_reconnect_briefing",
+        "channel": "MISSION_UPDATE",
+        "priority": 3,
+        "cooldown_ticks": 100,
+        "duration_ticks": 110,
+        "subtitle": "Welcome back to NERV telemetry. Synchronizing current campaign chapter, target HP, and EVA repair status."
+      },
+      {
+        "id": "misato.iconic.launch",
+        "speaker": "misato",
+        "speaker_name": "Misato Katsuragi",
+        "sound_id": "ngtimpact.voice.misato_launch",
+        "channel": "RITSUKO_TACTICAL",
+        "priority": 3,
+        "cooldown_ticks": 240,
+        "duration_ticks": 95,
+        "subtitle": "All locks disengaged! Evangelion launch \u2014 show them everything NERV was built for!"
+      },
+      {
+        "id": "misato.iconic.rally",
+        "speaker": "misato",
+        "speaker_name": "Misato Katsuragi",
+        "sound_id": "ngtimpact.voice.misato_rally",
+        "channel": "NPC_DIALOGUE",
+        "priority": 1,
+        "cooldown_ticks": 300,
+        "duration_ticks": 100,
+        "subtitle": "Don't run away from this fight \u2014 I'm right here on command bridge watching your back."
+      },
+      {
+        "id": "maya.iconic.telemetry",
+        "speaker": "maya",
+        "speaker_name": "Maya Ibuki",
+        "sound_id": "ngtimpact.voice.maya_telemetry",
+        "channel": "MISSION_UPDATE",
+        "priority": 2,
+        "cooldown_ticks": 200,
+        "duration_ticks": 90,
+        "subtitle": "Harmonics locked! Neural pulse steady across all channels \u2014 LCL pressure nominal!"
+      },
+      {
+        "id": "makoto.iconic.pattern_blue",
+        "speaker": "makoto",
+        "speaker_name": "Makoto Hyuga",
+        "sound_id": "ngtimpact.voice.makoto_pattern_blue",
+        "channel": "CRITICAL_ALERT",
+        "priority": 4,
+        "cooldown_ticks": 200,
+        "duration_ticks": 85,
+        "subtitle": "Blood type verified: Pattern Blue! Target crossing the outer defense perimeter!"
+      },
+      {
+        "id": "shigeru.iconic.comms",
+        "speaker": "shigeru",
+        "speaker_name": "Shigeru Aoba",
+        "sound_id": "ngtimpact.voice.shigeru_comms",
+        "channel": "MISSION_UPDATE",
+        "priority": 2,
+        "cooldown_ticks": 240,
+        "duration_ticks": 90,
+        "subtitle": "All emergency arrays live. Maintaining encrypted tactical comms across every EVA cockpit."
+      },
+      {
+        "id": "kaworu.iconic.grace",
+        "speaker": "kaworu",
+        "speaker_name": "Kaworu Nagisa",
+        "sound_id": "ngtimpact.voice.kaworu_grace",
+        "channel": "NPC_DIALOGUE",
+        "priority": 1,
+        "cooldown_ticks": 300,
+        "duration_ticks": 105,
+        "subtitle": "The A.T. Field is the light of the soul \u2014 the wall every heart builds, yet longs to cross."
+      }
+    ]
   }
 };

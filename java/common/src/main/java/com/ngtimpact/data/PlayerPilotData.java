@@ -1,15 +1,32 @@
 package com.ngtimpact.data;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Per-player Pilot state synced across sessions & multiplayer join/reconnect.
+ * Persistent per-player Pilot state synced across sessions, server restarts, and multiplayer reconnects.
  */
 public final class PlayerPilotData {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Map<UUID, PlayerPilotData> PILOTS = new HashMap<>();
 
-    public final UUID playerId;
+    public UUID playerId;
     public String playerName;
+    public boolean joinedMidCampaign = false;
+    public float audioVolume = 0.85f;
+    public boolean subtitlesEnabled = true;
+    public final Set<String> seenDialogueIds = new LinkedHashSet<>();
+    public int lastSeenEventSeq = 0;
+    public String chosenStrategy = "balanced";
+
     public double syncRate = 45.0;
     public double peakSyncRate = 45.0;
     public int traumaTier = 0;
@@ -24,7 +41,7 @@ public final class PlayerPilotData {
     public String pilotingEvaId = null;
     public String equippedWeapon = "progressive_knife";
     public boolean umbilicalConnected = true;
-    public int batteryTier = 1; // Lilith Unit 01 uses Tiers 1 -> 2 -> 3 -> 4 (Unpowered Autonomous)
+    public int batteryTier = 1;
     public int batterySecondsLeft = 300;
     public int atFieldCharge = 100;
     public boolean atFieldActive = false;
@@ -32,30 +49,65 @@ public final class PlayerPilotData {
     public final Set<String> specialities = new LinkedHashSet<>();
     public final Map<String, Integer> npcBonds = new HashMap<>();
 
-    // LCL Void Question Session ("Answer Right -> Break Free", threshold >= 65%)
     public final List<Integer> lclAffirmationScores = new ArrayList<>();
     public boolean lclCompleted = false;
     public boolean lclPassedThreshold = false;
     public long lclStartTick = 0L;
 
+    public PlayerPilotData() {}
+
     public PlayerPilotData(UUID id, String name) {
         this.playerId = id;
         this.playerName = name;
-        npcBonds.put("misato", 20);
-        npcBonds.put("ritsuko", 15);
-        npcBonds.put("makoto", 15);
-        npcBonds.put("maya", 15);
-        npcBonds.put("shigeru", 15);
-        npcBonds.put("kaworu", 0);
+        ensureDefaultBonds();
+    }
+
+    public void ensureDefaultBonds() {
+        npcBonds.putIfAbsent("misato", 20);
+        npcBonds.putIfAbsent("ritsuko", 15);
+        npcBonds.putIfAbsent("makoto", 15);
+        npcBonds.putIfAbsent("maya", 15);
+        npcBonds.putIfAbsent("shigeru", 15);
+        npcBonds.putIfAbsent("kaworu", 0);
     }
 
     public static PlayerPilotData get(UUID id, String name) {
         return PILOTS.computeIfAbsent(id, k -> new PlayerPilotData(k, name));
     }
 
-    /**
-     * Paced Trauma increase: regular deaths NEVER add trauma; max +1 tier per Act.
-     */
+    public static PlayerPilotData loadOrCreate(MinecraftServer server, UUID id, String name) {
+        if (PILOTS.containsKey(id)) return PILOTS.get(id);
+        if (server != null) {
+            Path p = resolvePath(server, id);
+            if (Files.exists(p)) {
+                try {
+                    PlayerPilotData loaded = GSON.fromJson(Files.readString(p, StandardCharsets.UTF_8), PlayerPilotData.class);
+                    if (loaded != null) {
+                        loaded.playerId = id;
+                        loaded.playerName = name;
+                        loaded.ensureDefaultBonds();
+                        PILOTS.put(id, loaded);
+                        return loaded;
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+        return get(id, name);
+    }
+
+    public void saveToDisk(MinecraftServer server) {
+        if (server == null || playerId == null) return;
+        Path p = resolvePath(server, playerId);
+        try {
+            Files.createDirectories(p.getParent());
+            Files.writeString(p, GSON.toJson(this), StandardCharsets.UTF_8);
+        } catch (IOException ignored) {}
+    }
+
+    private static Path resolvePath(MinecraftServer server, UUID id) {
+        return server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("ngtimpact_pilots").resolve(id + ".json");
+    }
+
     public boolean tryAddTrauma(int currentAct, String reason) {
         if (traumaTier >= 5) return false;
         int gained = traumaGainedPerAct.getOrDefault(currentAct, 0);

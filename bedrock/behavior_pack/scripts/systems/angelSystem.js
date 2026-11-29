@@ -12,14 +12,30 @@ import {
   saveWorldState,
   getPilotState,
   savePilotState,
+  getEvaCondition,
+  saveEvaCondition,
+  appendCampaignEvent,
   adjustSyncRate,
-  tryAddTrauma
+  tryAddTrauma,
+  RECOVERY_DURATION_TICKS
 } from "./stateManager.js";
 import { broadcastRadioTransmission, playSpatialAngelCue, playBgmForAll, broadcastSound } from "./audioSystem.js";
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
 import { enqueueCityDestruction } from "./worldBuilder.js";
+import {
+  ritsukoPreBattleBriefing,
+  ritsukoWeaknessDiscovered,
+  ritsukoPilotDisconnectUpdate,
+  ritsukoPostBattleAnalysis,
+  ritsukoRecoveryGuidance,
+  ritsukoReconnectBriefing
+} from "./tacticalAdvisor.js";
 
 let activeEncounter = null;
+
+export function resetActiveEncounterMemory() {
+  activeEncounter = null;
+}
 
 function syncEncounterToWorldState() {
   const ws = getWorldState();
@@ -32,8 +48,14 @@ function syncEncounterToWorldState() {
       maxHp: activeEncounter.maxHp,
       atFieldLayersRemaining: activeEncounter.atFieldLayersRemaining,
       atFieldNeutralized: activeEncounter.atFieldNeutralized,
-      phase: activeEncounter.phase
+      phase: activeEncounter.phase,
+      battleState: activeEncounter.battleState || ws.battleState || "ACTIVE",
+      participatingPilotIds: [...(activeEncounter.participatingPilotIds || [])],
+      defeatedEvaIds: [...(activeEncounter.defeatedEvaIds || [])],
+      rewardedPilotIds: [...(activeEncounter.rewardedPilotIds || [])],
+      location: activeEncounter.location || { x: 0, y: 80, z: 48 }
     };
+    ws.battleState = activeEncounter.battleState || ws.battleState;
   }
   saveWorldState(ws);
 }
@@ -50,13 +72,17 @@ export function getActiveEncounter() {
           hp: ws.activeEncounterSync.hp,
           atFieldLayersRemaining: ws.activeEncounterSync.atFieldLayersRemaining,
           atFieldNeutralized: ws.activeEncounterSync.atFieldNeutralized,
+          battleState: ws.activeEncounterSync.battleState || ws.battleState || "PAUSED",
+          participatingPilotIds: [...(ws.activeEncounterSync.participatingPilotIds || [])],
+          defeatedEvaIds: [...(ws.activeEncounterSync.defeatedEvaIds || [])],
+          rewardedPilotIds: [...(ws.activeEncounterSync.rewardedPilotIds || [])],
           splitAlphaHp: spec.id === "israfel" ? Math.round(ws.activeEncounterSync.hp / 2) : 0,
           splitBetaHp: spec.id === "israfel" ? Math.round(ws.activeEncounterSync.hp / 2) : 0,
           splitWindowTicks: 240,
           alphaDefeatedTick: -1,
           betaDefeatedTick: -1,
           sahaquielCaught: false,
-          location: { x: 0, y: 80, z: 48 },
+          location: ws.activeEncounterSync.location || { x: 0, y: 80, z: 48 },
           adaptation: computeAngelAdaptation(spec),
           soloSupportActive: world.getAllPlayers().length <= 1 && spec.is_hard_tier,
           halfHpAnnounced: ws.activeEncounterSync.hp <= ws.activeEncounterSync.maxHp * 0.5,
@@ -117,20 +143,42 @@ export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
   );
   if (!angelSpec) return null;
 
+  // Prevent duplicate encounters: if the SAME Angel is already active or preserved in recovery, reuse its exact HP!
+  const existing = getActiveEncounter();
+  if (existing && existing.spec.id === angelSpec.id && existing.hp > 0) {
+    if (existing.battleState === "PAUSED" && world.getAllPlayers().length > 0) {
+      existing.battleState = "ACTIVE";
+      syncEncounterToWorldState();
+    }
+    return existing;
+  }
+
   const onlinePlayers = world.getAllPlayers();
   const isSolo = onlinePlayers.length <= 1;
   const hpMult = ws.ngPlus ? 1.5 : 1.0;
   const maxHp = Math.round(angelSpec.max_health * hpMult);
+  const preserveHp =
+    ws.recovery && ws.recovery.preservedAngelId === angelSpec.id && ws.recovery.preservedAngelHp > 0
+      ? ws.recovery.preservedAngelHp
+      : maxHp;
   const adaptation = computeAngelAdaptation(angelSpec);
+
+  // Battle State Machine: PREPARATION -> ACTIVE (or PAUSED if zero players online)
+  ws.battleState = "PREPARATION";
+  saveWorldState(ws);
 
   activeEncounter = {
     spec: angelSpec,
     maxHp,
-    hp: maxHp,
+    hp: Math.min(maxHp, preserveHp),
     atFieldLayersRemaining: angelSpec.at_field_layers,
     atFieldNeutralized: false,
-    splitAlphaHp: angelSpec.id === "israfel" ? Math.round(maxHp / 2) : 0,
-    splitBetaHp: angelSpec.id === "israfel" ? Math.round(maxHp / 2) : 0,
+    battleState: onlinePlayers.length > 0 ? "ACTIVE" : "PAUSED",
+    participatingPilotIds: onlinePlayers.map(p => p.id),
+    defeatedEvaIds: [],
+    rewardedPilotIds: [],
+    splitAlphaHp: angelSpec.id === "israfel" ? Math.round(Math.min(maxHp, preserveHp) / 2) : 0,
+    splitBetaHp: angelSpec.id === "israfel" ? Math.round(Math.min(maxHp, preserveHp) / 2) : 0,
     splitWindowTicks: isSolo ? 320 : 200,
     alphaDefeatedTick: -1,
     betaDefeatedTick: -1,
@@ -138,13 +186,15 @@ export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
     location: spawnLocation || { x: 0, y: 80, z: 48 },
     adaptation,
     soloSupportActive: isSolo && angelSpec.is_hard_tier,
-    halfHpAnnounced: false,
-    phase: 1
+    halfHpAnnounced: preserveHp <= maxHp * 0.5,
+    phase: ws.recovery?.preservedAngelId === angelSpec.id ? (ws.recovery.preservedBattlePhase || 1) : 1
   };
 
   ws.activeAngelId = angelSpec.id;
+  ws.battleState = activeEncounter.battleState;
   saveWorldState(ws);
   syncEncounterToWorldState();
+  appendCampaignEvent("encounter_start", `${angelSpec.name} engaged (${activeEncounter.hp}/${maxHp} HP)`, ws.campaignClockTicks);
 
   // Spawn entity in world if dimension supports it
   try {
@@ -158,7 +208,13 @@ export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
   triggerCutscene("CS-04", { angelName: `${angelSpec.name} (${angelSpec.designation})` });
   playBgmForAll("bgm_04_combat", 0.7);
   playSpatialAngelCue(angelSpec.id, activeEncounter.location);
-  broadcastRadioTransmission("shigeru", "Shigeru Aoba", `Pattern Blue confirmed! ${angelSpec.name} (${angelSpec.designation}) inbound on Tokyo-2!`, "§c");
+  const patternMsg = angelSpec.is_angel === false
+    ? `SEELE hostile force detected: ${angelSpec.name} (Mass-Production Evangelion Series — NOT an Angel)!`
+    : `Pattern Blue confirmed! ${angelSpec.name} (${angelSpec.designation}) inbound on Tokyo-2!`;
+  broadcastRadioTransmission("shigeru", "Shigeru Aoba", patternMsg, "§c");
+  if (onlinePlayers.length > 0) {
+    ritsukoPreBattleBriefing(onlinePlayers[0], angelSpec.id, ws.campaignClockTicks);
+  }
 
   if (activeEncounter.soloSupportActive) {
     broadcastRadioTransmission("misato", "Misato Katsuragi", "Deploying NERV Autonomous Support Units to cover your flanks for solo operation!", "§b");
@@ -186,18 +242,21 @@ export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
  * Neutralizes the Angel's A.T. Field and records behavioral direction during Angels 1-5.
  */
 export function neutralizeAngelAtField(player, direction = "N") {
-  if (!activeEncounter) return { ok: false };
+  const enc = getActiveEncounter();
+  if (!enc) return { ok: false };
   const ps = getPilotState(player);
-  if (activeEncounter.spec.learning_role === "observe") {
+  if (enc.spec.learning_role === "observe") {
     recordBehavioralObservation(direction, ps.equippedWeapon, "mid");
   }
-  activeEncounter.atFieldLayersRemaining = Math.max(0, activeEncounter.atFieldLayersRemaining - 1);
-  if (activeEncounter.atFieldLayersRemaining === 0 || activeEncounter.soloSupportActive) {
-    activeEncounter.atFieldNeutralized = true;
+  enc.atFieldLayersRemaining = Math.max(0, enc.atFieldLayersRemaining - 1);
+  if (enc.atFieldLayersRemaining === 0 || enc.soloSupportActive) {
+    enc.atFieldNeutralized = true;
     broadcastSound("ngtimpact.sfx.at_field_deploy", { volume: 0.9 });
-    broadcastRadioTransmission("maya", "Maya Ibuki", `${activeEncounter.spec.name}'s A.T. Field neutralized! Core exposed!`, "§a");
+    broadcastRadioTransmission("maya", "Maya Ibuki", `${enc.spec.name}'s A.T. Field neutralized! Core exposed!`, "§a");
+    ritsukoWeaknessDiscovered(enc.spec.name, "A.T. Field collapsed — focus high-frequency strikes on exposed core!", getWorldState().campaignClockTicks);
   }
-  return { ok: true, neutralized: activeEncounter.atFieldNeutralized };
+  syncEncounterToWorldState();
+  return { ok: true, neutralized: enc.atFieldNeutralized };
 }
 
 /**
@@ -339,21 +398,36 @@ export function applyAngel9Choice(player, choice) {
 }
 
 export function completeAngelVictory(player, dimension, currentTick = 0) {
-  if (!activeEncounter) return null;
+  const enc = getActiveEncounter();
+  if (!enc) return null;
   const ws = getWorldState();
-  const spec = activeEncounter.spec;
+  const spec = enc.spec;
 
   if (!ws.angelsDefeated.includes(spec.id)) {
     ws.angelsDefeated.push(spec.id);
   }
   ws.activeAngelId = null;
+  ws.battleState = "VICTORY";
+  // Clear any preserved recovery data for this defeated target
+  if (ws.recovery && ws.recovery.preservedAngelId === spec.id) {
+    ws.recovery.active = false;
+    ws.recovery.preservedAngelId = null;
+    ws.recovery.preservedAngelHp = 0;
+    ws.recovery.preservedAngelMaxHp = 0;
+    ws.recovery.earlyDeploymentApproved = false;
+  }
   ws.seeleScenario = Math.min(23, ws.seeleScenario + 2);
   if (spec.number === 7) ws.blackoutRemainingSec = 0;
 
-  // Award +10% Sync Rate to participating pilots
+  // Award +10% Sync Rate to participating pilots ONCE (zero duplicate rewards on reconnect!)
+  const rewarded = new Set(enc.rewardedPilotIds || []);
   for (const p of world.getAllPlayers()) {
-    adjustSyncRate(p, 10);
+    if (!rewarded.has(p.id)) {
+      adjustSyncRate(p, 10);
+      rewarded.add(p.id);
+    }
   }
+  enc.rewardedPilotIds = [...rewarded];
 
   if (spec.number === 8) {
     triggerCutscene("CS-22", {
@@ -370,20 +444,28 @@ export function completeAngelVictory(player, dimension, currentTick = 0) {
     ws.mpEvaFinalePhase = 2;
     ws.act = 4;
     ws.seeleScenario = 23;
+    ws.battleState = "AFTERMATH";
     saveWorldState(ws);
+    appendCampaignEvent("victory", `${spec.name} defeated — Act 4 Instrumentality initiated`, currentTick);
+    ritsukoPostBattleAnalysis("victory", spec.id, currentTick);
+    activeEncounter = null;
+    syncEncounterToWorldState();
     triggerCutscene("CS-14", {
       title: "UNIT 01 SUSPENDED IN THE SKY",
       subtitle: "Encircled by the S2-Engine EVAs, Eva Unit 01 initiates Human Instrumentality..."
     });
-    activeEncounter = null;
     return { defeated: spec.id, triggerInstrumentality: true };
   } else {
     triggerCutscene("CS-05", { angelName: spec.name });
   }
 
+  ws.battleState = "AFTERMATH";
   saveWorldState(ws);
+  appendCampaignEvent("victory", `${spec.name} neutralized (${ws.angelsDefeated.length}/10 complete)`, currentTick);
+  ritsukoPostBattleAnalysis("victory", spec.id, currentTick);
   const defeatedId = spec.id;
   activeEncounter = null;
+  syncEncounterToWorldState();
   return { defeated: defeatedId, triggerInstrumentality: false, totalDefeated: ws.angelsDefeated.length };
 }
 
@@ -397,4 +479,270 @@ export function handlePilotCriticalHitInBattle(player, currentTick) {
     return triggerLilithEmergencyHospitalSlot(player, angelNum, currentTick);
   }
   return { triggered: false };
+}
+
+// ===========================================================================
+// ASYNCHRONOUS MULTIPLAYER BATTLE LIFECYCLE & 10-DAY TOTAL PARTY WIPE RECOVERY
+// ===========================================================================
+
+/**
+ * Handles a player disconnecting at any time — including mid-Angel battle or mid-recovery.
+ * Offline players NEVER take damage or lose equipment. If 0 participating pilots remain online,
+ * the battle safely transitions ACTIVE -> PAUSED while preserving exact Angel HP & phase.
+ */
+export function handlePilotDisconnect(playerId, playerName, currentTick = 0) {
+  const ws = getWorldState();
+  const enc = getActiveEncounter();
+  const remainingOnline = world.getAllPlayers().filter(p => p.id !== playerId);
+
+  if (enc && enc.hp > 0 && enc.battleState === "ACTIVE") {
+    const remainingPilots = remainingOnline.filter(p =>
+      enc.participatingPilotIds.includes(p.id) || Boolean(getPilotState(p).pilotingEvaId)
+    );
+    if (remainingOnline.length === 0 || remainingPilots.length === 0) {
+      enc.battleState = "PAUSED";
+      ws.battleState = "PAUSED";
+      syncEncounterToWorldState();
+      appendCampaignEvent("battle_paused", `${playerName} disconnected — ${enc.spec.name} paused at ${enc.hp}/${enc.maxHp} HP`, currentTick);
+      ritsukoPilotDisconnectUpdate(playerName, 0, currentTick);
+      return { paused: true, remainingPilots: 0, preservedHp: enc.hp };
+    }
+    appendCampaignEvent("pilot_disconnect", `${playerName} disconnected mid-battle (${remainingPilots.length} pilot(s) active)`, currentTick);
+    ritsukoPilotDisconnectUpdate(playerName, remainingPilots.length, currentTick);
+    return { paused: false, remainingPilots: remainingPilots.length, preservedHp: enc.hp };
+  }
+  return { paused: false, remainingPilots: remainingOnline.length };
+}
+
+/**
+ * Handles a returning or late-joining player reconnecting during standby, paused battle, active battle, or recovery.
+ * Never resets campaign progress, never creates duplicate Angels, and delivers ONE concise missed-event briefing.
+ */
+export function handlePilotReconnect(player, currentTick = 0) {
+  const ws = getWorldState();
+  const ps = getPilotState(player);
+  const enc = getActiveEncounter();
+
+  let resumedBattle = false;
+  if (enc && enc.hp > 0) {
+    if (!enc.participatingPilotIds.includes(player.id)) {
+      enc.participatingPilotIds.push(player.id);
+    }
+    if (enc.battleState === "PAUSED") {
+      enc.battleState = "ACTIVE";
+      ws.battleState = "ACTIVE";
+      resumedBattle = true;
+      appendCampaignEvent("battle_resumed", `${player.name} reconnected — resumed ${enc.spec.name} at ${enc.hp}/${enc.maxHp} HP`, currentTick);
+    }
+    syncEncounterToWorldState();
+  }
+
+  // Deliver concise missed-event briefing (does NOT replay old voice lines)
+  const briefing = ritsukoReconnectBriefing(player, currentTick);
+  if (ws.recovery.active) {
+    ritsukoRecoveryGuidance(player, currentTick);
+  }
+  return {
+    resumedBattle,
+    battleState: ws.battleState,
+    inRecovery: ws.recovery.active,
+    preservedAngelId: ws.recovery.preservedAngelId || enc?.spec.id || null,
+    preservedAngelHp: enc ? enc.hp : ws.recovery.preservedAngelHp,
+    syncRateRestored: ps.syncRate,
+    briefing
+  };
+}
+
+/**
+ * Explicit tactical retreat during battle — transitions ACTIVE -> RETREAT -> AFTERMATH while preserving Angel HP.
+ */
+export function requestTacticalRetreat(player, currentTick = 0) {
+  const ws = getWorldState();
+  const enc = getActiveEncounter();
+  if (!enc || enc.hp <= 0) return { ok: false, reason: "no_active_battle" };
+  enc.battleState = "RETREAT";
+  ws.battleState = "RETREAT";
+  ws.recovery.preservedAngelId = enc.spec.id;
+  ws.recovery.preservedAngelHp = enc.hp;
+  ws.recovery.preservedAngelMaxHp = enc.maxHp;
+  ws.recovery.preservedBattlePhase = enc.phase;
+  syncEncounterToWorldState();
+  appendCampaignEvent("retreat", `${player.name} executed tactical retreat (${enc.spec.name} held at ${enc.hp} HP)`, currentTick);
+  ws.battleState = "AFTERMATH";
+  activeEncounter = null;
+  syncEncounterToWorldState();
+  return { ok: true, preservedAngelId: ws.recovery.preservedAngelId, preservedAngelHp: ws.recovery.preservedAngelHp };
+}
+
+/**
+ * Records an EVA unit being defeated during an Angel battle.
+ * - If other participating EVAs are still operational, combat continues!
+ * - If EVERY participating EVA is defeated (Total Party Wipe), preserves the Angel at its EXACT
+ *   remaining HP, preserves campaign & player progress, records persistent subsystem damage,
+ *   and initiates the persistent 10-Minecraft-day Recovery Period!
+ */
+export function recordEvaDefeatedInBattle(player, evaId, battleDamage = {}, currentTick = 0) {
+  const ws = getWorldState();
+  const enc = getActiveEncounter();
+  const cond = { ...getEvaCondition(evaId) };
+
+  // Apply realistic battle-caused damage across subsystems (default severe wipe wear if unspecified)
+  cond.structural = Math.max(0, Math.round(cond.structural - (battleDamage.structural ?? 65)));
+  cond.legs = Math.max(0, Math.round(cond.legs - (battleDamage.legs ?? 55)));
+  cond.arms = Math.max(0, Math.round(cond.arms - (battleDamage.arms ?? 50)));
+  cond.weapons = Math.max(0, Math.round(cond.weapons - (battleDamage.weapons ?? 45)));
+  cond.energy = Math.max(0, Math.round(cond.energy - (battleDamage.energy ?? 60)));
+  cond.syncInstability = Math.max(0, Math.round(cond.syncInstability - (battleDamage.syncInstability ?? 40)));
+  cond.defeated = true;
+  saveEvaCondition(evaId, cond);
+
+  // Safely eject the defeated pilot without resetting inventory/campaign
+  const ps = getPilotState(player);
+  ps.pilotingEvaId = null;
+  ps.atFieldActive = false;
+  savePilotState(player, ps);
+
+  if (enc && !enc.defeatedEvaIds.includes(evaId)) {
+    enc.defeatedEvaIds.push(evaId);
+  }
+
+  // Check if any other participating online pilot still has an active operational EVA
+  const survivingPilots = world.getAllPlayers().filter(p => {
+    const pState = getPilotState(p);
+    if (!pState.pilotingEvaId) return false;
+    const c = getEvaCondition(pState.pilotingEvaId);
+    return !c.defeated;
+  });
+
+  if (survivingPilots.length > 0) {
+    if (enc) syncEncounterToWorldState();
+    appendCampaignEvent("eva_down", `${evaId} neutralized; ${survivingPilots.length} EVA(s) still holding the line`, currentTick);
+    return {
+      totalPartyWipe: false,
+      survivingEvaCount: survivingPilots.length,
+      battleState: enc ? enc.battleState : ws.battleState,
+      evaCondition: cond
+    };
+  }
+
+  // TOTAL PARTY WIPE DETECTED -> Preserve Angel & Campaign, Enter Persistent 10-Day Recovery Period!
+  const targetId = enc ? enc.spec.id : (ws.activeAngelId || ws.recovery.preservedAngelId || "sachiel");
+  const targetHp = enc ? enc.hp : (ws.recovery.preservedAngelHp || 500);
+  const targetMaxHp = enc ? enc.maxHp : (ws.recovery.preservedAngelMaxHp || 600);
+  const targetPhase = enc ? enc.phase : (ws.recovery.preservedBattlePhase || 1);
+
+  ws.battleState = "DEFEAT";
+  ws.recovery = {
+    active: true,
+    wipeCount: (ws.recovery.wipeCount || 0) + 1,
+    startedAtCampaignTick: ws.campaignClockTicks,
+    endsAtCampaignTick: ws.campaignClockTicks + RECOVERY_DURATION_TICKS,
+    preservedAngelId: targetId,
+    preservedAngelHp: targetHp,
+    preservedAngelMaxHp: targetMaxHp,
+    preservedBattlePhase: targetPhase,
+    earlyDeploymentApproved: false,
+    repairMissionsCompleted: 0,
+    expiredHandled: false
+  };
+  // Suspend active battle without resetting the Angel's HP or campaign Act!
+  activeEncounter = null;
+  ws.activeEncounterSync = null;
+  ws.battleState = "AFTERMATH";
+  saveWorldState(ws);
+
+  appendCampaignEvent(
+    "total_party_wipe",
+    `Total Party Wipe #${ws.recovery.wipeCount}! ${targetId} preserved at ${targetHp}/${targetMaxHp} HP. 10-day recovery active.`,
+    currentTick
+  );
+  ritsukoPostBattleAnalysis("wipe", targetId, currentTick);
+  ritsukoRecoveryGuidance(player, currentTick);
+
+  return {
+    totalPartyWipe: true,
+    wipeCount: ws.recovery.wipeCount,
+    recoveryActive: true,
+    preservedAngelId: targetId,
+    preservedAngelHp: targetHp,
+    preservedAngelMaxHp: targetMaxHp,
+    recoveryEndsAtTick: ws.recovery.endsAtCampaignTick,
+    evaCondition: cond
+  };
+}
+
+/**
+ * Resumes the exact preserved Angel encounter from recovery (either after repairing OR deploying early).
+ * NEVER resets the Angel to full health!
+ */
+export function resumePreservedEncounterFromRecovery(player, currentTick = 0) {
+  const ws = getWorldState();
+  const targetId = ws.recovery.preservedAngelId;
+  if (!targetId || ws.recovery.preservedAngelHp <= 0) return null;
+
+  const preservedHp = ws.recovery.preservedAngelHp;
+  const preservedPhase = ws.recovery.preservedBattlePhase || 1;
+  ws.recovery.active = false;
+  ws.recovery.earlyDeploymentApproved = ws.campaignClockTicks < ws.recovery.endsAtCampaignTick;
+  saveWorldState(ws);
+
+  const enc = spawnAngelEncounter(targetId, player?.dimension, { x: 0, y: 80, z: 48 });
+  if (enc) {
+    enc.hp = Math.min(enc.maxHp, preservedHp);
+    enc.phase = preservedPhase;
+    enc.battleState = "ACTIVE";
+    syncEncounterToWorldState();
+  }
+  appendCampaignEvent("recovery_redeploy", `Re-engaged ${targetId} at preserved ${preservedHp} HP`, currentTick);
+  return enc;
+}
+
+/**
+ * Advances the unified monotonic campaign clock (24,000 ticks = 1 Minecraft day; 240,000 = 10 days).
+ * When the 10-day recovery window expires naturally, NERV automated emergency repairs restore
+ * defeated units to 75% baseline operational status while STILL preserving the Angel's remaining HP!
+ */
+export function advanceRecoveryCampaignClock(deltaTicks, currentTick = 0) {
+  if (!deltaTicks || deltaTicks <= 0) return { expired: false };
+  const ws = getWorldState();
+  ws.campaignClockTicks = (ws.campaignClockTicks || 0) + deltaTicks;
+
+  if (ws.recovery.active && ws.campaignClockTicks >= ws.recovery.endsAtCampaignTick && !ws.recovery.expiredHandled) {
+    ws.recovery.active = false;
+    ws.recovery.expiredHandled = true;
+    // NERV 10-day automated baseline recovery restores defeated EVAs to >= 75% operational readiness
+    for (const eid of ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
+      const c = getEvaCondition(eid);
+      c.structural = Math.max(c.structural, 75);
+      c.legs = Math.max(c.legs, 75);
+      c.arms = Math.max(c.arms, 75);
+      c.weapons = Math.max(c.weapons, 75);
+      c.energy = Math.max(c.energy, 75);
+      c.syncInstability = Math.max(c.syncInstability, 75);
+      c.defeated = false;
+      ws.evaCondition[eid] = c;
+      ws.evaArmorIntegrity[eid] = c.structural;
+    }
+    saveWorldState(ws);
+    appendCampaignEvent(
+      "recovery_expired",
+      `10-day recovery complete. EVAs restored to >=75% baseline; ${ws.recovery.preservedAngelId} still at ${ws.recovery.preservedAngelHp} HP.`,
+      currentTick
+    );
+    return {
+      expired: true,
+      campaignClockTicks: ws.campaignClockTicks,
+      preservedAngelId: ws.recovery.preservedAngelId,
+      preservedAngelHp: ws.recovery.preservedAngelHp
+    };
+  }
+
+  saveWorldState(ws);
+  const ticksLeft = ws.recovery.active ? Math.max(0, ws.recovery.endsAtCampaignTick - ws.campaignClockTicks) : 0;
+  return {
+    expired: false,
+    campaignClockTicks: ws.campaignClockTicks,
+    ticksRemaining: ticksLeft,
+    daysRemaining: Math.round((ticksLeft / 24000) * 100) / 100
+  };
 }

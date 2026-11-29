@@ -11,45 +11,168 @@ import {
   saveWorldState,
   getPilotState,
   savePilotState,
+  getEvaCondition,
+  saveEvaCondition,
+  appendCampaignEvent,
   adjustSyncRate,
   tryAddTrauma
 } from "./stateManager.js";
 import { playSoundSafe, playReactiveEvaHum, broadcastRadioTransmission } from "./audioSystem.js";
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
-import { getActiveEncounter, neutralizeAngelAtField, damageActiveAngel } from "./angelSystem.js";
+import { getActiveEncounter, neutralizeAngelAtField, damageActiveAngel, resumePreservedEncounterFromRecovery } from "./angelSystem.js";
+import { computeCombatReadiness, deliverDialogue, ritsukoCriticalDamageWarning } from "./tacticalAdvisor.js";
 
 /**
- * Returns the identical base combat stats for ALL EVAs (Units 00, 01, 02).
- * Only the Lilith pilot receives special perks — base units are strictly equal.
+ * Returns the identical base combat stats for ALL EVAs (Units 00, 01, 02) modulated by
+ * Sync Rate AND real mechanical penalties from any persistent damaged EVA subsystems!
+ * Fully repaired EVAs (100% across all 6 subsystems) perform at full baseline capability.
  */
-export function getEvaCombatStats(player) {
+export function getEvaCombatStats(player, evaIdOverride = null) {
   const ps = getPilotState(player);
   const base = SPEC.evas.base_stats;
   const tier = SPEC.evas.sync_rate_tiers.find(t => ps.syncRate >= t.min && ps.syncRate <= t.max)
     || SPEC.evas.sync_rate_tiers[2];
 
-  let dmgMult = tier.damage_mult;
-  let spdMult = tier.speed_mult;
+  const evaId = evaIdOverride || ps.pilotingEvaId || (ps.isLilithPilot ? "eva_unit_01" : "eva_unit_00");
+  const cond = getEvaCondition(evaId);
 
-  if (ps.isLilithPilot && ps.pilotingEvaId === "eva_unit_01" && ps.batteryTier === 3) {
+  // Real gameplay consequences per damaged subsystem (all 1.0 when repaired to 100%)
+  const legFactor = 0.55 + 0.45 * (cond.legs / 100);                 // Leg damage -> up to -45% speed & dodge
+  const armFactor = 0.60 + 0.40 * (cond.arms / 100);                 // Arm damage -> up to -40% attack effectiveness
+  const weaponFactor = 0.65 + 0.35 * (cond.weapons / 100);           // Weapon damage -> up to -35% weapon output
+  const energyFactor = 0.50 + 0.50 * (cond.energy / 100);            // Energy damage -> up to -50% battery & AT recharge
+  const incomingDamageMult = 1.0 + 0.60 * ((100 - cond.structural) / 100); // Structural damage -> up to +60% vulnerability
+  const syncUnstable = cond.syncInstability < 65;
+
+  let dmgMult = tier.damage_mult * armFactor * weaponFactor;
+  let spdMult = tier.speed_mult * legFactor;
+
+  if (ps.isLilithPilot && evaId === "eva_unit_01" && ps.batteryTier === 3) {
     dmgMult *= 1.25;
-  } else if (ps.isLilithPilot && ps.pilotingEvaId === "eva_unit_01" && ps.batteryTier === 2) {
+  } else if (ps.isLilithPilot && evaId === "eva_unit_01" && ps.batteryTier === 2) {
     spdMult *= 1.1;
   }
 
   return {
+    evaId,
     maxHealth: base.max_health,
-    armor: base.base_armor,
+    armor: Math.round(base.base_armor * (0.5 + 0.5 * (cond.structural / 100))),
     speed: Math.round(base.base_speed * spdMult * 100) / 100,
+    dodgeFactor: Math.round(legFactor * 100) / 100,
     damageMultiplier: Math.round(dmgMult * 100) / 100,
+    armMultiplier: Math.round(armFactor * 100) / 100,
+    weaponMultiplier: Math.round(weaponFactor * 100) / 100,
+    energyMultiplier: Math.round(energyFactor * 100) / 100,
+    incomingDamageMultiplier: Math.round(incomingDamageMult * 100) / 100,
+    subsystemCondition: { ...cond },
     syncTierLabel: tier.label,
-    painTransfer: Boolean(tier.pain_transfer) || (ps.traumaTier >= 5 && ps.syncRate >= 90),
+    painTransfer: Boolean(tier.pain_transfer) || syncUnstable || (ps.traumaTier >= 5 && ps.syncRate >= 90),
     specialsUnlocked: Boolean(tier.specials)
   };
 }
 
 /**
- * Boards an EVA unit, validates Lilith lock on Unit 01, activates unit-specific cockpit panel.
+ * Applies battle-caused subsystem damage to an EVA (persisted in WorldState Dynamic Properties).
+ */
+export function applyEvaSubsystemDamage(evaId, deltas = {}, player = null, currentTick = 0) {
+  const cond = { ...getEvaCondition(evaId) };
+  for (const k of ["structural", "legs", "arms", "weapons", "energy", "syncInstability"]) {
+    if (typeof deltas[k] === "number" && deltas[k] > 0) {
+      cond[k] = Math.max(0, Math.min(100, Math.round(cond[k] - deltas[k])));
+    }
+  }
+  saveEvaCondition(evaId, cond);
+
+  const minSub = Math.min(cond.structural, cond.legs, cond.arms, cond.weapons, cond.energy);
+  if (minSub < 45 && player) {
+    ritsukoCriticalDamageWarning(player, evaId, currentTick);
+  }
+  return cond;
+}
+
+/**
+ * Option A Recovery Path: Repairs damaged EVA subsystems via Repair Kits, Maintenance Bay, or Ritsuko.
+ */
+export function repairEvaSubsystems(player, evaId, amount = 35, source = "eva_repair_kit", currentTick = 0) {
+  const cond = { ...getEvaCondition(evaId) };
+  const keys = ["structural", "legs", "arms", "weapons", "energy", "syncInstability"];
+  for (const k of keys) {
+    cond[k] = Math.min(100, Math.round(cond[k] + amount));
+  }
+  const fullyRepaired = keys.every(k => cond[k] >= 100);
+  if (cond.structural >= 30 && cond.legs >= 30) {
+    cond.defeated = false;
+  }
+  saveEvaCondition(evaId, cond);
+
+  const ws = getWorldState();
+  if (ws.recovery.active) {
+    ws.recovery.repairMissionsCompleted = (ws.recovery.repairMissionsCompleted || 0) + 1;
+    saveWorldState(ws);
+  }
+  appendCampaignEvent("eva_repair", `${evaId} repaired (+${amount}% via ${source}; full=${fullyRepaired})`, currentTick);
+  if (player) {
+    player.sendMessage(`§a[NERV MAINTENANCE] §f${evaId} subsystems restored (+${amount}% via ${source}). Structural: §e${cond.structural}%§f, Legs: §e${cond.legs}%§f, Arms: §e${cond.arms}%§f.`);
+  }
+  return { ok: true, evaId, fullyRepaired, condition: cond };
+}
+
+/**
+ * Option B Recovery Path: Early deployment during the 10-day recovery window (damaged or repaired!).
+ * Retains all remaining subsystem penalties and resumes the preserved Angel at its preserved HP.
+ */
+export function deployEvaDuringRecovery(player, evaId, acceptRisk = true, currentTick = 0) {
+  const ws = getWorldState();
+  const cond = getEvaCondition(evaId);
+  const avg = Math.round((cond.structural + cond.legs + cond.arms + cond.weapons + cond.energy + cond.syncInstability) / 6);
+  const isDamaged = avg < 100;
+  const readiness = computeCombatReadiness({ player, evaId, angelId: ws.recovery.preservedAngelId });
+
+  if (isDamaged && !acceptRisk) {
+    deliverDialogue("ritsuko.recovery.early_deploy_warning", { players: [player], currentTick, force: true });
+    return { ok: false, reason: "risk_not_acknowledged", isDamaged, avgIntegrity: avg, readiness };
+  }
+
+  // Clear defeated lock so pilot can launch early (retaining all actual subsystem damage!)
+  cond.defeated = false;
+  saveEvaCondition(evaId, cond);
+
+  const boarded = boardEva(player, evaId);
+  if (!boarded.ok) return boarded;
+
+  if (isDamaged) {
+    deliverDialogue("ritsuko.recovery.early_deploy_warning", { players: [player], currentTick, force: true });
+    player.sendMessage(`§c[EARLY DEPLOYMENT] §fLaunching ${evaId} at §e${avg}%§f integrity (Win Est: §e${readiness.winProbability}% ${readiness.readinessGrade}§f). Damage penalties remain active!`);
+  } else {
+    deliverDialogue("misato.iconic.launch", { players: [player], currentTick });
+  }
+
+  const resumed = ws.recovery.active ? resumePreservedEncounterFromRecovery(player, currentTick) : null;
+  return { ok: true, earlyDeploy: ws.recovery.active || Boolean(resumed), isDamaged, avgIntegrity: avg, readiness, resumedEncounter: resumed };
+}
+
+/**
+ * Responsive EVA Evasive Dodge Maneuver — scales with leg actuator integrity & consumes energy.
+ */
+export function performEvaDodge(player, currentTick = 0) {
+  const ps = getPilotState(player);
+  if (!ps.pilotingEvaId) return { ok: false, reason: "not_piloting" };
+  const stats = getEvaCombatStats(player);
+  const energyCost = Math.round(12 / Math.max(0.5, stats.energyMultiplier));
+  if (ps.atFieldCharge < energyCost) {
+    player.sendMessage("§c[EVASION FAILED] §fInsufficient A.T. capacitor energy for evasive thruster burst.");
+    return { ok: false, reason: "low_energy" };
+  }
+  ps.atFieldCharge = Math.max(0, ps.atFieldCharge - energyCost);
+  savePilotState(player, ps);
+  playSoundSafe(player, "ngtimpact.sfx.eva_footstep", { volume: 0.9, pitch: 1.2 });
+  player.sendMessage(`§b[EVASIVE DODGE] §fLateral thrust executed (mobility §e${Math.round(stats.dodgeFactor * 100)}%§f, energy -${energyCost}%).`);
+  return { ok: true, dodgeFactor: stats.dodgeFactor, remainingAtCharge: ps.atFieldCharge, tick: currentTick };
+}
+
+/**
+ * Boards an EVA unit, validates Lilith lock on Unit 01, activates unit-specific cockpit panel,
+ * and scales internal battery by the EVA's current energy subsystem integrity!
  */
 export function boardEva(player, evaId) {
   const ws = getWorldState();
@@ -68,11 +191,15 @@ export function boardEva(player, evaId) {
     return { ok: false, reason: "blackout_unpowered" };
   }
 
+  const cond = getEvaCondition(evaId);
+  const energyFactor = 0.50 + 0.50 * (cond.energy / 100);
+  const baseBattery = SPEC.evas.base_stats.internal_battery_seconds
+    + (ps.specialities.includes("umbilical_power_engineering") ? 60 : 0);
+
   ps.pilotingEvaId = evaId;
   ps.umbilicalConnected = ws.blackoutRemainingSec <= 0;
   ps.batteryTier = 1;
-  ps.batterySecondsLeft = SPEC.evas.base_stats.internal_battery_seconds
-    + (ps.specialities.includes("umbilical_power_engineering") ? 60 : 0);
+  ps.batterySecondsLeft = Math.max(30, Math.round(baseBattery * energyFactor));
   savePilotState(player, ps);
 
   playSoundSafe(player, "ngtimpact.sfx.entry_plug_hatch", { volume: 0.9 });

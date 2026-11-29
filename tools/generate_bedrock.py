@@ -409,8 +409,8 @@ def main():
         "ctrl": "controller.animation.ngtimpact.mp_eva"
     }
     register_entity(
-        "mp_eva_s2", "Mass-Production S2-Engine EVA", 450, 4.2, 11.0,
-        ["angel", "mp_eva", "seele", "flying"],
+        "mp_eva_s2", "Mass-Production S2-Engine EVA (SEELE)", 450, 4.2, 11.0,
+        ["mp_eva", "seele", "hostile_eva", "flying"],
         "geometry.ngtimpact.mp_eva_s2", "mp_eva_s2",
         anim_ctrl="ctrl",
         anim_map=mp_anim_map
@@ -443,7 +443,8 @@ def main():
             }]
         })
         _kind, amap, flies = angel_anim_cfg.get(a["id"], ("loop", {"move": "animation.ngtimpact.sachiel.walk", "ctrl": "controller.animation.ngtimpact.angel_loop"}, False))
-        fams = ["angel", "monster", a["id"]] + (["flying"] if flies else [])
+        base_fams = ["angel", "monster", a["id"]] if a.get("is_angel", True) else ["mp_eva", "seele", "hostile_eva", a["id"]]
+        fams = base_fams + (["flying"] if flies else [])
         register_entity(
             f"angel_{a['id']}", f"{a['name']} ({a['designation']})",
             int(a["max_health"]), 5.5, 13.0,
@@ -590,7 +591,8 @@ def main():
         "voices": voices,
         "cutscenes": cutscenes,
         "questions": questions,
-        "lilithRoute": lilith_route
+        "lilithRoute": lilith_route,
+        "recovery": load_spec("recovery_and_tactics.json")
     }
     spec_js_path = BP / "scripts" / "data" / "specData.js"
     spec_js_path.parent.mkdir(parents=True, exist_ok=True)

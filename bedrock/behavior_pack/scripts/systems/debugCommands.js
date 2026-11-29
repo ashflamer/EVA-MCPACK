@@ -18,21 +18,75 @@ import { triggerCutscene } from "./cutsceneSystem.js";
 import { spawnAngelEncounter, neutralizeAngelAtField, damageActiveAngel, applyAngel9Choice } from "./angelSystem.js";
 import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice } from "./storySystem.js";
 import { beginInstrumentalitySequence, resolveEnding, openInWorldClassifiedArchive } from "./lclRealmSystem.js";
-import { boardEva, grantEvaHotbarControls } from "./evaSystem.js";
+import { boardEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery } from "./evaSystem.js";
+import { computeCombatReadiness, ritsukoPreBattleBriefing } from "./tacticalAdvisor.js";
+import { SPEC } from "../data/specData.js";
+
+export function openRecoveryAndReadinessUI(player, currentTick = 0) {
+  const ws = getWorldState();
+  const ps = getPilotState(player);
+  const evaId = ps.pilotingEvaId || (ps.isLilithPilot ? "eva_unit_01" : "eva_unit_00");
+  const targetId = ws.activeAngelId || ws.recovery.preservedAngelId || "sachiel";
+  const est = computeCombatReadiness({ player, evaId, angelId: targetId });
+  const daysLeft = ws.recovery.active
+    ? Math.max(0, (ws.recovery.endsAtCampaignTick - ws.campaignClockTicks) / 24000).toFixed(1)
+    : "0.0";
+  const topFactors = est.factors.slice(0, 5).map(f => `${f.delta >= 0 ? "+" : ""}${f.delta}: ${f.detail}`).join("\n");
+
+  const form = new ActionFormData()
+    .title("TACTICAL READINESS & 10-DAY RECOVERY")
+    .body(
+      `Battle State: ${ws.battleState} | Recovery Active: ${ws.recovery.active ? `YES (${daysLeft} MC days left)` : "NO"}\n` +
+      `Target: ${est.targetName} [${est.targetClassification}]\n` +
+      `EVA: ${evaId} (Avg Integrity ${est.avgEvaIntegrity}%) | Win Est: ${est.winProbability}% (Grade ${est.readinessGrade})\n\n` +
+      `${topFactors}`
+    )
+    .button("Path A: Repair EVA Subsystems (+40% Maintenance)")
+    .button("Path B: Deploy Early (Accept Remaining Damage Risk)")
+    .button("Request Ritsuko Full Voice Briefing")
+    .button("Close");
+
+  form.show(player).then(res => {
+    if (res.canceled || res.selection === 3) return;
+    if (res.selection === 0) repairEvaSubsystems(player, evaId, 40, "maintenance_terminal", currentTick);
+    else if (res.selection === 1) deployEvaDuringRecovery(player, evaId, true, currentTick);
+    else if (res.selection === 2) ritsukoPreBattleBriefing(player, targetId, currentTick);
+  }).catch(() => {});
+}
+
+export function openWorldMapAndGuideUI(player) {
+  const ws = getWorldState();
+  const locs = (SPEC.recovery?.world_locations || [])
+    .map(l => `${ws.discoveredLocations.includes(l.id) ? "[✓]" : "[?]"} ${l.name} (${l.coords.join(", ")}) [${l.continuity}]`)
+    .join("\n");
+  const ores = (SPEC.materials?.ores || [])
+    .slice(0, 5)
+    .map(o => `- ${o.name} (Y ${o.min_y}..${o.max_y}): ${o.use}`)
+    .join("\n");
+
+  const form = new ActionFormData()
+    .title("WORLD LOCATIONS & DISCOVERY GUIDE")
+    .body(`=== STRATEGIC LOCATIONS ===\n${locs}\n\n=== RESOURCE & ORE GUIDE ===\n${ores}`)
+    .button("Close");
+  form.show(player).catch(() => {});
+}
 
 export function openNervOperationsHub(player, currentTick = 0) {
   const ws = getWorldState();
   const ps = getPilotState(player);
+  const recTag = ws.recovery.active ? " | RECOVERY ACTIVE" : "";
   const form = new ActionFormData()
     .title("NERV OPERATIONS MANUAL — TOKYO-2")
     .body(
-      `Act ${ws.act} | Tokyo-2 Integrity: ${ws.cityIntegrity}% | Angels: ${ws.angelsDefeated.length}/10\n` +
+      `Act ${ws.act} | State: ${ws.battleState}${recTag} | Tokyo-2: ${ws.cityIntegrity}% | Defeated: ${ws.angelsDefeated.length}/10\n` +
       `Sync Rate: ${ps.syncRate}% | Trauma: ${ps.traumaTier}/5 | Low-End Mode: ${ws.config.lowEndMode ? "ON" : "OFF"}`
     )
     .button("Open MAGI Supercomputer Terminal")
     .button("Accessibility & Low-End / Aternos Settings")
     .button("Deploy / Board EVA Unit")
     .button("Trigger Next Angel Encounter")
+    .button("Tactical Readiness & 10-Day Recovery Console")
+    .button("World Map, Locations & Resource Discovery Guide")
     .button("Classified Archive Reading Room");
 
   form.show(player).then(res => {
@@ -67,6 +121,10 @@ export function openNervOperationsHub(player, currentTick = 0) {
         z: Math.floor(player.location.z) + 24
       });
     } else if (res.selection === 4) {
+      openRecoveryAndReadinessUI(player, currentTick);
+    } else if (res.selection === 5) {
+      openWorldMapAndGuideUI(player);
+    } else if (res.selection === 6) {
       openInWorldClassifiedArchive(player);
     }
   }).catch(() => {});

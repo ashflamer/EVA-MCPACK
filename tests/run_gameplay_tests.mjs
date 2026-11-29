@@ -17,7 +17,9 @@ import {
   savePilotState,
   resetWorldStateCache,
   tryAddTrauma,
-  isLilithSoftlockFallbackAvailable
+  isLilithSoftlockFallbackAvailable,
+  TICKS_PER_CAMPAIGN_DAY,
+  RECOVERY_DURATION_TICKS
 } from "../bedrock/behavior_pack/scripts/systems/stateManager.js";
 import {
   getEvaCombatStats,
@@ -29,7 +31,11 @@ import {
   handleEvaControlItem,
   handleDirectWeaponUse,
   grantEvaHotbarControls,
-  openCockpitControlForm
+  openCockpitControlForm,
+  applyEvaSubsystemDamage,
+  repairEvaSubsystems,
+  deployEvaDuringRecovery,
+  performEvaDodge
 } from "../bedrock/behavior_pack/scripts/systems/evaSystem.js";
 import {
   spawnAngelEncounter,
@@ -38,8 +44,26 @@ import {
   resolveIsrafelTwinKill,
   applyAngel9Choice,
   presentAngel9MoralChoice,
-  handlePilotCriticalHitInBattle
+  handlePilotCriticalHitInBattle,
+  resetActiveEncounterMemory,
+  handlePilotDisconnect,
+  handlePilotReconnect,
+  requestTacticalRetreat,
+  recordEvaDefeatedInBattle,
+  resumePreservedEncounterFromRecovery,
+  advanceRecoveryCampaignClock
 } from "../bedrock/behavior_pack/scripts/systems/angelSystem.js";
+import {
+  computeCombatReadiness,
+  deliverDialogue,
+  ritsukoPreBattleBriefing,
+  ritsukoEvaluateMidBattle,
+  ritsukoRecoveryGuidance,
+  ritsukoPostBattleAnalysis,
+  ritsukoReconnectBriefing,
+  resetAdvisorRuntime,
+  getActiveSubtitleForPlayer
+} from "../bedrock/behavior_pack/scripts/systems/tacticalAdvisor.js";
 import {
   startAntarcticaPrologue,
   triggerSecondImpactTransition,
@@ -456,4 +480,460 @@ test("12. Dr. Ritsuko Akagi Presence, Lilith Chest-Piercing Spear Geometry & EVA
   assert.ok(String(walk.bones.leg_r.rotation[0]).includes("-"), "leg_r must oppose leg_l for natural stride");
 });
 
-console.log(`\nALL ${passed} END-TO-END GAMEPLAY, PILOTING, UI & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
+// ============================================================================
+// PART 1 — ASYNC MULTIPLAYER, BATTLE STATE MACHINE & CONTINUITY TESTS
+// ============================================================================
+
+test("13. [MP-1..4] Async Multiplayer: Solo Start, Late Join, Mid-Battle Disconnect/Pause, Zero Offline Harm, Reconnect & No Duplicate Spawns/Rewards", () => {
+  const { dim, players } = setupFreshWorld(1);
+  resetActiveEncounterMemory();
+  resetAdvisorRuntime();
+  const p1 = players[0];
+
+  // Solo pilot progresses campaign to Act 2 & starts Angel 1 encounter
+  const ws0 = getWorldState();
+  ws0.act = 2;
+  saveWorldState(ws0);
+  boardEva(p1, "eva_unit_01");
+  const enc = spawnAngelEncounter(1, dim, { x: 10, y: 70, z: 10 });
+  assert.equal(getWorldState().battleState, "ACTIVE");
+  neutralizeAngelAtField(p1, "N");
+  damageActiveAngel(p1, 200, "progressive_knife", dim, 100);
+  const hpAfterHit = enc.hp;
+  assert.ok(hpAfterHit < enc.maxHp && hpAfterHit > 0);
+
+  // Late joiner joins mid-campaign: must NOT reset Act 2 or spawn duplicate Angel!
+  const p2 = __mock.addPlayer("p2", "Pilot_2", dim);
+  world.afterEvents.playerSpawn.fire({ player: p2, initialSpawn: true });
+  assert.equal(getWorldState().act, 2, "Late join must never reset campaign Act!");
+  assert.equal(getPilotState(p2).joinedMidCampaign, true);
+  const dupAttempt = spawnAngelEncounter(1, dim, { x: 10, y: 70, z: 10 });
+  assert.equal(dupAttempt.hp, hpAfterHit, "Duplicate spawn call must return existing encounter, not reset HP!");
+
+  // P2 boards EVA-00 and disconnects -> P1 still online, so battle stays ACTIVE
+  boardEva(p2, "eva_unit_00");
+  const p2CondBefore = { ...getWorldState().evaCondition.eva_unit_00 };
+  __mock.removePlayer("p2");
+  const d1 = handlePilotDisconnect("p2", "Pilot_2", 150);
+  assert.equal(d1.paused, false);
+  assert.equal(getWorldState().battleState, "ACTIVE");
+
+  // P1 disconnects too (0 pilots online) -> Battle auto-PAUSES preserving exact HP!
+  __mock.removePlayer("p1");
+  const d2 = handlePilotDisconnect("p1", "Pilot_1", 160);
+  assert.equal(d2.paused, true);
+  assert.equal(getWorldState().battleState, "PAUSED");
+  assert.equal(getWorldState().activeEncounterSync.hp, hpAfterHit);
+
+  // Simulated server restart: clear in-memory caches and reconnect P1 -> resumes PAUSED battle!
+  resetWorldStateCache();
+  resetActiveEncounterMemory();
+  __mock.reattachPlayer(p1);
+  const r1 = handlePilotReconnect(p1, 300);
+  assert.equal(r1.resumedBattle, true, "Reconnecting pilot must resume PAUSED battle!");
+  assert.equal(getWorldState().battleState, "ACTIVE");
+  assert.equal(getWorldState().activeEncounterSync.hp, hpAfterHit);
+
+  // Offline P2 suffered ZERO damage while offline
+  assert.deepEqual(getWorldState().evaCondition.eva_unit_00, p2CondBefore);
+
+  // Defeat Angel & verify no duplicate rewards on reconnect/re-hit
+  const win = damageActiveAngel(p1, 9999, "progressive_knife", dim, 350);
+  assert.equal(win.defeated, "sachiel");
+  assert.equal(getWorldState().battleState, "AFTERMATH");
+  const syncAfterWin = getPilotState(p1).syncRate;
+  __mock.reattachPlayer(p2);
+  handlePilotReconnect(p2, 400);
+  assert.equal(getPilotState(p1).syncRate, syncAfterWin, "Reconnecting players must not trigger duplicate victory rewards!");
+});
+
+test("14. [MP-5] Battle State Machine: PREPARATION -> ACTIVE -> PAUSED -> ACTIVE -> RETREAT -> VICTORY -> AFTERMATH", () => {
+  const { dim, players } = setupFreshWorld(1);
+  resetActiveEncounterMemory();
+  const p1 = players[0];
+  boardEva(p1, "eva_unit_01");
+
+  spawnAngelEncounter(1, dim, { x: 0, y: 70, z: 20 });
+  assert.equal(getWorldState().battleState, "ACTIVE");
+
+  __mock.removePlayer("p1");
+  handlePilotDisconnect("p1", "Pilot_1", 50);
+  assert.equal(getWorldState().battleState, "PAUSED");
+
+  __mock.reattachPlayer(p1);
+  handlePilotReconnect(p1, 60);
+  assert.equal(getWorldState().battleState, "ACTIVE");
+
+  const ret = requestTacticalRetreat(p1, 70);
+  assert.equal(ret.ok, true);
+  assert.equal(getWorldState().battleState, "AFTERMATH");
+  assert.ok(ret.preservedAngelHp > 0);
+
+  const re = spawnAngelEncounter(1, dim, { x: 0, y: 70, z: 20 });
+  assert.equal(getWorldState().battleState, "ACTIVE");
+  neutralizeAngelAtField(p1, "N");
+  damageActiveAngel(p1, 9999, "progressive_knife", dim, 90);
+  assert.equal(getWorldState().battleState, "AFTERMATH");
+  assert.ok(re.maxHp > 0);
+});
+
+test("15. [MP-6] Evangelion Continuity Classification: Mass-Production EVAs NOT tagged as Angels", () => {
+  const angelsSpec = JSON.parse(fs.readFileSync(path.resolve("spec/angels.json"), "utf-8"));
+  const mpEntry = angelsSpec.angels.find(a => a.id === "mp_eva_s2_assault");
+  assert.equal(mpEntry.is_angel, false, "Mass Production EVAs must be explicitly marked is_angel: false!");
+  const mpBp = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/entities/mp_eva_s2.json"), "utf-8"));
+  const fams = mpBp["minecraft:entity"].components["minecraft:type_family"].family;
+  assert.ok(!fams.includes("angel"), "mp_eva_s2 must NOT carry the 'angel' entity family!");
+  const mpAssaultBp = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/entities/angel_mp_eva_s2_assault.json"), "utf-8"));
+  const fams2 = mpAssaultBp["minecraft:entity"].components["minecraft:type_family"].family;
+  assert.ok(!fams2.includes("angel"), "angel_mp_eva_s2_assault must NOT carry the 'angel' entity family!");
+});
+
+// ============================================================================
+// PART 2 — ALL 12 REQUIRED TOTAL PARTY WIPE RECOVERY TESTS (REC-01 .. REC-12)
+// ============================================================================
+
+test("16. [REC-01] Single EVA Defeated (NOT a Total Party Wipe when another EVA survives)", () => {
+  const { dim, players } = setupFreshWorld(2);
+  resetActiveEncounterMemory();
+  resetAdvisorRuntime();
+  const [p1, p2] = players;
+  boardEva(p1, "eva_unit_01");
+  boardEva(p2, "eva_unit_00");
+  spawnAngelEncounter(1, dim, { x: 0, y: 70, z: 20 });
+
+  const out = recordEvaDefeatedInBattle(p1, "eva_unit_01", {}, 100);
+  assert.equal(out.totalPartyWipe, false, "Defeating 1 of 2 active EVAs must NOT trigger total party wipe!");
+  assert.equal(out.survivingEvaCount, 1);
+  assert.equal(getWorldState().recovery.active, false);
+  assert.equal(getWorldState().battleState, "ACTIVE");
+});
+
+test("17. [REC-02 & REC-03 & REC-04] Total Party Wipe Detection, Angel HP Persistence & Campaign Persistence", () => {
+  const { dim, players } = setupFreshWorld(2);
+  resetActiveEncounterMemory();
+  resetAdvisorRuntime();
+  const [p1, p2] = players;
+
+  const ws0 = getWorldState();
+  ws0.act = 2;
+  ws0.angelsDefeated = ["sachiel"];
+  ws0.completedQuests = ["q_nerv_hq"];
+  saveWorldState(ws0);
+
+  boardEva(p1, "eva_unit_01");
+  boardEva(p2, "eva_unit_00");
+  const enc = spawnAngelEncounter(3, dim, { x: 0, y: 70, z: 20 }); // Ramiel
+  neutralizeAngelAtField(p1, "N");
+  damageActiveAngel(p1, 250, "positron_rifle", dim, 120);
+  const preservedHp = enc.hp;
+  assert.ok(preservedHp > 0 && preservedHp < enc.maxHp);
+
+  recordEvaDefeatedInBattle(p1, "eva_unit_01", {}, 150);
+  const wipe = recordEvaDefeatedInBattle(p2, "eva_unit_00", {}, 160);
+  assert.equal(wipe.totalPartyWipe, true, "All active EVAs defeated must trigger Total Party Wipe!");
+  assert.equal(wipe.preservedAngelHp, preservedHp, "Angel remaining HP must be preserved verbatim!");
+
+  const wsAfter = getWorldState();
+  assert.equal(wsAfter.recovery.active, true);
+  assert.equal(wsAfter.recovery.preservedAngelId, "ramiel");
+  assert.equal(wsAfter.recovery.preservedAngelHp, preservedHp);
+  assert.equal(wsAfter.act, 2, "Campaign Act must NOT reset after total party wipe!");
+  assert.deepEqual(wsAfter.angelsDefeated, ["sachiel"], "Previously defeated Angels must persist!");
+  assert.deepEqual(wsAfter.completedQuests, ["q_nerv_hq"], "Completed quests must persist!");
+});
+
+test("18. [REC-05] 10-Day Recovery Timer Persistence Across Simulated Server Restart", () => {
+  const { dim, players } = setupFreshWorld(1);
+  resetActiveEncounterMemory();
+  const p1 = players[0];
+  boardEva(p1, "eva_unit_01");
+  spawnAngelEncounter(1, dim, { x: 0, y: 70, z: 20 });
+  recordEvaDefeatedInBattle(p1, "eva_unit_01", {}, 100);
+
+  const wsBefore = getWorldState();
+  const expectedEnd = wsBefore.recovery.startedAtCampaignTick + RECOVERY_DURATION_TICKS;
+  assert.equal(wsBefore.recovery.endsAtCampaignTick, expectedEnd);
+  assert.equal(RECOVERY_DURATION_TICKS, TICKS_PER_CAMPAIGN_DAY * 10);
+
+  // Advance 3 Minecraft days, then wipe in-memory cache to simulate full server restart!
+  advanceRecoveryCampaignClock(TICKS_PER_CAMPAIGN_DAY * 3, 200);
+  resetWorldStateCache();
+  const wsReloaded = getWorldState();
+  assert.equal(wsReloaded.recovery.active, true);
+  assert.equal(wsReloaded.campaignClockTicks, TICKS_PER_CAMPAIGN_DAY * 3);
+  assert.equal(wsReloaded.recovery.endsAtCampaignTick, expectedEnd);
+});
+
+test("19. [REC-06 & REC-07] Damaged EVA Real Combat Penalties & Path A Repair Progression", () => {
+  const { players } = setupFreshWorld(1);
+  const p1 = players[0];
+  boardEva(p1, "eva_unit_01");
+  const healthy = getEvaCombatStats(p1);
+  assert.equal(healthy.subsystemCondition.structural, 100);
+
+  // Inflict real battle damage across all 6 subsystems
+  applyEvaSubsystemDamage("eva_unit_01", { structural: 55, legs: 50, arms: 45, weapons: 45, energy: 50, syncInstability: 45 }, p1, 150);
+  const damaged = getEvaCombatStats(p1);
+  assert.ok(damaged.incomingDamageMultiplier > healthy.incomingDamageMultiplier, "Structural damage must increase incoming damage!");
+  assert.ok(damaged.speed < healthy.speed, "Leg damage must reduce mobility/speed!");
+  assert.ok(damaged.dodgeFactor < healthy.dodgeFactor, "Leg damage must reduce dodge effectiveness!");
+  assert.ok(damaged.armMultiplier < healthy.armMultiplier, "Arm damage must reduce melee output!");
+  assert.ok(damaged.weaponMultiplier < healthy.weaponMultiplier, "Weapon damage must reduce weapon output!");
+  assert.ok(damaged.energyMultiplier < healthy.energyMultiplier, "Energy damage must reduce battery/AT capacity!");
+  assert.equal(damaged.painTransfer, true, "Low sync stability must trigger sync instability / pain transfer!");
+
+  // Verify dodge responds to leg damage
+  const dodgeDamaged = performEvaDodge(p1, 200);
+  assert.equal(dodgeDamaged.ok, true);
+  assert.ok(dodgeDamaged.dodgeFactor < 1.0);
+
+  // Path A Repair (Ritsuko Maintenance + EVA Repair Kit) restores subsystems!
+  repairEvaSubsystems(p1, "eva_unit_01", 35, "eva_repair_kit", 250);
+  repairEvaSubsystems(p1, "eva_unit_01", 40, "ritsuko_maintenance", 260);
+  const repaired = getEvaCombatStats(p1);
+  assert.ok(repaired.subsystemCondition.structural > damaged.subsystemCondition.structural + 40);
+  assert.ok(repaired.speed > damaged.speed);
+  assert.ok(repaired.armMultiplier > damaged.armMultiplier);
+});
+
+test("20. [REC-08] Path B Early Deployment While Damaged (Optional Timer, Risk Warning & Preserved Angel HP)", () => {
+  const { dim, players } = setupFreshWorld(1);
+  resetActiveEncounterMemory();
+  resetAdvisorRuntime();
+  const p1 = players[0];
+  boardEva(p1, "eva_unit_01");
+  const enc = spawnAngelEncounter(1, dim, { x: 0, y: 70, z: 20 });
+  neutralizeAngelAtField(p1, "N");
+  damageActiveAngel(p1, 180, "progressive_knife", dim, 100);
+  const savedHp = enc.hp;
+
+  recordEvaDefeatedInBattle(p1, "eva_unit_01", {}, 120);
+  assert.equal(getWorldState().recovery.active, true);
+
+  // Player first attempts launch without confirming risk -> Ritsuko discloses risk!
+  const warn = deployEvaDuringRecovery(p1, "eva_unit_01", false, 145);
+  assert.equal(warn.ok, false);
+  assert.equal(warn.reason, "risk_not_acknowledged");
+  assert.equal(warn.isDamaged, true);
+
+  // Player confirms Option B Early Deployment while still damaged!
+  const dep = deployEvaDuringRecovery(p1, "eva_unit_01", true, 150);
+  assert.equal(dep.ok, true);
+  assert.equal(dep.isDamaged, true);
+  assert.ok(dep.avgIntegrity < 85, "Early deployment must keep actual damaged EVA stats!");
+  assert.equal(getWorldState().recovery.earlyDeploymentApproved, true);
+  assert.ok(dep.resumedEncounter, "Early deployment must resume preserved Angel encounter!");
+  assert.equal(dep.resumedEncounter.hp, savedHp, "Early re-engagement must preserve Angel HP!");
+  assert.equal(getWorldState().battleState, "ACTIVE");
+});
+
+test("21. [REC-09 & REC-10 & REC-11] Recovery Expiration, Reconnect During Recovery & Repeated Wipe Stability", () => {
+  const { dim, players } = setupFreshWorld(2);
+  resetActiveEncounterMemory();
+  resetAdvisorRuntime();
+  const [p1, p2] = players;
+  boardEva(p1, "eva_unit_01");
+  boardEva(p2, "eva_unit_00");
+  const enc = spawnAngelEncounter(3, dim, { x: 0, y: 70, z: 20 });
+  neutralizeAngelAtField(p1, "N");
+  damageActiveAngel(p1, 150, "positron_rifle", dim, 100);
+  const hp1 = enc.hp;
+
+  // Wipe #1
+  recordEvaDefeatedInBattle(p1, "eva_unit_01", {}, 110);
+  recordEvaDefeatedInBattle(p2, "eva_unit_00", {}, 120);
+  assert.equal(getWorldState().recovery.wipeCount, 1);
+
+  // REC-10: P2 disconnects & reconnects during recovery -> synchronized timer, no crash, no offline damage!
+  __mock.removePlayer("p2");
+  advanceRecoveryCampaignClock(TICKS_PER_CAMPAIGN_DAY * 2, 200);
+  __mock.reattachPlayer(p2);
+  const recon = handlePilotReconnect(p2, 210);
+  assert.equal(recon.inRecovery, true);
+
+  // REC-09: Expire full 10-day clock -> EVAs restored to >=75%, Angel STILL preserved at hp1!
+  const exp = advanceRecoveryCampaignClock(TICKS_PER_CAMPAIGN_DAY * 8, 300);
+  assert.equal(exp.expired, true);
+  assert.equal(getWorldState().recovery.active, false);
+  assert.ok(getWorldState().evaCondition.eva_unit_01.structural >= 75);
+  assert.equal(getWorldState().recovery.preservedAngelHp, hp1);
+
+  // REC-11: Re-engage, deal 100 more damage, suffer Wipe #2 -> clean wipeCount === 2 & updated preserved HP!
+  boardEva(p1, "eva_unit_01");
+  const enc2 = resumePreservedEncounterFromRecovery(p1, 310);
+  assert.equal(enc2.hp, hp1);
+  neutralizeAngelAtField(p1, "N");
+  damageActiveAngel(p1, 100, "positron_rifle", dim, 320);
+  const hp2 = enc2.hp;
+  const wipe2 = recordEvaDefeatedInBattle(p1, "eva_unit_01", {}, 340);
+  assert.equal(wipe2.totalPartyWipe, true);
+  assert.equal(wipe2.wipeCount, 2);
+  assert.equal(wipe2.preservedAngelHp, hp2);
+});
+
+test("22. [REC-12] Cross-Platform Recovery Spec Parity (Bedrock JS <-> Java Common/Fabric/NeoForge)", () => {
+  const jWorld = fs.readFileSync(path.resolve("java/common/src/main/java/com/ngtimpact/data/WorldStateData.java"), "utf-8");
+  const jRec = fs.readFileSync(path.resolve("java/common/src/main/java/com/ngtimpact/system/CampaignRecoveryManager.java"), "utf-8");
+  const jCalc = fs.readFileSync(path.resolve("java/common/src/main/java/com/ngtimpact/system/CombatReadinessCalculator.java"), "utf-8");
+  const jFab = fs.readFileSync(path.resolve("java/fabric/src/main/java/com/ngtimpact/fabric/ThirdImpactFabric.java"), "utf-8");
+  const jNeo = fs.readFileSync(path.resolve("java/neoforge/src/main/java/com/ngtimpact/neoforge/ThirdImpactNeoForge.java"), "utf-8");
+
+  assert.ok(jWorld.includes("TICKS_PER_CAMPAIGN_DAY = 24_000L"));
+  assert.ok(jWorld.includes("RECOVERY_DURATION_DAYS = 10"));
+  assert.ok(jWorld.includes("enum BattleState"));
+  assert.ok(jRec.includes("onPlayerDisconnect") && jRec.includes("onEvaDefeated") && jRec.includes("advanceCampaignClock"));
+  assert.ok(jCalc.includes("clamp((int) Math.round(score), 5, 95)"));
+  assert.ok(jFab.includes("ServerPlayConnectionEvents.DISCONNECT"));
+  assert.ok(jNeo.includes("PlayerEvent.PlayerLoggedOutEvent") && jNeo.includes("RegisterGuiLayersEvent"));
+});
+
+// ============================================================================
+// PART 2 — ALL 16 REQUIRED DR. RITSUKO AKAGI TACTICAL & VOICE TESTS (RIT-01..16)
+// ============================================================================
+
+test("23. [RIT-01 & RIT-02 & RIT-03] Pre-Battle Briefing, 13-Factor Probability Responsiveness (5-95% Clamped) & Damaged EVA Warning", () => {
+  const { players } = setupFreshWorld(2);
+  resetAdvisorRuntime();
+  const [p1, p2] = players;
+  boardEva(p1, "eva_unit_01");
+
+  // Optimal setup vs Ramiel (positron_rifle, elevated, flanking, high sync, team of 2, weakened Angel)
+  const ps1 = getPilotState(p1);
+  ps1.equippedWeapon = "positron_rifle";
+  ps1.syncRate = 90;
+  ps1.chosenStrategy = "flank";
+  savePilotState(p1, ps1);
+  const optimal = computeCombatReadiness({
+    player: p1, evaId: "eva_unit_01", angelId: "ramiel", angelHpRatio: 0.35,
+    teamCount: 2, positioning: "elevated", flankingActive: true
+  });
+
+  // Worst setup vs Ramiel (damaged EVA, wrong weapon, severed cable, exposed, solo, full HP)
+  applyEvaSubsystemDamage("eva_unit_01", { structural: 70, legs: 65, arms: 60, weapons: 65, energy: 70, syncInstability: 60 }, p1, 400);
+  ps1.equippedWeapon = "progressive_knife";
+  ps1.umbilicalConnected = false;
+  ps1.syncRate = 25;
+  ps1.traumaTier = 4;
+  savePilotState(p1, ps1);
+  const crippled = computeCombatReadiness({
+    player: p1, evaId: "eva_unit_01", angelId: "ramiel", angelHpRatio: 1.0,
+    teamCount: 1, positioning: "exposed", flankingActive: false
+  });
+
+  assert.ok(optimal.winProbability >= 5 && optimal.winProbability <= 95, "Never 0% or 100%!");
+  assert.ok(crippled.winProbability >= 5 && crippled.winProbability <= 95, "Never 0% or 100%!");
+  assert.ok(optimal.winProbability > crippled.winProbability + 25, `Expected large drop when damaged/mismatched (${optimal.winProbability} vs ${crippled.winProbability})`);
+  assert.ok(optimal.factors.length >= 10, "Must expose detailed multi-factor breakdown!");
+
+  // Pre-battle briefing fires Ritsuko dialogue + damaged EVA warning (after tick 400 critical damage alert finishes)!
+  const brief = ritsukoPreBattleBriefing(p1, "ramiel", 600);
+  assert.equal(brief.readiness.isAngel, true);
+  assert.ok(brief.readiness.recommendations.length >= 1);
+  assert.ok(brief.summary.includes("Win Probability"));
+  assert.equal(brief.delivery.delivered, true);
+  assert.ok(p2.id === "p2");
+});
+
+test("24. [RIT-04..08] Mid-Battle Triggers: Energy, Damage, Weapon Mismatch, Positioning/Flanking & Angel Weakness Callouts", () => {
+  const { players } = setupFreshWorld(1);
+  resetAdvisorRuntime();
+  const p1 = players[0];
+  boardEva(p1, "eva_unit_01");
+  const ps = getPilotState(p1);
+  ps.umbilicalConnected = false;
+  ps.batterySecondsLeft = 45;
+  ps.equippedWeapon = "progressive_knife";
+  savePilotState(p1, ps);
+  applyEvaSubsystemDamage("eva_unit_01", { structural: 55, legs: 50 }, p1, 900);
+
+  const res = ritsukoEvaluateMidBattle(p1, {
+    evaId: "eva_unit_01", angelId: "ramiel", positioning: "exposed", flankingActive: false, currentTick: 1000
+  });
+  const kinds = res.advisories.map(a => a.kind);
+  assert.ok(kinds.includes("energy_low"), "RIT-04: Low energy warning must fire!");
+  assert.ok(kinds.includes("damage_warning"), "RIT-05: Damage warning must fire!");
+  assert.ok(kinds.includes("weapon_mismatch"), "RIT-06: Weapon mismatch vs Ramiel must fire!");
+  assert.ok(kinds.includes("flank_positioning"), "RIT-07: Positioning/flanking advice must fire!");
+  assert.ok(kinds.includes("angel_weakness"), "RIT-08: Angel pattern/weakness callout must fire!");
+  assert.equal(res.dialogue.delivered, true);
+});
+
+test("25. [RIT-09 & RIT-10] Recovery Period Guidance & Post-Battle Analysis", () => {
+  const { dim, players } = setupFreshWorld(1);
+  resetActiveEncounterMemory();
+  resetAdvisorRuntime();
+  const p1 = players[0];
+  boardEva(p1, "eva_unit_01");
+  spawnAngelEncounter(1, dim, { x: 0, y: 70, z: 20 });
+  recordEvaDefeatedInBattle(p1, "eva_unit_01", {}, 100);
+
+  const recRes = ritsukoRecoveryGuidance(p1, 500);
+  assert.equal(recRes.delivered, true);
+
+  const post = ritsukoPostBattleAnalysis("victory", "sachiel", 900, [p1]);
+  assert.equal(post.delivered, true);
+});
+
+test("26. [RIT-11 & RIT-12 & RIT-13] Synchronized Voice+Subtitle Assets, Priority Queue & Anti-Spam Cooldowns", () => {
+  const { players } = setupFreshWorld(1);
+  resetAdvisorRuntime();
+  const p1 = players[0];
+
+  // RIT-11: Verify EVERY dialogue ID in spec/recovery_and_tactics.json resolves to a real registered OGG sound!
+  const recSpec = JSON.parse(fs.readFileSync(path.resolve("spec/recovery_and_tactics.json"), "utf-8"));
+  const soundDefs = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/sounds/sound_definitions.json"), "utf-8")).sound_definitions;
+  assert.ok(recSpec.dialogue_registry.length >= 18);
+  for (const d of recSpec.dialogue_registry) {
+    assert.ok(soundDefs[d.sound_id], `Missing sound definition for dialogue ${d.id} -> ${d.sound_id}`);
+  }
+
+  // RIT-12: Critical Alert preempts ordinary NPC dialogue; lower-priority blocked while higher active!
+  const npcRes = deliverDialogue("kaworu.iconic.grace", { players: [p1], currentTick: 1000 });
+  assert.equal(npcRes.delivered, true);
+  const critRes = deliverDialogue("ritsuko.post_battle.wipe_analysis", { players: [p1], currentTick: 1010 });
+  assert.equal(critRes.delivered, true);
+  assert.equal(getActiveSubtitleForPlayer(p1.id, 1015).dialogueId, "ritsuko.post_battle.wipe_analysis");
+  const blockedLower = deliverDialogue("misato.iconic.rally", { players: [p1], currentTick: 1020 });
+  assert.equal(blockedLower.delivered, false, "Lower priority must not overwrite active Critical Alert!");
+
+  // RIT-13: Cooldown & anti-spam verification!
+  const spamAttempt = deliverDialogue("ritsuko.post_battle.wipe_analysis", { players: [p1], currentTick: 1050 });
+  assert.equal(spamAttempt.delivered, false);
+  assert.equal(spamAttempt.reason, "cooldown");
+});
+
+test("27. [RIT-14 & RIT-15 & RIT-16] Multiplayer Dialogue Sync, Reconnect Concise Briefing (No Replay) & Player Audio/Subtitle Toggles", () => {
+  const { players } = setupFreshWorld(2);
+  resetAdvisorRuntime();
+  const [p1, p2] = players;
+
+  // RIT-16: P2 disables subtitles and lowers volume to 0.3
+  const ps2 = getPilotState(p2);
+  ps2.subtitlesEnabled = false;
+  ps2.audioVolume = 0.3;
+  savePilotState(p2, ps2);
+
+  // RIT-14: Broadcast single synchronized line to both pilots
+  const soundsBefore = __mock.soundsPlayed.length;
+  const p2BarsBefore = p2.actionBars.length;
+  const res = deliverDialogue("ritsuko.pre_battle.briefing", { players: [p1, p2], currentTick: 2000 });
+  assert.equal(res.delivered, true);
+  assert.equal(__mock.soundsPlayed.length - soundsBefore, 2, "Both online pilots must receive synced voice clip!");
+  const p2Sound = __mock.soundsPlayed.at(-1);
+  assert.equal(p2Sound.opts.volume, 0.3, "Player volume setting must be respected!");
+  assert.equal(getActiveSubtitleForPlayer(p2.id, 2005), null, "Player subtitles OFF setting must suppress subtitle overlay!");
+  assert.equal(getActiveSubtitleForPlayer(p1.id, 2005).dialogueId, "ritsuko.pre_battle.briefing", "Player with subtitles ON must receive corner/HUD subtitle!");
+
+  // RIT-15: Reconnect briefing delivers ONE concise summary without replaying old lines!
+  const ws = getWorldState();
+  ws.missedEventLog.push({ seq: ws.eventSeq + 1, tick: 2100, kind: "battle_paused", summary: "Battle paused at 420 HP" });
+  ws.eventSeq += 1;
+  saveWorldState(ws);
+  const soundsBeforeRecon = __mock.soundsPlayed.length;
+  const recon = ritsukoReconnectBriefing(p1, 2500);
+  assert.equal(recon.delivered, true);
+  assert.equal(__mock.soundsPlayed.length - soundsBeforeRecon, 1, "Reconnect must play ONLY ONE concise briefing, never replay old lines!");
+});
+
+console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
