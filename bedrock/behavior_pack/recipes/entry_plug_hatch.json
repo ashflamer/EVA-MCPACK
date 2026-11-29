@@ -1,0 +1,41 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_entry_plug_hatch"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:bakelite_composite"
+      },
+      {
+        "item": "ngtimpact:bakelite_composite"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      }
+    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "ngtimpact:entry_plug_hatch",
+      "count": 1
+    }
+  }
+}

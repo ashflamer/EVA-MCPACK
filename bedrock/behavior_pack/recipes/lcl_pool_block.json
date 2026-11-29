@@ -1,0 +1,32 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_lcl_pool_block"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:bakelite_plate"
+      }
+    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "ngtimpact:lcl_pool_block",
+      "count": 2
+    }
+  }
+}

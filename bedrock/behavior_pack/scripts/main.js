@@ -330,12 +330,38 @@ export function initializeThirdImpactPack() {
   if (world.afterEvents.playerPlaceBlock) {
     world.afterEvents.playerPlaceBlock.subscribe(ev => {
       const bid = ev.block?.typeId || "";
+      const player = ev.player;
       const ws = getWorldState();
       if (bid === "ngtimpact:armor_plating_block" || bid === "ngtimpact:nerv_plating" || bid === "ngtimpact:central_dogma_concrete") {
         registerRebuiltCityBlock(1);
+      } else if (bid === "ngtimpact:umbilical_power_station") {
+        const wasOff = !ws.nervHqPowered;
+        ws.nervHqPowered = true;
+        saveWorldState(ws);
+        if (player && wasOff) {
+          player.sendMessage("§a[NERV POWER RESTORED] §fUmbilical Power Station online! NERV HQ & Geofront grid energized!");
+        }
+      } else if (bid === "ngtimpact:magi_terminal") {
+        if (player) player.sendMessage("§b[MAGI ONLINE] §fMAGI Supercomputer Terminal installed! Interact with it to unlock NERV research.");
+      } else if (bid === "ngtimpact:lcl_tank") {
+        if (player) player.sendMessage("§b[LCL BAY READY] §fLCL Immersion Tank installed! Interact with it to run Sync Calibration.");
+      } else if (bid === "ngtimpact:eva_assembly_core") {
+        const v = validateEvaCreationChamber(ev.block.location, ev.block.dimension);
+        if (player) {
+          player.sendMessage(
+            v.valid
+              ? `§a[EVA CREATION BAY READY] §f${v.message} Interact with the Assembly Core to manufacture EVA Units 00/01/02!`
+              : `§e[EVA BAY NEEDS WORK] §f${v.message}`
+          );
+        }
       } else if (bid === "ngtimpact:at_field_projector") {
         ws.atProjectorsPowered += 1;
         saveWorldState(ws);
+        if (player) player.sendMessage(`§b[TOKYO-2 DEFENSE] §fA.T. Field Projector active (${ws.atProjectorsPowered} online — reduces Angel city destruction by 40%!).`);
+      } else if (bid === "ngtimpact:positron_cannon_platform") {
+        ws.atProjectorsPowered += 1;
+        saveWorldState(ws);
+        if (player) player.sendMessage("§b[TOKYO-2 DEFENSE] §fPositron Cannon Platform deployed!");
       } else if (bid === "ngtimpact:sync_rate_monitor") {
         ws.watchtowersBuilt += 1;
         saveWorldState(ws);

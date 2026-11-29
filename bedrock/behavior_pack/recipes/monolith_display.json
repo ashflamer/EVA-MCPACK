@@ -1,0 +1,35 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_monolith_display"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      }
+    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "ngtimpact:monolith_display",
+      "count": 1
+    }
+  }
+}

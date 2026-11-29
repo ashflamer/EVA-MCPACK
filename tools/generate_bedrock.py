@@ -333,6 +333,13 @@ def main():
         ("cage_hatch", {"nervsteel_ingot": 5, "bakelite_plate": 3}, 1),
         ("armor_plating_block", {"bakelite_composite": 2, "nervsteel_ingot": 2}, 4),
         ("nerv_plating", {"bakelite_plate": 2, "nervsteel_ingot": 1}, 4),
+        ("central_dogma_concrete", {"bakelite_plate": 2, "nervsteel_ingot": 2}, 4),
+        ("lcl_pool_block", {"crystallized_lcl": 3, "bakelite_plate": 1}, 2),
+        ("entry_plug_hatch", {"nervsteel_ingot": 4, "bakelite_composite": 2, "crystallized_lcl": 1}, 1),
+        ("monolith_display", {"magi_circuit_fragment": 3, "nervsteel_ingot": 2}, 1),
+        ("s2_engine_casing", {"soul_alloy_ingot": 2, "nervsteel_ingot": 4, "at_shard": 2}, 1),
+        ("core_fragment_block", {"at_shard": 3, "crystallized_lcl": 2, "angel_tissue_sample": 2, "soul_alloy_ingot": 1}, 1),
+        ("at_field_blade", {"at_field_emitter": 2, "nervsteel_ingot": 3, "at_shard": 2}, 1),
     ])
 
     for out_id, ing_map, out_cnt in recipe_sources:

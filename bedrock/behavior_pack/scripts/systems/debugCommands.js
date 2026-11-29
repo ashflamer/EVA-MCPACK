@@ -64,9 +64,27 @@ export function openWorldMapAndGuideUI(player) {
     .map(o => `- ${o.name} (Y ${o.bedrock_min_y ?? o.min_y}..${o.bedrock_max_y ?? o.max_y} | ${(o.pickaxe_tier || "iron").toUpperCase()} Pickaxe): ${o.use}`)
     .join("\n");
 
+  const liveCoords = [];
+  if (ws.hqOrigin) liveCoords.push(`NERV HQ Shell: (${ws.hqOrigin.x}, ${ws.hqOrigin.y}, ${ws.hqOrigin.z}) — Power: ${ws.nervHqPowered ? "ONLINE" : "OFFLINE (craft & place Umbilical Power Station!)"}`);
+  if (ws.evaBayOrigin) liveCoords.push(`EVA Cage Pad: (${ws.evaBayOrigin.x}, ${ws.evaBayOrigin.y}, ${ws.evaBayOrigin.z})`);
+  if (ws.terminalDogmaOrigin) liveCoords.push(`Terminal Dogma (Lilith): (${ws.terminalDogmaOrigin.x}, ${ws.terminalDogmaOrigin.y}, ${ws.terminalDogmaOrigin.z})`);
+  if (ws.volcanoOrigin) liveCoords.push(`Mt. Hakone Volcano: (${ws.volcanoOrigin.x}, ${ws.volcanoOrigin.y}, ${ws.volcanoOrigin.z})`);
+
+  const survivalSteps = [
+    "1. Mine the 7 underground ores below (Stone / Iron / Diamond pickaxes).",
+    "2. Craft & place Umbilical Power Station (restores NERV HQ power), MAGI Terminal & LCL Tank.",
+    "3. Build/use an open-sky NERV Plating pad (24+ clear sky) & place your crafted EVA Assembly Core.",
+    "4. Craft EVA parts (bakelite_composite, soul_matrix, nervsteel_ingot, crystallized_lcl, at_shard + Adam/Lilith sample) & interact with EVA Assembly Core!",
+    "5. Craft your 3D EVA Weapons (Progressive Knife, Pallet Rifle, Positron Rifle, A.T. Field Blade & Spear of Longinus)."
+  ].join("\n");
+
   const form = new ActionFormData()
-    .title("WORLD LOCATIONS & DISCOVERY GUIDE")
-    .body(`=== STRATEGIC LOCATIONS ===\n${locs}\n\n=== RESOURCE & ORE GUIDE ===\n${ores}`)
+    .title("SURVIVAL BUILD GUIDE, LOCATIONS & ORES")
+    .body(
+      `=== SURVIVAL PROGRESSION (CRAFT & BUILD YOURSELF) ===\n${survivalSteps}\n\n` +
+      (liveCoords.length ? `=== LIVE WORLD COORDINATES ===\n${liveCoords.join("\n")}\n\n` : "") +
+      `=== STRATEGIC LOCATIONS ===\n${locs}\n\n=== RESOURCE & ORE GUIDE ===\n${ores}`
+    )
     .button("Close");
   form.show(player).catch(() => {});
 }
@@ -104,12 +122,13 @@ export function openNervOperationsHub(player, currentTick = 0) {
           const j = activeJobs[0];
           player.sendMessage(`§e[EVA BAY] §f${j.designation} is currently under construction (§b${j.remainingSec}s§f remaining).`);
         } else {
-          const bayCoords = ws.hqOrigin ? `(${ws.hqOrigin.x + 16}, ${ws.hqOrigin.y}, ${ws.hqOrigin.z})` : "NERV HQ Cage Bay";
+          const bayLoc = ws.evaBayOrigin || (ws.hqOrigin ? { x: ws.hqOrigin.x + 30, y: ws.hqOrigin.y, z: ws.hqOrigin.z } : player.location);
+          const bayCoords = `(${bayLoc.x}, ${bayLoc.y}, ${bayLoc.z})`;
           player.sendMessage(
-            `§c[NO EVA ASSEMBLED YET] §fIn Survival, manufacture your giant EVA first at the §bEVA Assembly Core§f in ${bayCoords}! ` +
-            `Mine Bakelite, NervSteel, A.T. Crystal, LCL, Soul Alloy & Adam/Lilith samples, then interact with §engtimpact:eva_assembly_core§f.`
+            `§c[NO EVA ASSEMBLED YET] §fIn Survival, craft & place §engtimpact:eva_assembly_core§f on an open-sky NERV Plating pad (such as ${bayCoords}), ` +
+            `gather Bakelite, NervSteel, A.T. Crystal, LCL, Soul Matrix & Adam/Lilith samples, then interact with your EVA Assembly Core!`
           );
-          openEvaManufacturingMenu(player, ws.hqOrigin ? { x: ws.hqOrigin.x + 16, y: ws.hqOrigin.y, z: ws.hqOrigin.z } : player.location, currentTick);
+          openEvaManufacturingMenu(player, bayLoc, currentTick);
         }
         return;
       }
@@ -259,11 +278,11 @@ export function handleDebugCommand(player, rawMessage, currentTick = 0) {
     case "build-hq":
     case "build-world": {
       const force = sub === "build-world";
-      const res = buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 }, force);
+      const res = buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 }, { forceRebuild: force, survivalMode: false });
       player.sendMessage(
         res.alreadyBuilt
           ? `§b[CUSTOM TOKYO-2 MAP] §fAlready built at HQ (${res.hqOrigin?.x}, ${res.hqOrigin?.y}, ${res.hqOrigin?.z}). Run §e/ngtimpact:cmd build-world§f to rebuild, or §e/ngtimpact:cmd tp hq|bay|dogma|volcano§f!`
-          : `§a[CUSTOM TOKYO-2 MAP] §fTerraforming Geofront Basin, NERV Mega-Pyramid, 56-Blk EVA Cage, 6 Skyscrapers, Mt. Hakone Volcano & 60-Blk Terminal Dogma (${res.queuedFills || 0} fill volumes, ${res.queuedBlocks} machines/blocks, ${res.queuedEntities} NPCs/Lilith/Heli)!`
+          : `§a[CUSTOM TOKYO-2 SHOWCASE] §fTerraforming Geofront Basin, NERV Mega-Pyramid + ALL Machines, 56-Blk EVA Cage, 6 Skyscrapers, Mt. Hakone Volcano & 60-Blk Terminal Dogma (${res.queuedFills || 0} fill volumes, ${res.queuedBlocks} blocks, ${res.queuedEntities} NPCs/Lilith/Heli)!`
       );
       return true;
     }
