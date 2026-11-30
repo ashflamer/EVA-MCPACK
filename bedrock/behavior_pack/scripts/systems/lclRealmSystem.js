@@ -198,7 +198,8 @@ export function submitLclAnswer(player, questionIndex, choiceIndex, currentTick 
 }
 
 /**
- * Interactive @minecraft/server-ui modal stepping a player through their 5 pitch-black Void questions.
+ * Interactive @minecraft/server-ui Framed Instrumentality Dialog Box stepping a player
+ * through their 5 pitch-black Void questions with 100% UNCUT full-text options & custom icons!
  */
 export function promptNextLclQuestionUI(player, qIndex = 0, currentTick = 0) {
   const ws = getWorldState();
@@ -207,10 +208,32 @@ export function promptNextLclQuestionUI(player, qIndex = 0, currentTick = 0) {
   const q = pool.find(item => item.id === ps.lclSession.questionIds[qIndex]);
   if (!q) return;
 
+  const choiceColors = ["§b", "§e", "§d"];
+  const choiceIcons = [
+    "textures/items/at_shard",
+    "textures/items/crystallized_lcl",
+    "textures/items/lilith_sample"
+  ];
+  const fullChoicesText = q.choices.map((c, idx) =>
+    `${choiceColors[idx % choiceColors.length]}§l[OPTION ${idx + 1}]§r\n§f${c.label}`
+  ).join("\n\n");
+
+  const body =
+    `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `§f§o"${q.prompt}"§r\n` +
+    `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+    `${fullChoicesText}\n\n` +
+    `§7Scroll above to read every full response, then select Option 1, 2, or 3 below:`;
+
   const form = new ActionFormData()
-    .title(`THE VOICE — QUESTION ${qIndex + 1} / 5`)
-    .body(`"${q.prompt}"`);
-  for (const c of q.choices) form.button(c.label);
+    .title(`§f╔ THE VOICE — QUESTION ${qIndex + 1} / 5 ╗`)
+    .body(body);
+  for (let idx = 0; idx < q.choices.length; idx++) {
+    const shortPreview = q.choices[idx].label.length > 22
+      ? `${q.choices[idx].label.slice(0, 20)}...`
+      : q.choices[idx].label;
+    form.button(`[${idx + 1}] ${shortPreview}`, choiceIcons[idx % choiceIcons.length]);
+  }
 
   form.show(player).then(res => {
     const pick = res.canceled ? 2 : res.selection;
@@ -316,12 +339,17 @@ export function openInWorldClassifiedArchive(player) {
   }
 
   const form = new ActionFormData()
-    .title("NERV CLASSIFIED ARCHIVE TERMINAL")
-    .body("AMBER TERMINAL — FULL STORY LOGS, SEELE DOSSIERS, ANGEL TELEMETRY & LCL VOID RECORDS")
-    .button("1. Angel Telemetry Entries (1-10)")
-    .button("2. SEELE Monolith Dossiers (Scenarios 1-23)")
-    .button("3. Full LCL Void Question Pool (30 Standard + 30 NG+)")
-    .button("4. Start New Game+ Cycle");
+    .title("§6╔ NERV CLASSIFIED ARCHIVE ╗")
+    .body(
+      "§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+      "§6AMBER TERMINAL — TOP SECRET CLEARANCE\n" +
+      "§fFull Story Logs, SEELE Dossiers, Angel Telemetry & LCL Void Records.\n" +
+      "§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    )
+    .button("Angel Telemetry (1-10)", "textures/items/at_shard")
+    .button("SEELE Monoliths (1-23)", "textures/items/seele_document")
+    .button("LCL Void Question Pool", "textures/items/crystallized_lcl")
+    .button("Start New Game+ Cycle", "textures/items/spear_of_longinus");
 
   form.show(player).then(res => {
     if (res.canceled) return;

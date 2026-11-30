@@ -50,7 +50,7 @@
       },
       "minecraft:boss": {
         "should_darken_sky": false,
-        "hud_range": 180,
+        "hud_range": 220,
         "name": "Israfel (7th Angel)"
       },
       "minecraft:attack": {

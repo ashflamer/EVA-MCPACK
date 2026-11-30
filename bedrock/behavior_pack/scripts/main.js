@@ -18,15 +18,16 @@ import {
   getPilotState,
   savePilotState
 } from "./systems/stateManager.js";
-import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber } from "./systems/worldBuilder.js";
-import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, runLclSyncCalibration } from "./systems/evaSystem.js";
-import { damageActiveAngel, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
+import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber, buildNervHqAndTokyo2 } from "./systems/worldBuilder.js";
+import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, syncMountedEvaPilot, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, runLclSyncCalibration } from "./systems/evaSystem.js";
+import { damageActiveAngel, getActiveEncounter, ensureActiveEncounterForNearbyAngels, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
   triggerSecondImpactTransition,
   tickOperationalClockAndSeele,
   collectLilithSample,
-  openMagiTerminalMenu
+  openMagiTerminalMenu,
+  openStoryCampaignDialog
 } from "./systems/storySystem.js";
 import { interactWithNpc, tryTriggerMonologue } from "./systems/npcSystem.js";
 import { beginInstrumentalitySequence, openInWorldClassifiedArchive } from "./systems/lclRealmSystem.js";
@@ -216,9 +217,17 @@ export function initializeThirdImpactPack() {
       giveItemSafe(player, "ngtimpact:nerv_field_guide", 1);
       giveItemSafe(player, "ngtimpact:empty_sample_vial", 1);
       player.sendMessage(`§9[${SPEC.branding.rename_layer.display_name}] §f${SPEC.branding.accessibility_defaults.content_warning_notice}`);
-      player.sendMessage("§b[TIP] §fUse your §eNERV Operations Manual§f item or run §e/ngtimpact:menu§f anytime.");
+      player.sendMessage("§b[TIP] §fUse your §eNERV Operations Manual§f item or run §e/ngtimpact:menu§f anytime! (§aBoard Nearest EVA§f & §eStory Campaign§f inside!)");
       if (ws.act === 0 && !isLateJoin) {
         startAntarcticaPrologue(player.dimension, player.location);
+        // Also immediately build Tokyo-2, NERV HQ, 54-blk EVA Cage, Volcano, Terminal Dogma & ALL 6 NERV NPCs
+        // right inside loaded chunks (x+20) so players ALWAYS see the custom world & NPCs right away!
+        buildNervHqAndTokyo2(player.dimension, player.location, { survivalMode: true });
+        if (typeof system?.runTimeout === "function") {
+          system.runTimeout(() => {
+            try { openStoryCampaignDialog(player); } catch {}
+          }, 80);
+        }
       } else if (isLateJoin) {
         handlePilotReconnect(player, tickCounter);
       }
@@ -270,6 +279,7 @@ export function initializeThirdImpactPack() {
     world.afterEvents.entityHitEntity.subscribe(ev => {
       const attacker = ev.damagingEntity;
       if (!attacker || attacker.typeId !== "minecraft:player") return;
+      syncMountedEvaPilot(attacker);
       try {
         const eq = attacker.getComponent("minecraft:equippable");
         const held = eq && typeof eq.getEquipment === "function" ? eq.getEquipment("Mainhand") : null;
@@ -278,6 +288,21 @@ export function initializeThirdImpactPack() {
           const res = handleDirectWeaponUse(attacker, heldId, tickCounter);
           if (res && res.triggerInstrumentality) {
             beginInstrumentalitySequence(tickCounter, { autoPromptUI: true });
+          }
+          return;
+        }
+        // Any EVA pilot punching an Angel directly with EVA fists still deals real multiplayer combat damage!
+        const ps = getPilotState(attacker);
+        const target = ev.hitEntity;
+        if (ps.pilotingEvaId && target && typeof target.typeId === "string" && (target.typeId.startsWith("ngtimpact:angel_") || target.typeId === "ngtimpact:mp_eva_s2")) {
+          const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(attacker.dimension, attacker.location);
+          if (enc) {
+            const dmg = Math.max(12, Math.round(18 * getEvaCombatStats(attacker).damageMultiplier));
+            const res = damageActiveAngel(attacker, dmg, "eva_fists", attacker.dimension, tickCounter);
+            attacker.sendMessage(`§b[EVA MELEE STRIKE] §fHit ${enc.spec.name} for §e${dmg} DMG§f${res.remainingHp !== undefined ? ` §7(${res.remainingHp}/${enc.maxHp} HP)` : ""}!`);
+            if (res && res.triggerInstrumentality) {
+              beginInstrumentalitySequence(tickCounter, { autoPromptUI: true });
+            }
           }
         }
       } catch {}
@@ -319,7 +344,7 @@ export function initializeThirdImpactPack() {
           tryTriggerMonologue("after_terminal_dogma");
         }
       } else if (tid.startsWith("ngtimpact:eva_unit_")) {
-        const boarded = boardEva(player, tid.replace("ngtimpact:", ""));
+        const boarded = boardEva(player, tid.replace("ngtimpact:", ""), { fromMountedEntity: true, allowTeammateShare: true });
         if (boarded.ok) grantEvaHotbarControls(player);
       } else if (tid.startsWith("ngtimpact:npc_")) {
         interactWithNpc(player, tid.replace("ngtimpact:npc_", ""));
@@ -382,6 +407,14 @@ export function initializeThirdImpactPack() {
     tickStructureBuildQueue();
     tickDestructionQueue();
 
+    // Fast 10-tick (0.5s) multiplayer EVA Entry Plug auto-sync — guarantees Players 1, 2 & 3
+    // IMMEDIATELY enter Entry Plug mode with invisibility & weapon authorization on ANY EVA!
+    if (tickCounter % 10 === 0) {
+      for (const p of world.getAllPlayers()) {
+        syncMountedEvaPilot(p);
+      }
+    }
+
     if (tickCounter % 20 === 0) {
       advanceRecoveryCampaignClock(20, tickCounter);
       const ws = getWorldState();
@@ -399,15 +432,15 @@ export function initializeThirdImpactPack() {
         tickPilotedEvaSecond(player, tickCounter);
         if (player.location && player.location.y < 48 && ws.blackoutRemainingSec === 0) {
           try {
-            player.addEffect("night_vision", 20 * 14, { amplifier: 0, showParticles: false });
+            player.addEffect("night_vision", 400, { amplifier: 0, showParticles: false });
           } catch {}
         }
       }
 
-      // Backup 2-second sweep for default-ON Vanilla Hostile Mob Suppression (Evangelion-Only Mode)
-      if (tickCounter % 40 === 0 && ws.config.suppressVanillaHostiles !== false && primaryDim && typeof primaryDim.getEntities === "function") {
+      // Low-overhead 5-second local sweep (64-block radius) for Vanilla Hostile Mob Suppression (zero Aternos lag!)
+      if (tickCounter % 100 === 0 && ws.config.suppressVanillaHostiles !== false && primaryDim && typeof primaryDim.getEntities === "function" && allPlayers[0]?.location) {
         try {
-          for (const ent of primaryDim.getEntities({ excludeTypes: ["minecraft:player"] })) {
+          for (const ent of primaryDim.getEntities({ location: allPlayers[0].location, maxDistance: 64, excludeTypes: ["minecraft:player"] })) {
             enforceHostileMobSuppression(ent);
           }
         } catch {}

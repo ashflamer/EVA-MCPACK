@@ -457,14 +457,14 @@ def main():
             # NOTE: Intentionally NO minecraft:can_climb on giant EVAs — prevents wall-snapping vertical jitter!
             comps["minecraft:movement.basic"] = {"max_turn": 18.0}
             comps["minecraft:behavior.float"] = {"priority": 0}
-            # Unobstructed 360° panoramic visor seat positioned cleanly above the head crown & shoulder pylons!
+            # Interior Entry Plug seat tucked inside upper EVA chest/visor spine (pilot hidden with invisibility — never floating above head!)
             comps["minecraft:rideable"] = {
                 "seat_count": 1,
                 "controlling_seat": 0,
                 "family_types": ["player"],
-                "interact_text": "Enter EVA Entry Plug (1st-Person POV)",
+                "interact_text": "Enter EVA Entry Plug (Shinji POV)",
                 "seats": [{
-                    "position": [0.0, round(fit_h + 0.15, 2), 0.0],
+                    "position": [0.0, round(fit_h * 0.78, 2), -0.35],
                     "rotate_rider_by": 0,
                     "lock_rider_rotation": 180
                 }]
@@ -473,7 +473,7 @@ def main():
         if is_angel:
             comps["minecraft:boss"] = {
                 "should_darken_sky": False,
-                "hud_range": 180,
+                "hud_range": 220,
                 "name": display
             }
             comps["minecraft:attack"] = {"damage": 16}
@@ -663,25 +663,34 @@ def main():
         anim_map={"active": "animation.ngtimpact.drone.hover", "ctrl": "controller.animation.ngtimpact.special"}
     )
 
-    # 6. Fogs (Crimson-Blue 2nd Impact, Geofront Biolum Green, Pitch-Black LCL Void!)
+    # 6. Fogs (Crimson-Blue 2nd Impact, Geofront Biolum Green, Pitch-Black LCL Void, & Rain-Proof EVA Optical Clear Fog!)
     fogs = {
         "second_impact_fog": {"color": "#7A1E24", "start": 32.0, "end": 180.0},
         "geofront_fog": {"color": "#133A2A", "start": 48.0, "end": 220.0},
-        "lcl_void_black_fog": {"color": "#000000", "start": 0.5, "end": 4.0}
+        "lcl_void_black_fog": {"color": "#000000", "start": 0.5, "end": 4.0},
+        "eva_tactical_clear_fog": {"color": "#9BB8D6", "start": 180.0, "end": 320.0, "weather": True}
     }
     for fid, fcfg in fogs.items():
+        dist_cfg = {
+            "air": {
+                "fog_start": fcfg["start"],
+                "fog_end": fcfg["end"],
+                "fog_color": fcfg["color"],
+                "render_distance_type": "fixed"
+            }
+        }
+        if fcfg.get("weather"):
+            dist_cfg["weather"] = {
+                "fog_start": fcfg["start"],
+                "fog_end": fcfg["end"],
+                "fog_color": fcfg["color"],
+                "render_distance_type": "fixed"
+            }
         write_json(RP / "fogs" / f"{fid}.json", {
             "format_version": "1.26.60",
             "minecraft:fog_settings": {
                 "description": {"identifier": f"{ns}:{fid}"},
-                "distance": {
-                    "air": {
-                        "fog_start": fcfg["start"],
-                        "fog_end": fcfg["end"],
-                        "fog_color": fcfg["color"],
-                        "render_distance_type": "fixed"
-                    }
-                }
+                "distance": dist_cfg
             }
         })
 

@@ -30,8 +30,9 @@ export class MockDimension {
   spawnEntity(typeId, loc) {
     const e = {
       typeId,
-      location: loc,
+      location: { ...(loc || { x: 0, y: 70, z: 0 }) },
       removed: false,
+      teleport: (newLoc) => { e.location = { ...newLoc }; },
       remove: () => {
         e.removed = true;
         const idx = this.spawnedEntities.indexOf(e);
@@ -42,8 +43,21 @@ export class MockDimension {
     world.afterEvents.entitySpawn.fire({ entity: e });
     return e;
   }
-  getEntities() {
-    return [...this.spawnedEntities];
+  getEntities(opts = null) {
+    let list = [...this.spawnedEntities];
+    if (!opts) return list;
+    if (opts.type) list = list.filter(e => e.typeId === opts.type);
+    if (Array.isArray(opts.excludeTypes)) {
+      list = list.filter(e => !opts.excludeTypes.includes(e.typeId));
+    }
+    if (opts.location && typeof opts.maxDistance === "number") {
+      list = list.filter(e => {
+        const l = e.location || { x: 0, y: 0, z: 0 };
+        const d = Math.hypot(l.x - opts.location.x, l.y - opts.location.y, l.z - opts.location.z);
+        return d <= opts.maxDistance;
+      });
+    }
+    return list;
   }
 }
 

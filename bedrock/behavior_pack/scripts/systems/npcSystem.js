@@ -52,13 +52,18 @@ export function interactWithNpc(player, npcId, currentTick = 0) {
       ? `\n\n[10-DAY RECOVERY ACTIVE] Target ${ws.recovery.preservedAngelId} held at ${ws.recovery.preservedAngelHp} HP.`
       : "";
     const form = new ActionFormData()
-      .title(`${ch.name} — ${ch.role}`)
-      .body(`"${greeting}"\n\nBond Score: ${newBond}/100${recNote}`)
-      .button("Request Tactical Briefing & Win Probability")
-      .button("Run Maintenance Bay EVA Subsystem Repair (+40%)")
-      .button("Deploy Early (Accept Remaining Damage Risk)")
-      .button("Check In / Build Rapport (+3 Bond)")
-      .button("Close");
+      .title(`§b╔ ${ch.name} ╗`)
+      .body(
+        `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+        `§9ROLE: §f${ch.role} §8| §eBOND: §a${newBond}/100\n` +
+        `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+        `§f"${greeting}"${recNote}`
+      )
+      .button("Tactical Briefing", "textures/items/nerv_field_guide")
+      .button("Repair EVA Hull (+40%)", "textures/items/eva_repair_kit")
+      .button("Deploy Early (Risk)", "textures/items/eva_ctrl_primary_strike")
+      .button("Build Rapport (+3)", "textures/items/sync_crystal")
+      .button("Close", "textures/items/eva_ctrl_eject");
 
     form.show(player).then(res => {
       if (res.canceled || res.selection === 4) return;
@@ -78,11 +83,16 @@ export function interactWithNpc(player, npcId, currentTick = 0) {
   }
 
   const form = new ActionFormData()
-    .title(`${ch.name} — ${ch.role}`)
-    .body(`"${greeting}"\n\nBond Score: ${newBond}/100`)
-    .button("Discuss Current Mission")
-    .button(npcId === "kaworu" ? "Engage Philosophical Dialogue (+5 Bond)" : "Check In / Build Rapport (+3 Bond)")
-    .button("Close");
+    .title(`§b╔ ${ch.name} ╗`)
+    .body(
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `§9ROLE: §f${ch.role} §8| §eBOND: §a${newBond}/100\n` +
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `§f"${greeting}"`
+    )
+    .button("Mission Briefing", "textures/items/nerv_field_guide")
+    .button(npcId === "kaworu" ? "Deep Talk (+5 Bond)" : "Build Rapport (+3)", "textures/items/sync_crystal")
+    .button("Close", "textures/items/eva_ctrl_eject");
 
   form.show(player).then(res => {
     if (res.canceled || res.selection === 2) return;
