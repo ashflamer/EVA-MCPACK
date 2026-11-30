@@ -92,7 +92,9 @@ export function findGroundY(dimension, x, z, fallbackY = 70) {
 }
 
 /**
- * Helper: Subdivides fill volumes into small Aternos-safe chunks (<= 16x10x16 = 2,560 blocks max per command!).
+ * Helper: Subdivides solid fill volumes into small Aternos-safe chunks (<= 16x10x16 = 2,560 blocks max per command!).
+ * Keeps `hollow` / `outline` rooms unsplit (when <= 24,000 blocks, well below Bedrock's 32,768 limit) so buildings
+ * have 100% open interiors with ZERO interior partition walls!
  */
 function pushFillBox(fills, x1, y1, z1, x2, y2, z2, blockType, mode = "") {
   const minX = Math.floor(Math.min(x1, x2));
@@ -101,6 +103,12 @@ function pushFillBox(fills, x1, y1, z1, x2, y2, z2, blockType, mode = "") {
   const maxY = Math.min(280, Math.floor(Math.max(y1, y2)));
   const minZ = Math.floor(Math.min(z1, z2));
   const maxZ = Math.floor(Math.max(z1, z2));
+
+  const vol = (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+  if ((mode === "hollow" || mode === "outline") && vol <= 24000) {
+    fills.push({ x1: minX, y1: minY, z1: minZ, x2: maxX, y2: maxY, z2: maxZ, blockType, mode });
+    return;
+  }
 
   const stepX = 16;
   const stepY = 10;
@@ -154,7 +162,8 @@ export function tickStructureBuildQueue() {
       processed += 16;
       try {
         if (job.dimension && typeof job.dimension.runCommand === "function") {
-          const suffix = f.mode ? ` ${f.mode}` : "";
+          // Bedrock 1.19.70+ / 1.26.60 REQUIRES `[]` block-states token before `hollow`/`outline`!
+          const suffix = f.mode ? ` [] ${f.mode}` : "";
           job.dimension.runCommand(`fill ${f.x1} ${f.y1} ${f.z1} ${f.x2} ${f.y2} ${f.z2} ${f.blockType}${suffix}`);
         }
       } catch {}

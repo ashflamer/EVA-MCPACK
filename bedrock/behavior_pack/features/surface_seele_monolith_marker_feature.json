@@ -4,7 +4,7 @@
     "description": {
       "identifier": "ngtimpact:surface_seele_monolith_marker_feature"
     },
-    "count": 5,
+    "count": 4,
     "replace_rules": [
       {
         "places_block": "ngtimpact:seele_monolith_block",

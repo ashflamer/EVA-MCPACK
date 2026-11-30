@@ -6,7 +6,7 @@
       "places_feature": "ngtimpact:surface_scorched_wasteland_feature"
     },
     "conditions": {
-      "placement_pass": "surface_pass",
+      "placement_pass": "after_surface_pass",
       "minecraft:biome_filter": [
         {
           "any_of": [
@@ -25,20 +25,13 @@
       ]
     },
     "distribution": {
-      "iterations": 10,
-      "coordinate_eval_order": "zyx",
+      "iterations": 12,
+      "coordinate_eval_order": "xzy",
       "x": {
         "distribution": "uniform",
         "extent": [
           0,
           16
-        ]
-      },
-      "y": {
-        "distribution": "uniform",
-        "extent": [
-          60,
-          124
         ]
       },
       "z": {
@@ -47,7 +40,8 @@
           0,
           16
         ]
-      }
+      },
+      "y": "query.heightmap(variable.worldx, variable.worldz) + (-1)"
     }
   }
 }

@@ -6,7 +6,7 @@
       "places_feature": "ngtimpact:surface_seele_monolith_marker_feature"
     },
     "conditions": {
-      "placement_pass": "surface_pass",
+      "placement_pass": "after_surface_pass",
       "minecraft:biome_filter": [
         {
           "any_of": [
@@ -26,19 +26,12 @@
     },
     "distribution": {
       "iterations": 2,
-      "coordinate_eval_order": "zyx",
+      "coordinate_eval_order": "xzy",
       "x": {
         "distribution": "uniform",
         "extent": [
           0,
           16
-        ]
-      },
-      "y": {
-        "distribution": "uniform",
-        "extent": [
-          62,
-          110
         ]
       },
       "z": {
@@ -47,7 +40,8 @@
           0,
           16
         ]
-      }
+      },
+      "y": "query.heightmap(variable.worldx, variable.worldz) + (-1)"
     }
   }
 }

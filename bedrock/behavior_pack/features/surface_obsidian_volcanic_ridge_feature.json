@@ -4,7 +4,7 @@
     "description": {
       "identifier": "ngtimpact:surface_obsidian_volcanic_ridge_feature"
     },
-    "count": 22,
+    "count": 20,
     "replace_rules": [
       {
         "places_block": "ngtimpact:obsidian_ridge_stone",

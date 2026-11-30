@@ -1474,7 +1474,7 @@ test("35. Entire-World Evangelion Generation: Native Overworld Surface Features,
     assert.ok(fs.existsSync(featPath), `Missing native surface feature: ${id}`);
     assert.ok(fs.existsSync(rulePath), `Missing native surface feature rule: ${id}`);
     const rule = JSON.parse(fs.readFileSync(rulePath, "utf-8"));
-    assert.equal(rule["minecraft:feature_rules"].conditions.placement_pass, "surface_pass");
+    assert.equal(rule["minecraft:feature_rules"].conditions.placement_pass, "after_surface_pass");
   }
 
   // 2. Verify Crimson Second Impact Red Sea water tint in RP biomes_client.json
@@ -1518,7 +1518,23 @@ test("35. Entire-World Evangelion Generation: Native Overworld Surface Features,
   }
   assert.equal(generatedCount, 4);
 
-  // 4. Instant local battle plain flattener works anywhere!
+  // 4. Instant local battle plain flattener works anywhere & every hollow/outline fill uses Bedrock 1.26.60 `[] hollow`/`[] outline` syntax!
+  const issuedCmds = [];
+  dim.runCommand = (cmd) => { issuedCmds.push(cmd); };
+  clearStructureBuildQueue();
+  buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 }, { forceRebuild: true, survivalMode: true });
+  let guard2 = 0;
+  while (getPendingStructureBlockCount() > 0 && guard2 < 600) {
+    tickStructureBuildQueue();
+    guard2++;
+  }
+  const hollowCmds = issuedCmds.filter(c => c.includes("hollow") || c.includes("outline"));
+  assert.ok(hollowCmds.length >= 6, `Expected >=6 hollow/outline structure fills, got ${hollowCmds.length}`);
+  for (const cmd of hollowCmds) {
+    assert.ok(cmd.includes(" [] hollow") || cmd.includes(" [] outline"),
+      `Bedrock 1.26.60 REQUIRES '[]' before hollow/outline! Bad command: ${cmd}`);
+  }
+
   const flat = flattenLocalBattleArena(dim, { x: 400, y: 72, z: 400 });
   assert.equal(flat.queued, true, "flattenLocalBattleArena must queue smoothly!");
   assert.ok(flat.queuedFills > 0);
