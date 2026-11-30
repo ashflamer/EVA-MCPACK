@@ -159,7 +159,9 @@ export function tickStructureBuildQueue() {
         }
       } catch {}
     }
-    return processed;
+    if (job.fillIndex < job.fills.length || job.blocks.length > 0 || (job.entities.length > 0 && !job.entitiesSpawned)) {
+      return processed;
+    }
   }
 
   // Spawn NPCs & key entities immediately once fills finish (even while fine blocks place!)
@@ -587,3 +589,125 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
     );
   }, fills);
 }
+
+/**
+ * Instant Zero-Lag Flat Combat Arena Flattener (smooth +-24 block NERV battle plain anywhere!).
+ */
+export function flattenLocalBattleArena(dimension, center) {
+  if (!dimension || !center) return { ok: false };
+  const cx = Math.floor(center.x);
+  const cz = Math.floor(center.z);
+  const cy = findGroundY(dimension, cx, cz, center.y ?? 70);
+  const fills = [];
+  pushFillBox(fills, cx - 24, cy - 2, cz - 24, cx + 24, cy - 1, cz + 24, "ngtimpact:nerv_plating");
+  pushFillBox(fills, cx - 24, cy, cz - 24, cx + 24, cy + 8, cz + 24, "minecraft:air");
+  return enqueueStructureJob(dimension, `Flat EVA Battle Plaza (${cx}, ${cy}, ${cz})`, [], [], null, fills);
+}
+
+/**
+ * INFINITE STREAMING EVANGELION WORLD ENGINE (96x96 Strategic Sectors — ZERO Aternos Lag!):
+ * As ANY player explores anywhere in the infinite Overworld, each new 96x96 sector
+ * automatically flattens a smooth EVA combat plain at ground level and constructs 1 of 4
+ * iconic Evangelion zones (Tokyo-2 Outer District, Active Volcanic Caldera, NERV Launch Silo,
+ * or Second Impact Crimson LCL Crater) using <= 16 small fills at 1 fill every 2 ticks!
+ */
+export function streamEvangelionWorldSector(player) {
+  if (!player || !player.dimension || !player.location) return { generated: false, reason: "no_player" };
+  const ws = getWorldState();
+  if (ws.config && ws.config.infiniteWorldStreaming === false) {
+    return { generated: false, reason: "disabled" };
+  }
+  // Never pile up background jobs — wait until current structure build finishes!
+  if (structureQueue.length > 0) {
+    return { generated: false, reason: "queue_busy" };
+  }
+
+  const sectorSize = 96;
+  const sx = Math.floor(player.location.x / sectorSize);
+  const sz = Math.floor(player.location.z / sectorSize);
+  // Sector (0, 0) is reserved for Tokyo-2 Core, NERV HQ & Antarctica Dome!
+  if (sx === 0 && sz === 0) return { generated: false, reason: "core_sector" };
+
+  ws.generatedSectors = ws.generatedSectors || {};
+  const key = `${sx},${sz}`;
+  if (ws.generatedSectors[key]) {
+    return { generated: false, reason: "already_generated", sectorKey: key };
+  }
+
+  // Place zone center near the player (within 20 blocks so 100% inside loaded Aternos chunks!)
+  const cx = Math.floor(player.location.x);
+  const cz = Math.floor(player.location.z);
+  const cy = findGroundY(player.dimension, cx, cz, player.location.y ?? 70);
+
+  // Deterministic sector zone hash (0=Tokyo-2 District, 1=Volcanic Caldera, 2=NERV Launch Silo, 3=Second Impact LCL Crater)
+  const hash = Math.abs((sx * 73856093) ^ (sz * 19349663)) % 4;
+  const fills = [];
+  const blocks = [];
+  let zoneName = "";
+
+  if (hash === 0) {
+    zoneName = `Tokyo-2 Outer District [${sx},${sz}]`;
+    // Flat combat plain + 2 towering retractable Tokyo-2 skyscrapers!
+    pushFillBox(fills, cx - 22, cy - 2, cz - 22, cx + 22, cy - 1, cz + 22, "ngtimpact:nerv_plating");
+    pushFillBox(fills, cx - 22, cy, cz - 22, cx + 22, cy + 7, cz + 22, "minecraft:air");
+    for (const [ox, oz, h] of [[-14, -14, 34], [14, 14, 30]]) {
+      pushFillBox(fills, cx + ox - 4, cy, cz + oz - 4, cx + ox + 4, cy + h, cz + oz + 4, "ngtimpact:central_dogma_concrete", "hollow");
+      pushFillBox(fills, cx + ox - 4, cy + h, cz + oz - 4, cx + ox + 4, cy + h, cz + oz + 4, "ngtimpact:armor_plating_block");
+      blocks.push({ pos: { x: cx + ox, y: cy + h + 1, z: cz + oz }, type: "minecraft:sea_lantern" });
+    }
+  } else if (hash === 1) {
+    zoneName = `Active Volcanic Caldera [${sx},${sz}]`;
+    // Scorched flat fighting apron + 24-block obsidian volcanic cone with glowing lava crater!
+    pushFillBox(fills, cx - 20, cy - 2, cz - 20, cx + 20, cy - 1, cz + 20, "ngtimpact:scorched_earth");
+    pushFillBox(fills, cx - 20, cy, cz - 20, cx + 20, cy + 6, cz + 20, "minecraft:air");
+    const vx = cx + 14;
+    const vz = cz + 14;
+    for (let step = 0; step < 4; step++) {
+      const r = 9 - step * 2;
+      pushFillBox(fills, vx - r, cy + step * 5, vz - r, vx + r, cy + step * 5 + 4, vz + r, step >= 2 ? "ngtimpact:obsidian_ridge_stone" : "ngtimpact:scorched_earth");
+    }
+    pushFillBox(fills, vx - 2, cy + 16, vz - 2, vx + 2, cy + 21, vz + 2, "minecraft:air");
+    pushFillBox(fills, vx - 2, cy + 16, vz - 2, vx + 2, cy + 18, vz + 2, "minecraft:lava");
+  } else if (hash === 2) {
+    zoneName = `NERV EVA Launch Silo [${sx},${sz}]`;
+    // Reinforced concrete defense deck + 36-block EVA Restraint Launch Tower + SEELE monoliths!
+    pushFillBox(fills, cx - 20, cy - 2, cz - 20, cx + 20, cy - 1, cz + 20, "ngtimpact:central_dogma_concrete");
+    pushFillBox(fills, cx - 20, cy, cz - 20, cx + 20, cy + 7, cz + 20, "minecraft:air");
+    const tx = cx + 12;
+    const tz = cz - 12;
+    for (const [gx, gz] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) {
+      pushFillBox(fills, tx + gx, cy, tz + gz, tx + gx, cy + 34, tz + gz, "ngtimpact:cage_hatch");
+      blocks.push({ pos: { x: tx + gx, y: cy + 35, z: tz + gz }, type: "minecraft:sea_lantern" });
+    }
+    blocks.push({ pos: { x: cx - 10, y: cy, z: cz + 10 }, type: "ngtimpact:seele_monolith_block" });
+    blocks.push({ pos: { x: cx - 10, y: cy + 1, z: cz + 10 }, type: "ngtimpact:seele_monolith_block" });
+    blocks.push({ pos: { x: cx - 10, y: cy + 2, z: cz + 10 }, type: "ngtimpact:seele_monolith_block" });
+  } else {
+    zoneName = `Second Impact Crimson LCL Crater [${sx},${sz}]`;
+    // Wide scorched flat battleground + glowing LCL crater & core fragment spires!
+    pushFillBox(fills, cx - 22, cy - 2, cz - 22, cx + 22, cy - 1, cz + 22, "ngtimpact:scorched_earth");
+    pushFillBox(fills, cx - 22, cy, cz - 22, cx + 22, cy + 6, cz + 22, "minecraft:air");
+    pushFillBox(fills, cx + 6, cy - 1, cz + 6, cx + 14, cy - 1, cz + 14, "ngtimpact:lcl_pool_block");
+    blocks.push({ pos: { x: cx + 10, y: cy, z: cz + 10 }, type: "ngtimpact:core_fragment_block" });
+    for (const [sxOff, szOff] of [[4, 4], [16, 4], [4, 16], [16, 16]]) {
+      pushFillBox(fills, cx + sxOff, cy, cz + szOff, cx + sxOff, cy + 8, cz + szOff, "ngtimpact:obsidian_ridge_stone");
+    }
+  }
+
+  // Keep dynamic property size compact (cap stored sector keys to last 80 sectors)
+  const keys = Object.keys(ws.generatedSectors);
+  if (keys.length >= 80) {
+    delete ws.generatedSectors[keys[0]];
+  }
+  ws.generatedSectors[key] = zoneName;
+  saveWorldState(ws);
+
+  const job = enqueueStructureJob(player.dimension, zoneName, blocks, [], () => {
+    try {
+      player.sendMessage(`§9[EVANGELION WORLD STREAM] §fEntered §e${zoneName} §7(Flat combat arena & landmarks generated!)`);
+    } catch {}
+  }, fills);
+
+  return { generated: true, sectorKey: key, zoneName, zoneType: hash, ...job };
+}
+

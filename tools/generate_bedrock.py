@@ -248,6 +248,105 @@ def main():
             }
         })
 
+    # 2c. Native Entire-World Surface Evangelion Generation (C++ chunk-gen, ZERO script lag across the infinite Overworld!)
+    surface_worldgen = [
+        {
+            "id": "surface_scorched_wasteland",
+            "block": f"{ns}:scorched_earth",
+            "count": 28,
+            "iterations": 10,
+            "y_min": 60,
+            "y_max": 124,
+            "replace": ["minecraft:grass_block", "minecraft:dirt", "minecraft:sand", "minecraft:coarse_dirt", "minecraft:podzol"]
+        },
+        {
+            "id": "surface_obsidian_volcanic_ridge",
+            "block": f"{ns}:obsidian_ridge_stone",
+            "count": 22,
+            "iterations": 7,
+            "y_min": 72,
+            "y_max": 156,
+            "replace": ["minecraft:stone", "minecraft:gravel", "minecraft:grass_block", "minecraft:dirt", "minecraft:andesite", "minecraft:granite"]
+        },
+        {
+            "id": "surface_lcl_fissure",
+            "block": f"{ns}:lcl_pool_block",
+            "count": 10,
+            "iterations": 3,
+            "y_min": 60,
+            "y_max": 74,
+            "replace": ["minecraft:grass_block", "minecraft:dirt", "minecraft:sand", "minecraft:clay", "minecraft:mud"]
+        },
+        {
+            "id": "surface_nerv_foundation",
+            "block": f"{ns}:nerv_plating",
+            "count": 16,
+            "iterations": 4,
+            "y_min": 62,
+            "y_max": 86,
+            "replace": ["minecraft:grass_block", "minecraft:dirt", "minecraft:sand", "minecraft:stone"]
+        },
+        {
+            "id": "surface_seele_monolith_marker",
+            "block": f"{ns}:seele_monolith_block",
+            "count": 5,
+            "iterations": 2,
+            "y_min": 62,
+            "y_max": 110,
+            "replace": [f"{ns}:scorched_earth", "minecraft:grass_block", "minecraft:stone"]
+        }
+    ]
+    for sw in surface_worldgen:
+        feat_id = f"{sw['id']}_feature"
+        write_json(BP / "features" / f"{feat_id}.json", {
+            "format_version": "1.13.0",
+            "minecraft:ore_feature": {
+                "description": {"identifier": f"{ns}:{feat_id}"},
+                "count": sw["count"],
+                "replace_rules": [{
+                    "places_block": sw["block"],
+                    "may_replace": [{"name": r} for r in sw["replace"]]
+                }]
+            }
+        })
+        write_json(BP / "feature_rules" / f"overworld_{sw['id']}_rule.json", {
+            "format_version": "1.13.0",
+            "minecraft:feature_rules": {
+                "description": {
+                    "identifier": f"{ns}:overworld_{sw['id']}_rule",
+                    "places_feature": f"{ns}:{feat_id}"
+                },
+                "conditions": {
+                    "placement_pass": "surface_pass",
+                    "minecraft:biome_filter": [{
+                        "any_of": [
+                            {"test": "has_biome_tag", "operator": "==", "value": "overworld"},
+                            {"test": "has_biome_tag", "operator": "==", "value": "overworld_generation"}
+                        ]
+                    }]
+                },
+                "distribution": {
+                    "iterations": sw["iterations"],
+                    "coordinate_eval_order": "zyx",
+                    "x": {"distribution": "uniform", "extent": [0, 16]},
+                    "y": {"distribution": "uniform", "extent": [sw["y_min"], sw["y_max"]]},
+                    "z": {"distribution": "uniform", "extent": [0, 16]}
+                }
+            }
+        })
+
+    # 2d. Second Impact Crimson Red Sea Water across the ENTIRE Overworld (Zero-Lag Resource Pack biome tint!)
+    write_json(RP / "biomes_client.json", {
+        "biomes": {
+            "default": {
+                "water_surface_color": "#8E161E",
+                "water_surface_transparency": 0.65,
+                "water_fog_color": "#640D14",
+                "water_fog_distance": 16
+            }
+        }
+    })
+
     write_json(RP / "textures" / "terrain_texture.json", {
         "resource_pack_name": ns,
         "texture_name": "atlas.terrain",

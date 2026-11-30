@@ -53,6 +53,7 @@ export function defaultWorldState() {
     evaBayOrigin: null,
     terminalDogmaOrigin: null,
     volcanoOrigin: null,
+    generatedSectors: {},
     evaAssembled: { eva_unit_00: false, eva_unit_01: false, eva_unit_02: false },
     evaAssemblyJobs: {},
     evaArmorIntegrity: { eva_unit_00: 100, eva_unit_01: 100, eva_unit_02: 100 },
@@ -116,7 +117,8 @@ export function defaultWorldState() {
       lowEndMode: false,
       fullScaleEvas: true,
       subtitlesAlwaysOn: true,
-      suppressVanillaHostiles: true
+      suppressVanillaHostiles: true,
+      infiniteWorldStreaming: true
     }
   };
 }

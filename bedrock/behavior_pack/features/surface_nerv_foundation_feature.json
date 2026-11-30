@@ -1,0 +1,28 @@
+{
+  "format_version": "1.13.0",
+  "minecraft:ore_feature": {
+    "description": {
+      "identifier": "ngtimpact:surface_nerv_foundation_feature"
+    },
+    "count": 16,
+    "replace_rules": [
+      {
+        "places_block": "ngtimpact:nerv_plating",
+        "may_replace": [
+          {
+            "name": "minecraft:grass_block"
+          },
+          {
+            "name": "minecraft:dirt"
+          },
+          {
+            "name": "minecraft:sand"
+          },
+          {
+            "name": "minecraft:stone"
+          }
+        ]
+      }
+    ]
+  }
+}
