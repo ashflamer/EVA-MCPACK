@@ -248,24 +248,22 @@ def main():
             }
         })
 
-    # 2c. Native Entire-World Surface Evangelion Generation (C++ chunk-gen, ZERO script lag across the infinite Overworld!)
+    # 2c. Native Entire-World Surface Evangelion Generation (C++ heightmap-locked chunk-gen, ZERO script lag!)
     surface_worldgen = [
         {
             "id": "surface_scorched_wasteland",
             "block": f"{ns}:scorched_earth",
-            "count": 28,
-            "iterations": 10,
-            "y_min": 60,
-            "y_max": 124,
-            "replace": ["minecraft:grass_block", "minecraft:dirt", "minecraft:sand", "minecraft:coarse_dirt", "minecraft:podzol"]
+            "count": 32,
+            "iterations": 12,
+            "y_offset": -1,
+            "replace": ["minecraft:grass_block", "minecraft:dirt", "minecraft:sand", "minecraft:coarse_dirt", "minecraft:podzol", "minecraft:stone", "minecraft:gravel"]
         },
         {
             "id": "surface_obsidian_volcanic_ridge",
             "block": f"{ns}:obsidian_ridge_stone",
-            "count": 22,
-            "iterations": 7,
-            "y_min": 72,
-            "y_max": 156,
+            "count": 20,
+            "iterations": 6,
+            "y_offset": -1,
             "replace": ["minecraft:stone", "minecraft:gravel", "minecraft:grass_block", "minecraft:dirt", "minecraft:andesite", "minecraft:granite"]
         },
         {
@@ -273,8 +271,7 @@ def main():
             "block": f"{ns}:lcl_pool_block",
             "count": 10,
             "iterations": 3,
-            "y_min": 60,
-            "y_max": 74,
+            "y_offset": -1,
             "replace": ["minecraft:grass_block", "minecraft:dirt", "minecraft:sand", "minecraft:clay", "minecraft:mud"]
         },
         {
@@ -282,17 +279,15 @@ def main():
             "block": f"{ns}:nerv_plating",
             "count": 16,
             "iterations": 4,
-            "y_min": 62,
-            "y_max": 86,
+            "y_offset": -1,
             "replace": ["minecraft:grass_block", "minecraft:dirt", "minecraft:sand", "minecraft:stone"]
         },
         {
             "id": "surface_seele_monolith_marker",
             "block": f"{ns}:seele_monolith_block",
-            "count": 5,
+            "count": 4,
             "iterations": 2,
-            "y_min": 62,
-            "y_max": 110,
+            "y_offset": -1,
             "replace": [f"{ns}:scorched_earth", "minecraft:grass_block", "minecraft:stone"]
         }
     ]
@@ -317,7 +312,7 @@ def main():
                     "places_feature": f"{ns}:{feat_id}"
                 },
                 "conditions": {
-                    "placement_pass": "surface_pass",
+                    "placement_pass": "after_surface_pass",
                     "minecraft:biome_filter": [{
                         "any_of": [
                             {"test": "has_biome_tag", "operator": "==", "value": "overworld"},
@@ -327,10 +322,10 @@ def main():
                 },
                 "distribution": {
                     "iterations": sw["iterations"],
-                    "coordinate_eval_order": "zyx",
+                    "coordinate_eval_order": "xzy",
                     "x": {"distribution": "uniform", "extent": [0, 16]},
-                    "y": {"distribution": "uniform", "extent": [sw["y_min"], sw["y_max"]]},
-                    "z": {"distribution": "uniform", "extent": [0, 16]}
+                    "z": {"distribution": "uniform", "extent": [0, 16]},
+                    "y": f"query.heightmap(variable.worldx, variable.worldz) + ({sw['y_offset']})"
                 }
             }
         })

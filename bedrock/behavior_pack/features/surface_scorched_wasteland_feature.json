@@ -4,7 +4,7 @@
     "description": {
       "identifier": "ngtimpact:surface_scorched_wasteland_feature"
     },
-    "count": 28,
+    "count": 32,
     "replace_rules": [
       {
         "places_block": "ngtimpact:scorched_earth",
@@ -23,6 +23,12 @@
           },
           {
             "name": "minecraft:podzol"
+          },
+          {
+            "name": "minecraft:stone"
+          },
+          {
+            "name": "minecraft:gravel"
           }
         ]
       }

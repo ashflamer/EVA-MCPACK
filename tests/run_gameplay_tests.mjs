@@ -1474,7 +1474,7 @@ test("35. Entire-World Evangelion Generation: Native Overworld Surface Features,
     assert.ok(fs.existsSync(featPath), `Missing native surface feature: ${id}`);
     assert.ok(fs.existsSync(rulePath), `Missing native surface feature rule: ${id}`);
     const rule = JSON.parse(fs.readFileSync(rulePath, "utf-8"));
-    assert.equal(rule["minecraft:feature_rules"].conditions.placement_pass, "surface_pass");
+    assert.equal(rule["minecraft:feature_rules"].conditions.placement_pass, "after_surface_pass");
   }
 
   // 2. Verify Crimson Second Impact Red Sea water tint in RP biomes_client.json

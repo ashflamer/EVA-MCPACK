@@ -156,7 +156,7 @@ jobs:
             "fill -6 124 -6 6 128 6 minecraft:glass [] outline" \
             "fill -12 121 -12 12 121 12 ngtimpact:scorched_earth" \
             "weather clear 600" \
-            "fill -12 58 -12 12 95 12 ngtimpact:scorched_earth [] replace ngtimpact:scorched_earth" \
+            "fill -12 58 -12 12 95 12 minecraft:gold_block [] replace ngtimpact:scorched_earth" \
             "help ngtimpact:menu" \
             "help ngtimpact:config"
           do
