@@ -236,6 +236,133 @@ export function completeQuest(questId) {
   return false;
 }
 
+export const SURVIVAL_STORY_MISSIONS = [
+  {
+    id: "ep1_antarctica",
+    episode: 1,
+    title: "EPISODE 01: THE ICE VAULT",
+    speaker: "Dr. Ritsuko Akagi",
+    briefing: "Antarctica, Ground Zero. Strange bio-readings are pulsing inside the Expedition Dome. Walk inside and interact with Adam's Egg — if we don't secure 3x Adam Samples before resonance peaks, Second Impact will reshape the world!",
+    objective: "Enter the Antarctica Dome (near spawn) & interact with Adam's Egg.",
+    icon: "textures/items/adam_sample"
+  },
+  {
+    id: "ep2_report_nerv",
+    episode: 2,
+    title: "EPISODE 02: WELCOME TO TOKYO-2",
+    speaker: "Misato Katsuragi",
+    briefing: "Fifteen years after Second Impact, NERV HQ stands above the Geofront. All 6 NERV officers are waiting inside the Pyramid. Report to Misato, Ritsuko & Maya, and begin gathering the 7 Evangelion ores from underground!",
+    objective: "Visit NERV HQ Pyramid, talk to Misato/Ritsuko, and craft an Umbilical Power Station.",
+    icon: "textures/items/nerv_field_guide"
+  },
+  {
+    id: "ep3_power_hq",
+    episode: 3,
+    title: "EPISODE 03: AWAKEN THE MAGI",
+    speaker: "Maya Ibuki",
+    briefing: "Without geo-thermal power and MAGI supercomputer consensus, we can't track incoming Angels! Craft and place the Umbilical Power Station, MAGI Terminal, and LCL Tank inside NERV HQ.",
+    objective: "Place an Umbilical Power Station & MAGI Terminal inside NERV HQ.",
+    icon: "textures/items/sync_crystal"
+  },
+  {
+    id: "ep4_forge_eva",
+    episode: 4,
+    title: "EPISODE 04: BIRTH OF AN EVANGELION",
+    speaker: "Dr. Ritsuko Akagi",
+    briefing: "Power is online! Now head east into the towering 54-block Restraint Cage Hangar. Craft & place the EVA Assembly Core on the reinforced launch pad, then manufacture your first 49-block Evangelion unit!",
+    objective: "Place EVA Assembly Core in Cage Bay & assemble Eva Unit 00, 01, or 02.",
+    icon: "textures/items/eva_ctrl_primary_strike"
+  },
+  {
+    id: "ep5_first_angel",
+    episode: 5,
+    title: "EPISODE 05: PATTERN BLUE!",
+    speaker: "Shigeru Aoba",
+    briefing: "RED ALERT! All sirens sound across Tokyo-2! The 3rd Angel, Sachiel, is advancing on NERV HQ! Board your EVA Entry Plug, deploy your A.T. Field, and shatter its core with your Progressive Knife or Positron Rifle!",
+    objective: "Board your EVA & defeat your first Angel (Sachiel)!",
+    icon: "textures/items/at_shard"
+  },
+  {
+    id: "ep6_terminal_dogma",
+    episode: 6,
+    title: "EPISODE 06: SECRET OF TERMINAL DOGMA",
+    speaker: "Kaworu Nagisa",
+    briefing: "Two Angels have fallen, yet SEELE watches from the shadows. Unlock Level 4 Clearance at MAGI, descend the ladder shaft beneath NERV HQ to Terminal Dogma, and extract a Lilith Sample to bond with Eva Unit 01!",
+    objective: "Defeat 2 Angels, unlock Level 4 Clearance, & interact with Lilith with an Empty Vial.",
+    icon: "textures/items/lilith_sample"
+  },
+  {
+    id: "ep7_spear_sacrifice",
+    episode: 7,
+    title: "EPISODE 07: THE LANCE OF LONGINUS",
+    speaker: "Misato Katsuragi",
+    briefing: "Eight Angels defeated. SEELE's final scenario is nearly complete. Unlock Divine Artifact Analysis at MAGI, perform the Sync Sacrifice as Unit 01's pilot, and forge the Spear of Longinus!",
+    objective: "Defeat 8 Angels, perform Sync Sacrifice at MAGI, & forge the Spear of Longinus.",
+    icon: "textures/items/spear_of_longinus"
+  },
+  {
+    id: "ep8_instrumentality",
+    episode: 8,
+    title: "EPISODE 08: HUMAN INSTRUMENTALITY",
+    speaker: "Voice of Instrumentality",
+    briefing: "White wings darken the sky above Tokyo-2. The Mass-Production S2-Engine EVAs descend. Survive the final battle, enter the Pitch-Black LCL Void, and answer the 5 questions honestly to decide the fate of humanity!",
+    objective: "Defeat the Final S2-Engine EVA Squadron & complete the LCL Void Ending!",
+    icon: "textures/items/crystallized_lcl"
+  }
+];
+
+export function getCurrentStoryMission() {
+  const ws = getWorldState();
+  const anyEvaBuilt = Boolean(ws.evaAssembled?.eva_unit_00 || ws.evaAssembled?.eva_unit_01 || ws.evaAssembled?.eva_unit_02);
+  if (ws.act === 0 && !ws.completedQuests.includes("q01_antarctic_samples")) return SURVIVAL_STORY_MISSIONS[0];
+  if (!ws.nervHqPowered && ws.angelsDefeated.length === 0) return SURVIVAL_STORY_MISSIONS[2];
+  if (!anyEvaBuilt && ws.angelsDefeated.length === 0) return SURVIVAL_STORY_MISSIONS[3];
+  if (ws.angelsDefeated.length < 1) return SURVIVAL_STORY_MISSIONS[4];
+  if (ws.angelsDefeated.length < 2 || !ws.lilithPilotId) return SURVIVAL_STORY_MISSIONS[5];
+  if (ws.angelsDefeated.length < 8 || !ws.spearSacrificeComplete) return SURVIVAL_STORY_MISSIONS[6];
+  return SURVIVAL_STORY_MISSIONS[7];
+}
+
+export function openStoryCampaignDialog(player, onTriggerNextAngel = null) {
+  const ws = getWorldState();
+  const m = getCurrentStoryMission();
+  const hq = ws.hqOrigin ? `(${ws.hqOrigin.x}, ${ws.hqOrigin.y}, ${ws.hqOrigin.z})` : "Near Spawn";
+  const bay = ws.evaBayOrigin ? `(${ws.evaBayOrigin.x}, ${ws.evaBayOrigin.y}, ${ws.evaBayOrigin.z})` : "East of NERV HQ";
+
+  const form = new ActionFormData()
+    .title(`§c╔ ${m.title} ╗`)
+    .body(
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `§bTRANSMISSION FROM: §f${m.speaker.toUpperCase()}\n` +
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `§f"${m.briefing}"\n\n` +
+      `§e▶ ACTIVE OBJECTIVE:\n§a${m.objective}\n\n` +
+      `§8────────────────────────────────────\n` +
+      `§7NERV HQ: §f${hq} §8| §7EVA Bay: §f${bay}\n` +
+      `§7Angels Defeated: §e${ws.angelsDefeated.length}/10 §8| §7HQ Power: ${ws.nervHqPowered ? "§aONLINE" : "§cOFFLINE"}`
+    )
+    .button("Roger That — Continue", m.icon)
+    .button("Sound Red Alert (Next Angel)", "textures/items/eva_ctrl_primary_strike")
+    .button("View All 8 Episodes", "textures/items/nerv_field_guide");
+
+  form.show(player).then(res => {
+    if (res.canceled || res.selection === 0) return;
+    if (res.selection === 1) {
+      if (typeof onTriggerNextAngel === "function") {
+        onTriggerNextAngel(player);
+      } else {
+        player.sendMessage("§c[RED ALERT] §fUse the NERV Operations Manual → 'Deploy Next Angel' when your EVA is ready!");
+      }
+    } else if (res.selection === 2) {
+      const list = SURVIVAL_STORY_MISSIONS.map(ep =>
+        `${ep.episode < m.episode ? "§a[DONE]" : (ep.episode === m.episode ? "§e[NOW]" : "§8[LOCK]")} §f${ep.title}`
+      ).join("\n");
+      player.sendMessage(`§9=== EVANGELION SURVIVAL STORY CAMPAIGN ===\n${list}`);
+    }
+  }).catch(() => {});
+  return m;
+}
+
 /**
  * MAGI Supercomputer Terminal Menu (@minecraft/server-ui ActionFormData)
  * Provides Research Tree, 24 Side Quests, Personnel Bond Records, SEELE Countdown,
@@ -245,20 +372,24 @@ export function openMagiTerminalMenu(player, openArchiveFn) {
   const ws = getWorldState();
   const ps = getPilotState(player);
   const seeleLine = ws.seeleCountdownVisible
-    ? `SEELE Countdown: Scenario ${ws.seeleScenario} / 23`
-    : "SEELE Countdown: [CLASSIFIED — Complete Scenario Analyst]";
+    ? `§cSEELE Countdown: Scenario ${ws.seeleScenario} / 23`
+    : "§8SEELE Countdown: [CLASSIFIED — Complete Scenario Analyst]";
 
   const form = new ActionFormData()
-    .title("MAGI SUPERCOMPUTER TERMINAL")
+    .title("§6╔ MAGI SUPERCOMPUTER ╗")
     .body(
-      `Act ${ws.act} | Tokyo-2 Integrity: ${ws.cityIntegrity}% | Angels Defeated: ${ws.angelsDefeated.length}/10\n` +
-      `${seeleLine}\nResearch Unlocked: ${ws.unlockedResearch.length}/${SPEC.quests.research_tree.length} | Quests: ${ws.completedQuests.length}/24`
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `§bMELCHIOR-1 §8| §bBALTHASAR-2 §8| §bCASPER-3\n` +
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `§fAct: §e${ws.act} §8| §fTokyo-2: §a${ws.cityIntegrity}% §8| §fAngels: §c${ws.angelsDefeated.length}/10\n` +
+      `${seeleLine}\n` +
+      `§fResearch: §b${ws.unlockedResearch.length}/${SPEC.quests.research_tree.length} §8| §fQuests: §e${ws.completedQuests.length}/24`
     )
-    .button("Research Tree (Melchior / Balthasar / Casper)")
-    .button("Active & Completed Quests (24 Missions)")
-    .button("Personnel Bond Records")
-    .button("Spear of Longinus — Sync Sacrifice")
-    .button(ws.classifiedArchiveUnlocked ? "Classified Archive Reading Room [UNLOCKED]" : "Classified Archive [LOCKED — Beat True End]");
+    .button("Research Tree", "textures/items/sync_crystal")
+    .button("NERV Missions (24)", "textures/items/nerv_field_guide")
+    .button("Personnel Bonds", "textures/items/crystallized_lcl")
+    .button("Spear Sync Sacrifice", "textures/items/spear_of_longinus")
+    .button(ws.classifiedArchiveUnlocked ? "Classified Archive [OPEN]" : "Classified Archive [LOCKED]", "textures/items/seele_document");
 
   form.show(player).then(res => {
     if (res.canceled) return;

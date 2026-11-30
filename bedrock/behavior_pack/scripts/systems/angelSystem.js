@@ -156,15 +156,86 @@ function getLiveAngelEntities(dimension, angelId) {
   if (dimension && typeof dimension.getEntities === "function") {
     try {
       const targetType = `ngtimpact:angel_${angelId}`;
-      for (const ent of dimension.getEntities()) {
+      for (const ent of dimension.getEntities({ type: targetType })) {
         if (!ent || ent.removed) continue;
-        if (ent.typeId === targetType || (angelId === "mp_eva_s2_assault" && ent.typeId === "ngtimpact:mp_eva_s2")) {
+        if (!results.includes(ent)) results.push(ent);
+      }
+      if (angelId === "mp_eva_s2_assault") {
+        for (const ent of dimension.getEntities({ type: "ngtimpact:mp_eva_s2" })) {
+          if (!ent || ent.removed) continue;
           if (!results.includes(ent)) results.push(ent);
         }
       }
     } catch {}
   }
   return results;
+}
+
+/**
+ * Auto-adopts ANY live Angel entity in the world (including Creative Spawn-Egg or /summon Angels!)
+ * into `activeEncounter` so pursuit AI, multi-player weapon hits, and the Always-Visible Boss HP Bar
+ * ALWAYS engage immediately!
+ */
+export function ensureActiveEncounterForNearbyAngels(dimension, centerLoc = null) {
+  const existing = getActiveEncounter();
+  if (existing && existing.hp > 0) return existing;
+  if (!dimension || typeof dimension.getEntities !== "function") return null;
+
+  const query = centerLoc
+    ? { location: centerLoc, maxDistance: 120, excludeTypes: ["minecraft:player"] }
+    : { excludeTypes: ["minecraft:player"] };
+
+  let foundEnt = null;
+  let foundSpec = null;
+  try {
+    const ents = dimension.getEntities(query);
+    for (const ent of ents) {
+      if (!ent || ent.removed || typeof ent.typeId !== "string") continue;
+      if (ent.typeId.startsWith("ngtimpact:angel_")) {
+        const aid = ent.typeId.replace("ngtimpact:angel_", "");
+        const spec = SPEC.angels.angels.find(a => a.id === aid);
+        if (spec) { foundEnt = ent; foundSpec = spec; break; }
+      } else if (ent.typeId === "ngtimpact:mp_eva_s2") {
+        const spec = SPEC.angels.angels.find(a => a.id === "mp_eva_s2_assault");
+        if (spec) { foundEnt = ent; foundSpec = spec; break; }
+      }
+    }
+  } catch {}
+
+  if (!foundEnt || !foundSpec) return null;
+
+  const ws = getWorldState();
+  const maxHp = Math.round(foundSpec.max_health * (ws.ngPlus ? 1.5 : 1.0));
+  const loc = foundEnt.location || centerLoc || { x: 0, y: 72, z: 24 };
+  activeEncounter = {
+    spec: foundSpec,
+    maxHp,
+    hp: maxHp,
+    atFieldLayersRemaining: foundSpec.at_field_layers,
+    atFieldNeutralized: false,
+    battleState: "ACTIVE",
+    participatingPilotIds: world.getAllPlayers().map(p => p.id),
+    defeatedEvaIds: [],
+    rewardedPilotIds: [],
+    splitAlphaHp: foundSpec.id === "israfel" ? Math.round(maxHp / 2) : 0,
+    splitBetaHp: foundSpec.id === "israfel" ? Math.round(maxHp / 2) : 0,
+    splitWindowTicks: 240,
+    alphaDefeatedTick: -1,
+    betaDefeatedTick: -1,
+    sahaquielCaught: false,
+    location: { x: Math.round(loc.x), y: Math.round(loc.y), z: Math.round(loc.z) },
+    entityRef: foundEnt,
+    adaptation: computeAngelAdaptation(foundSpec),
+    soloSupportActive: world.getAllPlayers().length <= 1 && foundSpec.is_hard_tier,
+    halfHpAnnounced: false,
+    phase: 1
+  };
+  ws.activeAngelId = foundSpec.id;
+  ws.battleState = "ACTIVE";
+  saveWorldState(ws);
+  syncEncounterToWorldState();
+  broadcastRadioTransmission("shigeru", "Shigeru Aoba", `Pattern Blue LOCKED! ${foundSpec.name} (${foundSpec.designation}) detected on live radar!`, "§c");
+  return activeEncounter;
 }
 
 function syncAngelEntityHealth(dimension, enc) {
@@ -210,66 +281,85 @@ export function formatAngelBossBar(enc) {
 }
 
 /**
- * 1-second active Angel Combat AI + Tokyo-2 SEELE Helicopter Patrol!
- * Ensures EVERY Angel (including Ramiel & all flying/ground titans) actively moves, orbits,
- * faces the player, fires signature beam/melee attacks, and updates live Boss HP HUD!
+ * Active Angel Pursuit AI + Tokyo-2 SEELE Helicopter Patrol + Rain-Visibility Clear!
+ * - Uses filtered `dimension.getEntities({ type })` queries (ZERO Aternos lag!).
+ * - Auto-adopts Spawn-Egg / `/summon` Angels into `activeEncounter` immediately!
+ * - Actively chases the NEAREST player across the flat arena instead of standing still!
+ * - Applies fair, real EVA Hull HP damage (`ws.evaHullHp[evaId]`) across ALL players' EVAs!
+ * - Clears blinding rainstorms during active Angel battles so enemies & world stay crystal clear!
  */
 export function tickActiveAngelAISecond(dimension, currentTick = 0) {
   const players = world.getAllPlayers();
   const dim = dimension || (players[0] && players[0].dimension);
 
-  // 1. Keep SEELE Helicopter patrolling cleanly in an orbit over Tokyo-2!
+  // 1. Keep SEELE Helicopter patrolling cleanly over Tokyo-2 (filtered query = zero lag!)
   const ws = getWorldState();
-  if (dim && typeof dim.getEntities === "function" && ws.hqOrigin) {
+  if (dim && typeof dim.getEntities === "function" && ws.hqOrigin && currentTick % 20 === 0) {
     try {
-      for (const ent of dim.getEntities()) {
-        if (!ent || ent.removed || ent.typeId !== "ngtimpact:seele_helicopter") continue;
+      const helis = dim.getEntities({ type: "ngtimpact:seele_helicopter" });
+      for (const ent of helis) {
+        if (!ent || ent.removed) continue;
         if (typeof ent.teleport === "function") {
           const angle = (currentTick / 20) * 0.14;
-          const hx = ws.hqOrigin.x + Math.cos(angle) * 34;
-          const hz = ws.hqOrigin.z + Math.sin(angle) * 34;
-          const hy = ws.hqOrigin.y + 38 + Math.sin(angle * 2) * 2.5;
+          const hx = ws.hqOrigin.x + Math.cos(angle) * 28;
+          const hz = ws.hqOrigin.z + Math.sin(angle) * 28;
+          const hy = ws.hqOrigin.y + 34 + Math.sin(angle * 2) * 2.5;
           ent.teleport({ x: hx, y: hy, z: hz }, {
-            facingLocation: { x: ws.hqOrigin.x, y: ws.hqOrigin.y + 12, z: ws.hqOrigin.z }
+            facingLocation: { x: ws.hqOrigin.x, y: ws.hqOrigin.y + 10, z: ws.hqOrigin.z }
           });
         }
       }
     } catch {}
   }
 
-  const enc = getActiveEncounter();
+  // Auto-adopt ANY live Angel entity (including Creative Spawn Egg / /summon) into activeEncounter!
+  let enc = getActiveEncounter();
+  if ((!enc || enc.hp <= 0) && players.length > 0 && dim) {
+    enc = ensureActiveEncounterForNearbyAngels(dim, players[0].location);
+  }
   if (!enc || enc.hp <= 0 || enc.battleState !== "ACTIVE" || players.length === 0) return { active: false };
 
-  const target = players[0];
+  // Clear rainstorms every 10 seconds during active Angel combat so rain NEVER hides enemies or the world!
+  if (dim && typeof dim.runCommand === "function" && currentTick % 200 === 0) {
+    try { dim.runCommand("weather clear 600"); } catch {}
+  }
+
   const ents = getLiveAngelEntities(dim, enc.spec.id);
   const isFlying = FLYING_ANGEL_IDS.has(enc.spec.id);
 
-  // Steer physical Angel smoothly toward target player/EVA (never stuck in air or frozen!)
+  // Steer physical Angel aggressively toward the NEAREST player/EVA!
   for (const ent of ents) {
     try {
       const cur = ent.location || enc.location;
+      let target = players[0];
+      let bestD = Infinity;
+      for (const p of players) {
+        const pl = p.location || { x: 0, y: 70, z: 0 };
+        const d = Math.hypot(pl.x - cur.x, pl.z - cur.z);
+        if (d < bestD) { bestD = d; target = p; }
+      }
       const tgt = target.location || { x: 0, y: 70, z: 0 };
       const dx = tgt.x - cur.x;
       const dz = tgt.z - cur.z;
       const dist = Math.hypot(dx, dz) || 1;
-      const desiredRange = enc.spec.id === "ramiel" ? 28 : (isFlying ? 20 : 12);
+      const desiredRange = enc.spec.id === "ramiel" ? 24 : (isFlying ? 16 : 9);
 
       let nx = cur.x;
       let nz = cur.z;
-      if (dist > desiredRange + 3) {
-        const step = isFlying ? 3.2 : 2.6;
-        nx = cur.x + (dx / dist) * step;
-        nz = cur.z + (dz / dist) * step;
+      if (dist > desiredRange) {
+        // Fast active pursuit so Angels aggressively close distance and NEVER stand idle!
+        const step = dist > 30 ? (isFlying ? 5.2 : 4.4) : (isFlying ? 3.8 : 3.2);
+        nx = cur.x + (dx / dist) * Math.min(step, dist - desiredRange * 0.6);
+        nz = cur.z + (dz / dist) * Math.min(step, dist - desiredRange * 0.6);
       } else if (enc.spec.id === "ramiel") {
-        // Ramiel hovers & orbits smoothly around target while charging Positron Beam!
         const perpX = -dz / dist;
         const perpZ = dx / dist;
-        nx = cur.x + perpX * 2.4;
-        nz = cur.z + perpZ * 2.4;
+        nx = cur.x + perpX * 2.8;
+        nz = cur.z + perpZ * 2.8;
       }
 
       const groundY = findGroundY(dim, nx, nz, tgt.y);
-      const ny = isFlying ? groundY + 16 + Math.sin(currentTick / 20) * 2.2 : groundY;
+      const ny = isFlying ? groundY + 14 + Math.sin(currentTick / 20) * 2.0 : groundY;
       enc.location = { x: Math.round(nx), y: Math.round(ny), z: Math.round(nz) };
 
       if (typeof ent.teleport === "function") {
@@ -280,7 +370,7 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
 
   syncAngelEntityHealth(dim, enc);
 
-  // Live Boss HP Bar on actionbar for players not currently inside an EVA HUD tick (and always visible!)
+  // Always-Visible Boss HP Bar for ALL players (piloting HUD renders it too; non-pilots get it directly!)
   const bossBar = formatAngelBossBar(enc);
   for (const p of players) {
     try {
@@ -290,7 +380,7 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
     } catch {}
   }
 
-  // Signature Angel Attack every 4 seconds (80 ticks)!
+  // Signature Angel Attack every 4 seconds (80 ticks) — applies FAIR REAL DAMAGE to ALL players & ALL piloted EVAs!
   let attacked = false;
   if (currentTick > 0 && currentTick % 80 === 0) {
     attacked = true;
@@ -298,18 +388,52 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
       ? "HYPER-POSITRON PARTICLE BEAM"
       : (enc.spec.id === "sachiel" ? "LIGHT-CROSS ENERGY BLAST" : `${enc.spec.name.toUpperCase()} SIGNATURE STRIKE`);
     broadcastSound("ngtimpact.sfx.at_field_deploy", { volume: 0.9, location: enc.location });
+    const baseEvaHit = enc.spec.is_hard_tier ? 48 : 32;
+
     for (const p of players) {
       const pLoc = p.location || { x: 0, y: 70, z: 0 };
       const dist = Math.hypot((pLoc.x - enc.location.x), (pLoc.z - enc.location.z));
-      if (dist <= (enc.spec.id === "ramiel" ? 64 : 38)) {
-        p.sendMessage(`§c[${attackLabel}] §f${enc.spec.name} locked onto ${p.name}!`);
-        try {
-          if (typeof p.applyDamage === "function") {
-            const ps = getPilotState(p);
-            const dmg = ps.atFieldActive ? 2 : (ps.pilotingEvaId ? 4 : 7);
-            p.applyDamage(dmg);
+      if (dist <= (enc.spec.id === "ramiel" ? 64 : 42)) {
+        const ps = getPilotState(p);
+        if (ps.pilotingEvaId) {
+          // Real fair EVA Hull HP damage across EVERY player's EVA (NO invincible EVA #1!)
+          const evaId = ps.pilotingEvaId;
+          const wsHit = getWorldState();
+          wsHit.evaHullHp = wsHit.evaHullHp || {};
+          const curHull = typeof wsHit.evaHullHp[evaId] === "number" ? wsHit.evaHullHp[evaId] : 400;
+          const dmgHull = ps.atFieldActive ? Math.round(baseEvaHit * 0.5) : baseEvaHit;
+          const nextHull = Math.max(0, curHull - dmgHull);
+          wsHit.evaHullHp[evaId] = nextHull;
+          saveWorldState(wsHit);
+
+          const cond = { ...getEvaCondition(evaId) };
+          cond.structural = Math.max(0, Math.round((nextHull / 400) * 100));
+          saveEvaCondition(evaId, cond);
+
+          const pct = Math.round((nextHull / 400) * 100);
+          p.sendMessage(
+            `§c[${attackLabel}] §f${enc.spec.name} struck §b${evaId.replace("eva_unit_", "EVA-")}§f for §c-${dmgHull} EVA HP§f ` +
+            `${ps.atFieldActive ? "§7(A.T. Field -50%) " : ""}§8| §fHull: §e${nextHull}/400 (${pct}%)`
+          );
+
+          // Fair small pilot shock feedback when A.T. Field is down
+          if (!ps.atFieldActive && typeof p.applyDamage === "function") {
+            try { p.applyDamage(2); } catch {}
           }
-        } catch {}
+
+          if (nextHull <= 0) {
+            recordEvaDefeatedInBattle(p, evaId, { structural: 75, legs: 55, arms: 50 }, currentTick);
+            wsHit.evaHullHp[evaId] = 100;
+            saveWorldState(wsHit);
+          }
+        } else {
+          p.sendMessage(`§c[${attackLabel}] §f${enc.spec.name} locked onto ${p.name}! §7(Board an EVA for armor protection!)`);
+          try {
+            if (typeof p.applyDamage === "function") {
+              p.applyDamage(6);
+            }
+          } catch {}
+        }
       }
     }
   }
@@ -541,14 +665,19 @@ export function resolveIsrafelTwinKill(half, currentTick) {
  */
 export function presentAngel9MoralChoice(player, onResolved) {
   const form = new ActionFormData()
-    .title("EMERGENCY VOTE — ANGEL 9 (DUMMY SYSTEM)")
+    .title("§4╔ EMERGENCY VOTE — ANGEL 9 ╗")
     .body(
-      "Misato: \"If we activate the Dummy System, Eva Unit 01 will tear that corrupted frame apart automatically.\"\n" +
-      "Ritsuko: \"There is no other option. The telemetry numbers are clear.\"\n\n" +
-      "Choose NERV's response:"
+      "§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+      "§bMISATO: §f\"If we activate the Dummy System, Unit 01 will tear that corrupted frame apart automatically.\"\n" +
+      "§bRITSUKO: §f\"There is no other option. The telemetry numbers are clear.\"\n" +
+      "§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n" +
+      "§c[1] ACTIVATE DUMMY SYSTEM\n" +
+      "§7Scripted brutal dismantle of Bardiel (+1 Guilt Trauma).\n\n" +
+      "§a[2] REFUSE DUMMY SYSTEM\n" +
+      "§7Extreme manual EVA duel (Zero guilt Trauma, +15 Misato Bond)."
     )
-    .button("OPTION A: Activate Dummy System\n(Scripted brutal dismantle, +1 Guilt Trauma)")
-    .button("OPTION B: Refuse Dummy System\n(Extreme manual duel, zero guilt Trauma)");
+    .button("[1] Activate Dummy System", "textures/items/seele_keycard")
+    .button("[2] Refuse — Manual Duel", "textures/items/at_shard");
 
   form.show(player).then(res => {
     const choice = (!res.canceled && res.selection === 0) ? "option_a_dummy" : "option_b_manual";

@@ -50,7 +50,7 @@
       },
       "minecraft:boss": {
         "should_darken_sky": false,
-        "hud_range": 180,
+        "hud_range": 220,
         "name": "Bardiel (Corrupted Bio-Frame) (13th Angel)"
       },
       "minecraft:attack": {

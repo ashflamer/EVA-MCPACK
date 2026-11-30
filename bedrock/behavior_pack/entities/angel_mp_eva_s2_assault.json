@@ -56,7 +56,7 @@
       },
       "minecraft:boss": {
         "should_darken_sky": false,
-        "hud_range": 180,
+        "hud_range": 220,
         "name": "Mass-Production S2-Engine EVA Squadron (Final Assault \u2014 SEELE Mass-Production Evangelion Series (NOT an Angel))"
       },
       "minecraft:attack": {

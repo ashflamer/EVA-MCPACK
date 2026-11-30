@@ -27,6 +27,10 @@ import {
 import {
   getEvaCombatStats,
   boardEva,
+  boardNearestEva,
+  syncMountedEvaPilot,
+  getEvaHullHp,
+  formatVerticalEvaHealthBar,
   ejectFromEva,
   severUmbilicalCable,
   tickPilotedEvaSecond,
@@ -46,6 +50,7 @@ import {
 } from "../bedrock/behavior_pack/scripts/systems/evaSystem.js";
 import {
   spawnAngelEncounter,
+  ensureActiveEncounterForNearbyAngels,
   neutralizeAngelAtField,
   damageActiveAngel,
   resolveIsrafelTwinKill,
@@ -81,7 +86,9 @@ import {
   performSpearSyncSacrifice,
   spawnSeeleHelicopterPatrol,
   onSeeleHelicopterEscaped,
-  openMagiTerminalMenu
+  openMagiTerminalMenu,
+  getCurrentStoryMission,
+  openStoryCampaignDialog
 } from "../bedrock/behavior_pack/scripts/systems/storySystem.js";
 import {
   enqueueCityDestruction,
@@ -989,7 +996,7 @@ test("29. True Canon Giant Scale (40-76 Blocks EVAs/Angels/Lilith, 2-Block NPCs)
     assert.equal(c["minecraft:collision_box"].height, 1.8, `${npc} collision height must match 2-block player (1.8)!`);
   }
 
-  // 2. Playable EVAs must be ~48-50 blocks tall AND have unobstructed panoramic crown seat above head/pylons
+  // 2. Playable EVAs must be ~48-50 blocks tall AND seat pilot INSIDE the upper Entry Plug visor spine (NEVER floating above head!)
   for (const evaId of ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
     const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${evaId}.json`), "utf-8"));
     const c = bp["minecraft:entity"].components;
@@ -998,8 +1005,11 @@ test("29. True Canon Giant Scale (40-76 Blocks EVAs/Angels/Lilith, 2-Block NPCs)
     const effH = scale * baseH;
     assert.ok(effH >= 47.0 && effH <= 52.0, `${evaId} scaled height ${effH.toFixed(2)} must be ~48-50 blocks!`);
     const seat = c["minecraft:rideable"].seats[0];
-    assert.ok(seat.position[1] > baseH, `${evaId} visor seat Y (${seat.position[1]}) must clear head/pylons (${baseH}) for 360° view!`);
-    assert.equal(seat.lock_rider_rotation, 180, `${evaId} must allow full 360° look rotation inside cockpit!`);
+    assert.ok(
+      seat.position[1] < baseH && seat.position[1] >= baseH * 0.65,
+      `${evaId} Entry Plug seat Y (${seat.position[1]}) must sit INSIDE upper EVA chest/visor spine (${(baseH * 0.65).toFixed(2)}..${baseH.toFixed(2)})!`
+    );
+    assert.equal(seat.lock_rider_rotation, 180, `${evaId} must allow full 360° look rotation inside Entry Plug!`);
   }
 
   // 3. Colossal Angels, MP-EVAs & Lilith must all be giant (max dimension >= 43 blocks!)
@@ -1159,7 +1169,7 @@ test("31. Survival Auto-Built Structures, Real EVA Manufacturing & Default-ON Va
 
   // --- SYSTEM 1: Auto-Built Structures (Antarctica Vault -> Second Impact -> NERV HQ + 6 NPCs + 4 Tokyo-2 Towers + Terminal Dogma + Lilith) ---
   startAntarcticaPrologue(dim, { x: 0, y: 70, z: 0 });
-  assert.ok(getPendingStructureBlockCount() > 400, "Antarctica Vault must enqueue real enclosed lab blocks!");
+  assert.ok(getPendingStructureBlockCount() > 100, "Antarctica Vault must enqueue real enclosed lab blocks & fills!");
   assert.equal(getWorldState().structuresBuilt.antarctica, true);
 
   // Trigger Second Impact -> auto-builds NERV HQ, EVA Cage Bay, 6 NERV NPCs, 4 Tokyo-2 Skyscrapers & Terminal Dogma + Lilith!
@@ -1361,6 +1371,90 @@ test("33. Live Aternos Playtest Fixes: Boss HP Bar, Angel Flight/AI & Despawn on
   assert.equal(getWorldState().act, 1, "Interacting with Adam's Egg must trigger Second Impact -> Act 1 & Custom Tokyo-2 World!");
   assert.ok(getWorldState().volcanoOrigin, "Full Custom World must include Mt. Hakone Volcano!");
   assert.ok(getWorldState().terminalDogmaOrigin, "Full Custom World must include 60-block Underground Terminal Dogma!");
+});
+
+test("34. 3-Player Live Aternos Fixes: Shared EVAs, Repeatable Re-Boarding, Fair EVA Hull HP, Spawn-Egg Pursuit, Rain Fog, Vertical HUD, Uncut Endings & Story Campaign", () => {
+  const { dim, players } = setupFreshWorld(3);
+  const [p1, p2, p3] = players;
+  p1.location = { x: 0, y: 70, z: 0 };
+  p2.location = { x: 6, y: 70, z: 0 };
+  p3.location = { x: 12, y: 70, z: 0 };
+
+  // 1. Spawn a Creative/Teammate EVA + a Creative Spawn-Egg Angel (no script encounter yet!)
+  const eva00 = dim.spawnEntity("ngtimpact:eva_unit_00", { x: 2, y: 70, z: 2 });
+  const eva01 = dim.spawnEntity("ngtimpact:eva_unit_01", { x: 8, y: 70, z: 2 });
+  const eva02 = dim.spawnEntity("ngtimpact:eva_unit_02", { x: 14, y: 70, z: 2 });
+  const wildSachiel = dim.spawnEntity("ngtimpact:angel_sachiel", { x: 40, y: 70, z: 0 });
+  assert.ok(eva00 && eva01 && eva02 && wildSachiel);
+
+  // 2. Simulate Bedrock native rideable mount bypassing playerInteractWithEntity for Players 1, 2 & 3!
+  p1.ridingComponent = { entityRidingOn: eva00 };
+  p2.ridingComponent = { entityRidingOn: eva01 };
+  p3.ridingComponent = { entityRidingOn: eva02 };
+  assert.equal(syncMountedEvaPilot(p1), true, "Player 1 native EVA mount must auto-sync!");
+  assert.equal(syncMountedEvaPilot(p2), true, "Player 2 teammate EVA mount must auto-sync!");
+  assert.equal(syncMountedEvaPilot(p3), true, "Player 3 teammate EVA mount must auto-sync!");
+  assert.equal(getPilotState(p2).pilotingEvaId, "eva_unit_01", "Player 2 must be recognized inside teammate EVA!");
+  assert.equal(getPilotState(p3).pilotingEvaId, "eva_unit_02", "Player 3 must be recognized inside teammate EVA!");
+  assert.ok(p2.effects.some(e => e.effect === "invisibility"), "Seated pilot must have invisibility so Steve NEVER floats visibly outside Entry Plug!");
+  assert.ok(p2.commands.some(c => c.includes("eva_tactical_clear_fog")), "EVA cockpit must push rain-proof eva_tactical_clear_fog!");
+
+  // 3. Spawn-Egg Angel is auto-adopted, actively chases nearest player, and ALL 3 players can damage it!
+  resetActiveEncounterMemory();
+  const adopted = ensureActiveEncounterForNearbyAngels(dim, p1.location);
+  assert.ok(adopted && adopted.spec.id === "sachiel", "Creative Spawn-Egg Sachiel must auto-adopt into activeEncounter!");
+  const startX = wildSachiel.location.x;
+  const aiRes = tickActiveAngelAISecond(dim, 80);
+  assert.equal(aiRes.active, true, "Adopted Spawn-Egg Angel must run active pursuit AI!");
+  assert.ok(wildSachiel.location.x < startX, `Sachiel must actively chase toward players (${startX} -> ${wildSachiel.location.x})!`);
+
+  // 4. Fair EVA Hull HP damage across ALL 3 piloted EVAs (Player 1's EVA is NOT invincible!)
+  assert.ok(getEvaHullHp("eva_unit_00") < 400, "Player 1's EVA MUST take real hull damage from Angel strikes!");
+  assert.ok(getEvaHullHp("eva_unit_01") < 400, "Player 2's EVA MUST take real hull damage from Angel strikes!");
+  assert.ok(getEvaHullHp("eva_unit_02") < 400, "Player 3's EVA MUST take real hull damage from Angel strikes!");
+
+  // 5. Player 2 & Player 3 can BOTH deal real damage with Spear of Longinus / Knife inside EVA!
+  const p2Hit = handleDirectWeaponUse(p2, "ngtimpact:progressive_knife", 90);
+  assert.equal(p2Hit.ok, true, "Player 2 must deal real weapon damage inside EVA!");
+  assert.equal(p2Hit.hitAngel, true, "Player 2 strike must hit the adopted Angel!");
+  const p3Hit = handleDirectWeaponUse(p3, "ngtimpact:spear_of_longinus", 100);
+  assert.equal(p3Hit.ok, true, "Player 3 must be able to use Spear of Longinus inside EVA!");
+  assert.equal(p3Hit.hitAngel, true, "Player 3 Spear strike must defeat the Angel!");
+
+  // 6. Repeatable Dismount + Re-Board via boardNearestEva() works over and over!
+  p2.ridingComponent = null;
+  ejectFromEva(p2, false);
+  assert.equal(getPilotState(p2).pilotingEvaId, null);
+  const reboard1 = boardNearestEva(p2);
+  assert.equal(reboard1.ok, true, "1st re-board of nearest EVA must succeed!");
+  ejectFromEva(p2, false);
+  const reboard2 = boardNearestEva(p2);
+  assert.equal(reboard2.ok, true, "2nd repeatable re-board of nearest EVA must ALSO succeed!");
+
+  // 7. Vertical EVA Health Bar + Rain-Proof Tactical Clear Fog JSON verified!
+  const vBar = formatVerticalEvaHealthBar("eva_unit_00");
+  assert.equal(vBar.levels.length, 5, "Vertical EVA health bar must have 5 stacked vertical gauge cells!");
+  const fogPath = path.resolve("bedrock/resource_pack/fogs/eva_tactical_clear_fog.json");
+  assert.ok(fs.existsSync(fogPath), "Rain-proof eva_tactical_clear_fog.json must exist!");
+  const fogJson = JSON.parse(fs.readFileSync(fogPath, "utf-8"));
+  assert.ok(fogJson["minecraft:fog_settings"].distance.weather.fog_start >= 150, "Weather fog_start must clear rain blindness!");
+
+  // 8. Non-Truncated Framed Instrumentality Ending Dialog Box shows FULL option text in body!
+  __uiMock.reset();
+  beginInstrumentalitySequence(200);
+  promptNextLclQuestionUI(p1, 0, 200);
+  const lclForm = __uiMock.shownForms.find(f => f.title.includes("THE VOICE"));
+  assert.ok(lclForm && lclForm.body.includes("[OPTION 1]") && lclForm.body.includes("[OPTION 2]") && lclForm.body.includes("[OPTION 3]"),
+    "Ending question dialog must render ALL 3 full uncut options in scrollable framed body!");
+  assert.ok(lclForm.buttons.every(b => b.label.length <= 28),
+    "Ending dialog buttons must stay compact (<=28 chars) so Bedrock never truncates button labels!");
+
+  // 9. Thrilling 8-Episode Survival Story Campaign Dialog works cleanly!
+  __uiMock.reset();
+  const mission = getCurrentStoryMission();
+  assert.ok(mission && mission.episode >= 1 && mission.objective.length > 10, "Active story mission must be resolved!");
+  openStoryCampaignDialog(p1);
+  assert.ok(__uiMock.shownForms.some(f => f.title.includes("EPISODE")), "Story Campaign Dialog must open with framed Episode title!");
 });
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

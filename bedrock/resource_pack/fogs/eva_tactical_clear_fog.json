@@ -1,0 +1,22 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:fog_settings": {
+    "description": {
+      "identifier": "ngtimpact:eva_tactical_clear_fog"
+    },
+    "distance": {
+      "air": {
+        "fog_start": 180.0,
+        "fog_end": 320.0,
+        "fog_color": "#9BB8D6",
+        "render_distance_type": "fixed"
+      },
+      "weather": {
+        "fog_start": 180.0,
+        "fog_end": 320.0,
+        "fog_color": "#9BB8D6",
+        "render_distance_type": "fixed"
+      }
+    }
+  }
+}

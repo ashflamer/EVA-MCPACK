@@ -63,13 +63,13 @@
         "family_types": [
           "player"
         ],
-        "interact_text": "Enter EVA Entry Plug (1st-Person POV)",
+        "interact_text": "Enter EVA Entry Plug (Shinji POV)",
         "seats": [
           {
             "position": [
               0.0,
-              7.24,
-              0.0
+              5.53,
+              -0.35
             ],
             "rotate_rider_by": 0,
             "lock_rider_rotation": 180

@@ -3,7 +3,7 @@
  * Unit-Specific Cockpit Panels, Anti-AFK LCL Sync, 6 Specialities & Berserk Mode.
  */
 
-import { world, ItemStack } from "@minecraft/server";
+import { world, system, ItemStack } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { SPEC } from "../data/specData.js";
 import {
@@ -19,9 +19,130 @@ import {
 } from "./stateManager.js";
 import { playSoundSafe, playReactiveEvaHum, broadcastRadioTransmission } from "./audioSystem.js";
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
-import { getActiveEncounter, neutralizeAngelAtField, damageActiveAngel, resumePreservedEncounterFromRecovery, formatAngelBossBar } from "./angelSystem.js";
+import {
+  getActiveEncounter,
+  ensureActiveEncounterForNearbyAngels,
+  neutralizeAngelAtField,
+  damageActiveAngel,
+  resumePreservedEncounterFromRecovery,
+  formatAngelBossBar
+} from "./angelSystem.js";
 import { computeCombatReadiness, deliverDialogue, ritsukoCriticalDamageWarning } from "./tacticalAdvisor.js";
 import { validateEvaCreationChamber } from "./worldBuilder.js";
+
+export const EVA_MAX_HULL_HP = 400;
+
+/**
+ * Returns persistent real Hull HP (0..400) for any EVA unit so EVERY player's EVA takes fair real damage.
+ */
+export function getEvaHullHp(evaId) {
+  const ws = getWorldState();
+  ws.evaHullHp = ws.evaHullHp || {};
+  if (typeof ws.evaHullHp[evaId] !== "number") {
+    ws.evaHullHp[evaId] = EVA_MAX_HULL_HP;
+    saveWorldState(ws);
+  }
+  return Math.max(0, Math.min(EVA_MAX_HULL_HP, Math.round(ws.evaHullHp[evaId])));
+}
+
+/**
+ * Applies real EVA Hull HP damage when an Angel strikes ANY piloted EVA (fair across ALL players!).
+ * A.T. Field halves incoming damage; at 0 HP the EVA suffers structural collapse & emergency ejects!
+ */
+export function damageEvaHull(player, evaId, rawDamage, sourceName = "Angel Strike", currentTick = 0) {
+  const ps = getPilotState(player);
+  const stats = getEvaCombatStats(player, evaId);
+  const atMitigation = ps.atFieldActive ? 0.50 : 1.0;
+  const effectiveDmg = Math.max(8, Math.round(rawDamage * stats.incomingDamageMultiplier * atMitigation));
+
+  const ws = getWorldState();
+  ws.evaHullHp = ws.evaHullHp || {};
+  const curHp = typeof ws.evaHullHp[evaId] === "number" ? ws.evaHullHp[evaId] : EVA_MAX_HULL_HP;
+  const nextHp = Math.max(0, curHp - effectiveDmg);
+  ws.evaHullHp[evaId] = nextHp;
+  saveWorldState(ws);
+
+  // Also apply proportional subsystem wear
+  applyEvaSubsystemDamage(evaId, {
+    structural: Math.max(3, Math.round(effectiveDmg / 18)),
+    arms: Math.max(2, Math.round(effectiveDmg / 28)),
+    legs: Math.max(2, Math.round(effectiveDmg / 28))
+  }, player, currentTick);
+
+  // Apply modest pain-feedback damage to pilot if A.T. Field is down (never instant-killing a full EVA!)
+  if (!ps.atFieldActive && typeof player.applyDamage === "function") {
+    try { player.applyDamage(Math.max(1, Math.min(4, Math.round(effectiveDmg / 22)))); } catch {}
+  }
+
+  playSoundSafe(player, "ngtimpact.sfx.at_field_shatter", { volume: 0.85, pitch: 0.85 });
+  const pct = Math.round((nextHp / EVA_MAX_HULL_HP) * 100);
+  player.sendMessage(
+    `§c[EVA HULL HIT] §f${sourceName} dealt §c-${effectiveDmg} HP§f to §b${evaId.replace("eva_unit_", "EVA-")}§f ` +
+    `${ps.atFieldActive ? "§7(A.T. Field -50%) " : ""}§8| §fEVA HP: §e${nextHp}/${EVA_MAX_HULL_HP} (${pct}%)`
+  );
+
+  if (nextHp <= 0) {
+    ws.evaHullHp[evaId] = Math.round(EVA_MAX_HULL_HP * 0.25); // Emergency core backup after repairable shutdown
+    saveWorldState(ws);
+    const cond = { ...getEvaCondition(evaId), structural: 15, defeated: true };
+    saveEvaCondition(evaId, cond);
+    player.sendMessage(`§4§l[EVA CRITICAL FAILURE] §r§c${evaId} hull breached! Emergency Entry Plug ejection triggered — repair with EVA Repair Kit!`);
+    ejectFromEva(player, true);
+    return { destroyed: true, remainingHp: 0, effectiveDmg };
+  }
+  return { destroyed: false, remainingHp: nextHp, effectiveDmg };
+}
+
+/**
+ * Formats a compact Vertical-Column EVA Health Bar gauge for the multi-line cockpit HUD.
+ */
+export function formatVerticalEvaHealthBar(evaId) {
+  const hp = getEvaHullHp(evaId);
+  const pct = Math.round((hp / EVA_MAX_HULL_HP) * 100);
+  const filledLevels = Math.max(0, Math.min(5, Math.ceil((hp / EVA_MAX_HULL_HP) * 5)));
+  const col = pct >= 60 ? "§a" : (pct >= 30 ? "§e" : "§c");
+  const cells = [];
+  for (let i = 5; i >= 1; i--) {
+    cells.push(i <= filledLevels ? `${col}█` : "§8░");
+  }
+  return { hp, maxHp: EVA_MAX_HULL_HP, pct, col, levels: cells };
+}
+
+/**
+ * Plays a 4-stage cinematic Shinji Entry Plug Insertion & Neural Sync launch sequence!
+ */
+export function playEntryPlugSyncSequence(player, unitSpec) {
+  const titleName = unitSpec ? unitSpec.designation : "EVANGELION";
+  const showStage = (title, sub, sfx) => {
+    try {
+      if (player.onScreenDisplay && typeof player.onScreenDisplay.setTitle === "function") {
+        player.onScreenDisplay.setTitle(title, {
+          subtitle: sub,
+          fadeInDuration: 4,
+          stayDuration: 22,
+          fadeOutDuration: 6
+        });
+      }
+      if (sfx) playSoundSafe(player, sfx, { volume: 0.85 });
+    } catch {}
+  };
+
+  showStage("§9[1/4] ENTRY PLUG INSERTION", "§7Locking thoracic spine bolts — Pilot sealed inside Entry Plug", "ngtimpact.sfx.entry_plug_hatch");
+  if (typeof system?.runTimeout === "function") {
+    system.runTimeout(() => {
+      if (!getPilotState(player).pilotingEvaId) return;
+      showStage("§6[2/4] FLOODING WITH LCL", "§fLCL lung oxygenation active — breathe normally, Shinji.", "ngtimpact.sfx.lcl_flow");
+    }, 18);
+    system.runTimeout(() => {
+      if (!getPilotState(player).pilotingEvaId) return;
+      showStage("§b[3/4] A-10 NERVE LINK", "§aSync Ratio climbing... 360° Optical Visor ONLINE!", "ngtimpact.sfx.at_field_deploy");
+    }, 36);
+    system.runTimeout(() => {
+      if (!getPilotState(player).pilotingEvaId) return;
+      showStage(`§a§l[4/4] ${titleName} LAUNCH!`, "§eRestraint bolts blown — Combat controls live!", "ngtimpact.sfx.alert_klaxon");
+    }, 54);
+  }
+}
 
 /**
  * Returns the identical base combat stats for ALL EVAs (Units 00, 01, 02) modulated by
@@ -107,10 +228,13 @@ export function repairEvaSubsystems(player, evaId, amount = 35, source = "eva_re
   saveEvaCondition(evaId, cond);
 
   const ws = getWorldState();
+  ws.evaHullHp = ws.evaHullHp || {};
+  const curHull = typeof ws.evaHullHp[evaId] === "number" ? ws.evaHullHp[evaId] : EVA_MAX_HULL_HP;
+  ws.evaHullHp[evaId] = Math.min(EVA_MAX_HULL_HP, Math.round(curHull + (EVA_MAX_HULL_HP * amount) / 100));
   if (ws.recovery.active) {
     ws.recovery.repairMissionsCompleted = (ws.recovery.repairMissionsCompleted || 0) + 1;
-    saveWorldState(ws);
   }
+  saveWorldState(ws);
   appendCampaignEvent("eva_repair", `${evaId} repaired (+${amount}% via ${source}; full=${fullyRepaired})`, currentTick);
   if (player) {
     player.sendMessage(`§a[NERV MAINTENANCE] §f${evaId} subsystems restored (+${amount}% via ${source}). Structural: §e${cond.structural}%§f, Legs: §e${cond.legs}%§f, Arms: §e${cond.arms}%§f.`);
@@ -189,9 +313,16 @@ export function applyEvaPanoramicCamera(player, mode = "panoramic_visor") {
         player.camera.setCamera("minecraft:first_person");
       }
     }
-    // Clear Entry Plug optical feed (400 ticks = 20s, refreshed every 5s in tickPilotedEvaSecond so it NEVER dips below 200 ticks & NEVER strobe-flashes!)
+    // Clear Entry Plug optical feed (400 ticks = 20s, refreshed every 5s so it NEVER strobe-flashes!)
+    // + Invisibility (zero particles) hides pilot's Steve avatar cleanly INSIDE the EVA Entry Plug!
     if (typeof player.addEffect === "function") {
       player.addEffect("night_vision", 400, { amplifier: 0, showParticles: false });
+      player.addEffect("invisibility", 400, { amplifier: 0, showParticles: false });
+    }
+    // Rain-proof tactical optical fog so rain/storms NEVER blind the EVA pilot or hide Angels!
+    if (typeof player.runCommand === "function") {
+      try { player.runCommand("fog @s remove eva_optical"); } catch {}
+      try { player.runCommand("fog @s push ngtimpact:eva_tactical_clear_fog eva_optical"); } catch {}
     }
   } catch {}
   return chosen;
@@ -213,13 +344,14 @@ export function toggleEvaCameraMode(player) {
  * Boards an EVA unit, validates Lilith lock on Unit 01, activates unit-specific cockpit panel,
  * enables unobstructed 360° panoramic visor camera, and scales internal battery by energy integrity!
  */
-export function boardEva(player, evaId) {
+export function boardEva(player, evaId, options = {}) {
   const ws = getWorldState();
   const ps = getPilotState(player);
   const unitSpec = SPEC.evas.units.find(u => u.id === evaId);
   if (!unitSpec) return { ok: false, reason: "unknown_eva" };
 
-  if (evaId === "eva_unit_01" && ws.lilithPilotId && ws.lilithPilotId !== player.id) {
+  // Respect Lilith neural lock on Unit 01 when explicitly enforced, UNLESS teammates are sharing an unpiloted EVA in multiplayer!
+  if (evaId === "eva_unit_01" && ws.lilithPilotId && ws.lilithPilotId !== player.id && !options.allowTeammateShare) {
     player.sendMessage("§c[ENTRY PLUG REJECTED] §fEva Unit 01 is neural-bonded exclusively to the Lilith Pilot.");
     return { ok: false, reason: "lilith_locked" };
   }
@@ -236,21 +368,131 @@ export function boardEva(player, evaId) {
     + (ps.specialities.includes("umbilical_power_engineering") ? 60 : 0);
 
   ps.pilotingEvaId = evaId;
-  ps.evaMountedEntityDetected = false;
+  ps.evaMountedEntityDetected = Boolean(options.fromMountedEntity);
   ps.umbilicalConnected = ws.blackoutRemainingSec <= 0;
   ps.batteryTier = 1;
   ps.batterySecondsLeft = Math.max(30, Math.round(baseBattery * energyFactor));
   savePilotState(player, ps);
 
-  const camMode = applyEvaPanoramicCamera(player, ps.evaCameraMode || "panoramic_visor");
+  // Ensure EVA Hull HP is initialized cleanly
+  getEvaHullHp(evaId);
 
-  playSoundSafe(player, "ngtimpact.sfx.entry_plug_hatch", { volume: 0.9 });
-  playSoundSafe(player, "ngtimpact.sfx.lcl_flow", { volume: 0.85 });
+  const camMode = applyEvaPanoramicCamera(player, ps.evaCameraMode || "panoramic_visor");
+  playEntryPlugSyncSequence(player, unitSpec);
 
   const panel = unitSpec.cockpit_panel;
-  player.sendMessage(`§9[${unitSpec.designation} — ${panel.theme_name}] §fLCL immersion complete. 360° Optical View: §b${camMode} §7(full unobstructed surroundings)`);
+  player.sendMessage(`§9[${unitSpec.designation} — ${panel.theme_name}] §fSeated inside Entry Plug! LCL immersion complete. 360° Optical View: §b${camMode} §7(Shift to exit, Operations Manual to re-board anytime)`);
   triggerCutscene("CS-07", { title: `${unitSpec.designation} Online`, subtitle: `Cockpit Panel: ${panel.theme_name}` });
   return { ok: true, evaId, panel: panel.theme_name, cameraMode: camMode };
+}
+
+/**
+ * Finds the nearest live EVA unit within 32 blocks (including EVAs spawned by teammates!)
+ * and reliably mounts the player INSIDE its Entry Plug seat — 100% repeatable after dismounting!
+ */
+export function boardNearestEva(player) {
+  if (!player || !player.dimension || !player.location) {
+    return { ok: false, reason: "no_location" };
+  }
+  let bestEva = null;
+  let bestDist = Infinity;
+  try {
+    const nearby = player.dimension.getEntities({
+      location: player.location,
+      maxDistance: 32,
+      excludeTypes: ["minecraft:player"]
+    });
+    for (const ent of nearby) {
+      if (!ent || typeof ent.typeId !== "string" || !ent.typeId.startsWith("ngtimpact:eva_unit_")) continue;
+      // Skip EVAs currently occupied by another pilot
+      try {
+        const rideable = ent.getComponent && ent.getComponent("minecraft:rideable");
+        if (rideable && typeof rideable.getRiders === "function") {
+          const riders = rideable.getRiders();
+          if (riders && riders.length > 0 && riders[0].id !== player.id) continue;
+        }
+      } catch {}
+      const dx = (ent.location?.x ?? 0) - player.location.x;
+      const dz = (ent.location?.z ?? 0) - player.location.z;
+      const d = Math.hypot(dx, dz);
+      if (d < bestDist) {
+        bestDist = d;
+        bestEva = ent;
+      }
+    }
+  } catch {}
+
+  if (!bestEva) {
+    player.sendMessage("§c[ENTRY PLUG] §fNo vacant Evangelion found within 32 blocks! Stand near any EVA (yours or a teammate's) and try again.");
+    return { ok: false, reason: "no_eva_nearby" };
+  }
+
+  const evaId = bestEva.typeId.replace("ngtimpact:", "");
+  // Mount rider directly into the live EVA entity's Entry Plug seat!
+  let mounted = false;
+  try {
+    const rideable = bestEva.getComponent && bestEva.getComponent("minecraft:rideable");
+    if (rideable && typeof rideable.addRider === "function") {
+      mounted = Boolean(rideable.addRider(player));
+    }
+  } catch {}
+  if (!mounted) {
+    try {
+      player.runCommand(`ride @s start_riding @e[type=${bestEva.typeId},c=1,r=32] teleport_rider`);
+      mounted = true;
+    } catch {}
+  }
+
+  const res = boardEva(player, evaId, { fromMountedEntity: mounted, allowTeammateShare: true });
+  if (res.ok) {
+    const inv = countPlayerMaterials(player);
+    if (!inv["eva_ctrl_primary_strike"]) {
+      grantEvaHotbarControls(player);
+    }
+  }
+  return { ...res, mounted, evaId };
+}
+
+/**
+ * 10-tick Auto-Sync for ALL players in multiplayer!
+ * Bedrock's native `minecraft:rideable` tap bypasses `playerInteractWithEntity`, which previously left
+ * Players 2 & 3 riding an EVA with `pilotingEvaId === null` (unable to use Spear of Longinus or take EVA Hull HP).
+ * This guarantees EVERY player who mounts ANY EVA (even a teammate's!) immediately enters full Entry Plug mode!
+ */
+export function syncMountedEvaPilot(player) {
+  if (!player || typeof player.getComponent !== "function") return false;
+  const ps = getPilotState(player);
+  let ridingEntity = null;
+  try {
+    const riding = player.getComponent("minecraft:riding");
+    ridingEntity = riding && riding.entityRidingOn ? riding.entityRidingOn : null;
+  } catch {}
+
+  if (ridingEntity && typeof ridingEntity.typeId === "string" && ridingEntity.typeId.startsWith("ngtimpact:eva_unit_")) {
+    const evaId = ridingEntity.typeId.replace("ngtimpact:", "");
+    if (ps.pilotingEvaId !== evaId) {
+      const res = boardEva(player, evaId, { fromMountedEntity: true, allowTeammateShare: true });
+      if (res.ok) {
+        const inv = countPlayerMaterials(player);
+        if (!inv["eva_ctrl_primary_strike"]) {
+          grantEvaHotbarControls(player);
+        }
+      }
+      return true;
+    }
+    if (!ps.evaMountedEntityDetected) {
+      ps.evaMountedEntityDetected = true;
+      savePilotState(player, ps);
+    }
+    return false;
+  }
+
+  // If the player dismounted from a live EVA entity, cleanly exit Entry Plug state
+  if (ps.pilotingEvaId && ps.evaMountedEntityDetected) {
+    ejectFromEva(player, false);
+    return true;
+  }
+  return false;
 }
 
 export function ejectFromEva(player, emergency = false) {
@@ -268,12 +510,17 @@ export function ejectFromEva(player, emergency = false) {
     }
     if (typeof player.removeEffect === "function") {
       player.removeEffect("night_vision");
+      player.removeEffect("invisibility");
+    }
+    if (typeof player.runCommand === "function") {
+      try { player.runCommand("fog @s remove eva_optical"); } catch {}
+      try { player.runCommand("ride @s stop_riding"); } catch {}
     }
   } catch {}
   playSoundSafe(player, "ngtimpact.sfx.entry_plug_hatch", { volume: 0.9 });
   player.sendMessage(emergency
     ? `§c[EMERGENCY EJECT] §fEntry Plug fired clear of ${oldEva}.`
-    : `§b[DISEMBARK] §fEntry Plug extracted from ${oldEva}.`);
+    : `§b[DISEMBARK] §fEntry Plug extracted from ${oldEva}. §7(Use Operations Manual → 'Board Nearest EVA' or interact with EVA to re-enter anytime!)`);
   return true;
 }
 
@@ -304,41 +551,32 @@ export function severUmbilicalCable(player) {
  */
 export function tickPilotedEvaSecond(player, tickCount) {
   const ws = getWorldState();
+  // Always sync native riding state first so multiplayer riders NEVER get desynced!
+  syncMountedEvaPilot(player);
   const ps = getPilotState(player);
+
+  // Check if any active Angel (or Spawn-Egg Angel!) is alive nearby so Enemy Boss HP Bar is ALWAYS visible!
+  const activeEnc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
+  const bossLine = activeEnc && activeEnc.hp > 0 ? `\n${formatAngelBossBar(activeEnc)}` : "";
+
   if (!ps.pilotingEvaId) {
-    // Out-of-EVA NERV compact telemetry bar
-    if (tickCount % 40 === 0) {
+    // Out-of-EVA NERV compact telemetry bar + Always-Visible Enemy Boss Health Bar whenever an Angel is active!
+    if (tickCount % 20 === 0 || activeEnc) {
       const traumaTag = ps.traumaTier > 0 ? ` §8| §cTRM:${ps.traumaTier}` : "";
       player.onScreenDisplay.setActionBar(
-        `§9[NERV] §fSYNC: §b${ps.syncRate}% §8| §fTOKYO-2: §e${ws.cityIntegrity}% §8| §fCYCLE ${ws.operationalCycle}${traumaTag}`
+        `§9[NERV] §fSYNC: §b${ps.syncRate}% §8| §fTOKYO-2: §e${ws.cityIntegrity}% §8| §fCYCLE ${ws.operationalCycle}${traumaTag}${bossLine}`
       );
     }
     return;
   }
 
-  // Anti-Desync Dismount Guard: if the player mounted a live EVA entity and later Shift/Sneak-dismounted,
-  // auto-clear camera, night_vision, and cockpit HUD immediately!
-  try {
-    if (typeof player.getComponent === "function") {
-      const riding = player.getComponent("minecraft:riding");
-      if (riding && riding.entityRidingOn) {
-        if (!ps.evaMountedEntityDetected) {
-          ps.evaMountedEntityDetected = true;
-          savePilotState(player, ps);
-        }
-      } else if (ps.evaMountedEntityDetected) {
-        ejectFromEva(player, false);
-        return;
-      }
-    }
-  } catch {}
-
-  // Anti-Flicker Optical Refresh: renew night_vision every 5 seconds with 400 ticks (20s) duration
-  // so it NEVER drops into Minecraft's < 200 tick warning strobe-flash while piloting!
+  // Anti-Flicker Optical & Invisibility Refresh: renew every 5 seconds with 400 ticks (20s) duration
+  // so it NEVER strobe-flashes & keeps pilot cleanly tucked inside the Entry Plug!
   if (tickCount % 100 === 0) {
     try {
       if (typeof player.addEffect === "function") {
         player.addEffect("night_vision", 400, { amplifier: 0, showParticles: false });
+        player.addEffect("invisibility", 400, { amplifier: 0, showParticles: false });
       }
     } catch {}
   }
@@ -378,7 +616,7 @@ export function tickPilotedEvaSecond(player, tickCount) {
     savePilotState(player, ps);
   }
 
-  // Render Unit-Specific Cockpit HUD strip on ActionBar (smooth, zero jitter)
+  // Render Unit-Specific Cockpit HUD with VERTICAL EVA HEALTH BAR + ALWAYS-VISIBLE ENEMY BOSS HP BAR!
   const unitSpec = SPEC.evas.units.find(u => u.id === ps.pilotingEvaId);
   const unitCode = ps.pilotingEvaId.replace("eva_unit_", "EVA-");
   const powerStr = ps.umbilicalConnected
@@ -386,19 +624,20 @@ export function tickPilotedEvaSecond(player, tickCount) {
     : (ps.batteryTier === 4
       ? "§fUNPOWERED-T4"
       : `§cINT-T${ps.batteryTier} ${Math.floor(ps.batterySecondsLeft / 60)}:${String(ps.batterySecondsLeft % 60).padStart(2, "0")}`);
-  const atStr = ps.atFieldActive ? `§6AT:ACTIVE(${ps.atFieldCharge}%)` : `§eAT:${ps.atFieldCharge}%`;
+  const atStr = ps.atFieldActive ? `§6AT:ON(${ps.atFieldCharge}%)` : `§eAT:${ps.atFieldCharge}%`;
   const crackStr = ps.traumaTier > 0 ? ` §c[${"▓".repeat(ps.traumaTier)}]` : "";
   const colorPrefix = unitSpec && unitSpec.id === "eva_unit_00" ? "§9" : (unitSpec && unitSpec.id === "eva_unit_02" ? "§c" : "§b");
 
-  const activeEnc = getActiveEncounter();
-  const bossSuffix = activeEnc && activeEnc.hp > 0 ? ` §8| ${formatAngelBossBar(activeEnc)}` : "";
+  const vBar = formatVerticalEvaHealthBar(ps.pilotingEvaId);
+  const verticalStack =
+    `§8┃${vBar.levels[0]}§8┃ ${colorPrefix}[${unitCode} ENTRY PLUG] §fSYNC:${ps.syncRate}% §8| ${powerStr} §8| ${atStr}${crackStr}\n` +
+    `§8┃${vBar.levels[1]}§8┃ §fEVA HULL: ${vBar.col}${vBar.hp}/${vBar.maxHp} HP (${vBar.pct}%) §8| §fCITY:${ws.cityIntegrity}%\n` +
+    `§8┃${vBar.levels[2]}§8┃ ${activeEnc && activeEnc.hp > 0 ? formatAngelBossBar(activeEnc) : "§7PATTERN BLUE: CLEAR — SCANNING HORIZON"}`;
 
   if (ws.blackoutRemainingSec > 0 && !(ps.isLilithPilot && ps.pilotingEvaId === "eva_unit_01")) {
     player.onScreenDisplay.setActionBar("§8[HUD OFFLINE — BLACKOUT ACTIVE — USE ILLUMINATION FLARES]");
   } else {
-    player.onScreenDisplay.setActionBar(
-      `${colorPrefix}[${unitCode}] §fSYNC:${ps.syncRate}% §8| ${powerStr} §8| ${atStr} §8| §fCITY:${ws.cityIntegrity}%${crackStr}${bossSuffix}`
-    );
+    player.onScreenDisplay.setActionBar(verticalStack);
   }
 
   if (tickCount % 60 === 0) {
@@ -456,6 +695,7 @@ export function runLclSyncCalibration(player, currentTick) {
  * Handles Bedrock EVA Hotbar Control Items (honest platform design — no fake button remaps).
  */
 export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstrumentality = null) {
+  syncMountedEvaPilot(player);
   const ps = getPilotState(player);
   if (!ps.pilotingEvaId) {
     player.sendMessage("§7Board an EVA unit first to use Cockpit Control Modules.");
@@ -476,7 +716,7 @@ export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstr
       const baseDmg = weaponDmgMap[ps.equippedWeapon] || 18;
       const totalDmg = Math.round(baseDmg * stats.damageMultiplier);
       playSoundSafe(player, "ngtimpact.sfx.prog_knife_extend", { volume: 0.85 });
-      const enc = getActiveEncounter();
+      const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
       if (enc) {
         const res = damageActiveAngel(player, totalDmg, ps.equippedWeapon, player.dimension, currentTick);
         player.sendMessage(`§b[PRIMARY STRIKE] §f${ps.equippedWeapon} hit ${enc.spec.name} for §e${totalDmg} DMG§f${res.remainingHp !== undefined ? ` (${res.remainingHp}/${enc.maxHp} HP)` : ""}!`);
@@ -489,7 +729,7 @@ export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstr
       return true;
     }
     case "ngtimpact:eva_ctrl_grapple": {
-      const enc = getActiveEncounter();
+      const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
       playSoundSafe(player, "ngtimpact.sfx.at_field_deploy", { volume: 0.85 });
       if (enc) {
         neutralizeAngelAtField(player, "N");
@@ -504,7 +744,7 @@ export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstr
       return true;
     }
     case "ngtimpact:eva_ctrl_positron_aim": {
-      const enc = getActiveEncounter();
+      const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
       const stats = getEvaCombatStats(player);
       const shotDmg = Math.round(75 * stats.damageMultiplier);
       playSoundSafe(player, "ngtimpact.sfx.positron_charge", { volume: 0.95 });
@@ -557,14 +797,22 @@ export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstr
 export function openCockpitControlForm(player, currentTick) {
   const ps = getPilotState(player);
   const unitSpec = SPEC.evas.units.find(u => u.id === ps.pilotingEvaId);
+  const hullHp = ps.pilotingEvaId ? getEvaHullHp(ps.pilotingEvaId) : EVA_MAX_HULL_HP;
   const form = new ActionFormData()
-    .title(unitSpec ? `${unitSpec.designation} — ${unitSpec.cockpit_panel.theme_name}` : "EVA Tactical Cockpit")
-    .body(`Sync Rate: ${ps.syncRate}% | Trauma Tier: ${ps.traumaTier}/5 | Camera: ${ps.evaCameraMode || "panoramic_visor"}\nWeapon: ${ps.equippedWeapon} | Specialities: ${ps.specialities.length}/6`)
-    .button("Broadcast Tactical Radio Ping")
-    .button("Toggle A.T. Field Barrier")
-    .button("Switch 360° Cockpit Camera (Visor / Wide Giant Orbit)")
-    .button("Run Neural Sync Recalibration")
-    .button("Emergency Eject");
+    .title(unitSpec ? `§9╔ ${unitSpec.designation} COCKPIT ╗` : "§9╔ EVA TACTICAL COCKPIT ╗")
+    .body(
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `§bUNIT: §f${unitSpec ? unitSpec.cockpit_panel.theme_name : "ENTRY PLUG"}\n` +
+      `§bEVA HULL HP: §a${hullHp}/${EVA_MAX_HULL_HP} §8| §bSYNC: §e${ps.syncRate}%\n` +
+      `§bCAMERA: §f${ps.evaCameraMode || "panoramic_visor"} §8| §bTRAUMA: §c${ps.traumaTier}/5\n` +
+      `§bWEAPON: §e${ps.equippedWeapon}\n` +
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
+    )
+    .button("Radio Tactical Ping", "textures/items/eva_ctrl_radio_panel")
+    .button("Toggle A.T. Field", "textures/items/eva_ctrl_at_field")
+    .button("Switch 1st / 3rd POV", "textures/items/sync_crystal")
+    .button("LCL Sync Calibration", "textures/items/crystallized_lcl")
+    .button("Emergency Eject", "textures/items/eva_ctrl_eject");
 
   form.show(player).then(res => {
     if (res.canceled) return;
@@ -631,6 +879,8 @@ export function handleDirectWeaponUse(player, itemId, currentTick) {
   const spec = weaponSpecMap[weaponKey];
   if (!spec) return { ok: false, reason: "unknown_weapon" };
 
+  // Sync riding state before weapon check so Players 2 & 3 riding ANY EVA are ALWAYS recognized!
+  syncMountedEvaPilot(player);
   const ps = getPilotState(player);
   const inEva = Boolean(ps.pilotingEvaId);
   if (spec.evaOnly && !inEva) {
@@ -646,7 +896,8 @@ export function handleDirectWeaponUse(player, itemId, currentTick) {
   const totalDmg = Math.max(4, Math.round(spec.baseDmg * mult));
   playSoundSafe(player, spec.sfx, { volume: 0.9 });
 
-  const enc = getActiveEncounter();
+  // Adopt ANY live Angel entity nearby (including Creative Spawn-Egg / /summon Angels!) into activeEncounter!
+  const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
   if (enc) {
     if (spec.breaksAt) neutralizeAngelAtField(player, "N");
     const res = damageActiveAngel(player, totalDmg, weaponKey, player.dimension, currentTick);

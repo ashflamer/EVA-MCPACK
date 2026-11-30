@@ -16,9 +16,9 @@ import {
 } from "./stateManager.js";
 import { triggerCutscene } from "./cutsceneSystem.js";
 import { spawnAngelEncounter, neutralizeAngelAtField, damageActiveAngel, applyAngel9Choice } from "./angelSystem.js";
-import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice } from "./storySystem.js";
+import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice, openStoryCampaignDialog, getCurrentStoryMission } from "./storySystem.js";
 import { beginInstrumentalitySequence, resolveEnding, openInWorldClassifiedArchive } from "./lclRealmSystem.js";
-import { boardEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery, openEvaManufacturingMenu, toggleEvaCameraMode } from "./evaSystem.js";
+import { boardEva, boardNearestEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery, openEvaManufacturingMenu, toggleEvaCameraMode } from "./evaSystem.js";
 import { buildNervHqAndTokyo2, findGroundY } from "./worldBuilder.js";
 import { computeCombatReadiness, ritsukoPreBattleBriefing } from "./tacticalAdvisor.js";
 import { SPEC } from "../data/specData.js";
@@ -92,20 +92,27 @@ export function openWorldMapAndGuideUI(player) {
 export function openNervOperationsHub(player, currentTick = 0) {
   const ws = getWorldState();
   const ps = getPilotState(player);
-  const recTag = ws.recovery.active ? " | RECOVERY ACTIVE" : "";
+  const m = getCurrentStoryMission();
+  const recTag = ws.recovery.active ? " | §cRECOVERY" : "";
   const form = new ActionFormData()
-    .title("NERV OPERATIONS MANUAL — TOKYO-2")
+    .title("§9╔ NERV OPERATIONS MANUAL ╗")
     .body(
-      `Act ${ws.act} | State: ${ws.battleState}${recTag} | Tokyo-2: ${ws.cityIntegrity}% | Defeated: ${ws.angelsDefeated.length}/10\n` +
-      `Sync Rate: ${ps.syncRate}% | Trauma: ${ps.traumaTier}/5 | Low-End Mode: ${ws.config.lowEndMode ? "ON" : "OFF"}`
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `§e▶ ${m.title}\n` +
+      `§aObjective: §f${m.objective}\n` +
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `§fAct ${ws.act} §8| §fState: §b${ws.battleState}${recTag} §8| §fTokyo-2: §a${ws.cityIntegrity}%\n` +
+      `§fAngels: §c${ws.angelsDefeated.length}/10 §8| §fSync: §b${ps.syncRate}% §8| §fTrauma: §c${ps.traumaTier}/5`
     )
-    .button("Open MAGI Supercomputer Terminal")
-    .button("Accessibility & Low-End / Aternos Settings")
-    .button("Deploy / Board EVA Unit")
-    .button("Trigger Next Angel Encounter")
-    .button("Tactical Readiness & 10-Day Recovery Console")
-    .button("World Map, Locations & Resource Discovery Guide")
-    .button("Classified Archive Reading Room");
+    .button("MAGI Supercomputer", "textures/items/sync_crystal")
+    .button("Performance & Settings", "textures/items/nerv_field_guide")
+    .button("Deploy / Spawn EVA", "textures/items/eva_ctrl_primary_strike")
+    .button("Deploy Next Angel", "textures/items/at_shard")
+    .button("Readiness & Recovery", "textures/items/eva_repair_kit")
+    .button("Survival Build & Map", "textures/items/seele_document")
+    .button("Classified Archive", "textures/items/crystallized_lcl")
+    .button("Board Nearest EVA (Re-Enter)", "textures/items/eva_ctrl_radio_panel")
+    .button("Story Campaign Briefing", "textures/items/adam_sample");
 
   form.show(player).then(res => {
     if (res.canceled) return;
@@ -122,7 +129,7 @@ export function openNervOperationsHub(player, currentTick = 0) {
           const j = activeJobs[0];
           player.sendMessage(`§e[EVA BAY] §f${j.designation} is currently under construction (§b${j.remainingSec}s§f remaining).`);
         } else {
-          const bayLoc = ws.evaBayOrigin || (ws.hqOrigin ? { x: ws.hqOrigin.x + 30, y: ws.hqOrigin.y, z: ws.hqOrigin.z } : player.location);
+          const bayLoc = ws.evaBayOrigin || (ws.hqOrigin ? { x: ws.hqOrigin.x + 22, y: ws.hqOrigin.y, z: ws.hqOrigin.z } : player.location);
           const bayCoords = `(${bayLoc.x}, ${bayLoc.y}, ${bayLoc.z})`;
           player.sendMessage(
             `§c[NO EVA ASSEMBLED YET] §fIn Survival, craft & place §engtimpact:eva_assembly_core§f on an open-sky NERV Plating pad (such as ${bayCoords}), ` +
@@ -140,7 +147,7 @@ export function openNervOperationsHub(player, currentTick = 0) {
         const sy = findGroundY(player.dimension, sx, sz, player.location.y);
         spawnedEva = player.dimension.spawnEntity(`ngtimpact:${preferred}`, { x: sx, y: sy, z: sz });
       } catch {}
-      const boarded = boardEva(player, preferred);
+      const boarded = boardEva(player, preferred, { fromMountedEntity: Boolean(spawnedEva), allowTeammateShare: true });
       if (boarded.ok) {
         grantEvaHotbarControls(player);
         try {
@@ -161,6 +168,17 @@ export function openNervOperationsHub(player, currentTick = 0) {
       openWorldMapAndGuideUI(player);
     } else if (res.selection === 6) {
       openInWorldClassifiedArchive(player);
+    } else if (res.selection === 7) {
+      boardNearestEva(player);
+    } else if (res.selection === 8) {
+      openStoryCampaignDialog(player, (p) => {
+        const nextNum = Math.min(10, ws.angelsDefeated.length + 1);
+        spawnAngelEncounter(nextNum, p.dimension, {
+          x: Math.floor(p.location.x) + 24,
+          y: Math.floor(p.location.y),
+          z: Math.floor(p.location.z) + 24
+        });
+      });
     }
   }).catch(() => {});
 }
@@ -206,6 +224,17 @@ export function handleDebugCommand(player, rawMessage, currentTick = 0) {
   const ps = getPilotState(player);
 
   switch (sub) {
+    case "enter":
+    case "board": {
+      boardNearestEva(player);
+      return true;
+    }
+
+    case "story": {
+      openStoryCampaignDialog(player);
+      return true;
+    }
+
     case "status":
       player.sendMessage(
         `§9[THIRD IMPACT STATUS]\n` +
