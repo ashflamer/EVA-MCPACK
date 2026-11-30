@@ -18,7 +18,7 @@ import {
   getPilotState,
   savePilotState
 } from "./systems/stateManager.js";
-import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber, buildNervHqAndTokyo2 } from "./systems/worldBuilder.js";
+import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber, buildNervHqAndTokyo2, streamEvangelionWorldSector } from "./systems/worldBuilder.js";
 import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, syncMountedEvaPilot, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, runLclSyncCalibration } from "./systems/evaSystem.js";
 import { damageActiveAngel, getActiveEncounter, ensureActiveEncounterForNearbyAngels, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
 import {
@@ -430,6 +430,9 @@ export function initializeThirdImpactPack() {
 
       for (const player of allPlayers) {
         tickPilotedEvaSecond(player, tickCounter);
+        if (tickCounter % 40 === 0) {
+          streamEvangelionWorldSector(player);
+        }
         if (player.location && player.location.y < 48 && ws.blackoutRemainingSec === 0) {
           try {
             player.addEffect("night_vision", 400, { amplifier: 0, showParticles: false });

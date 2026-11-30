@@ -1,0 +1,31 @@
+{
+  "format_version": "1.13.0",
+  "minecraft:ore_feature": {
+    "description": {
+      "identifier": "ngtimpact:surface_scorched_wasteland_feature"
+    },
+    "count": 28,
+    "replace_rules": [
+      {
+        "places_block": "ngtimpact:scorched_earth",
+        "may_replace": [
+          {
+            "name": "minecraft:grass_block"
+          },
+          {
+            "name": "minecraft:dirt"
+          },
+          {
+            "name": "minecraft:sand"
+          },
+          {
+            "name": "minecraft:coarse_dirt"
+          },
+          {
+            "name": "minecraft:podzol"
+          }
+        ]
+      }
+    ]
+  }
+}

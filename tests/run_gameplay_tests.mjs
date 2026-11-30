@@ -99,7 +99,9 @@ import {
   tickStructureBuildQueue,
   validateEvaCreationChamber,
   getPendingStructureBlockCount,
-  clearStructureBuildQueue
+  clearStructureBuildQueue,
+  streamEvangelionWorldSector,
+  flattenLocalBattleArena
 } from "../bedrock/behavior_pack/scripts/systems/worldBuilder.js";
 import {
   beginInstrumentalitySequence,
@@ -1455,6 +1457,71 @@ test("34. 3-Player Live Aternos Fixes: Shared EVAs, Repeatable Re-Boarding, Fair
   assert.ok(mission && mission.episode >= 1 && mission.objective.length > 10, "Active story mission must be resolved!");
   openStoryCampaignDialog(p1);
   assert.ok(__uiMock.shownForms.some(f => f.title.includes("EPISODE")), "Story Campaign Dialog must open with framed Episode title!");
+});
+
+test("35. Entire-World Evangelion Generation: Native Overworld Surface Features, Crimson Red Sea Water & Infinite 96x96 Streaming Sectors", () => {
+  // 1. Verify all 5 native Overworld surface Evangelion feature/rule pairs exist & are valid JSON
+  const expectedSurfaceIds = [
+    "surface_scorched_wasteland",
+    "surface_obsidian_volcanic_ridge",
+    "surface_lcl_fissure",
+    "surface_nerv_foundation",
+    "surface_seele_monolith_marker"
+  ];
+  for (const id of expectedSurfaceIds) {
+    const featPath = path.resolve(`bedrock/behavior_pack/features/${id}_feature.json`);
+    const rulePath = path.resolve(`bedrock/behavior_pack/feature_rules/overworld_${id}_rule.json`);
+    assert.ok(fs.existsSync(featPath), `Missing native surface feature: ${id}`);
+    assert.ok(fs.existsSync(rulePath), `Missing native surface feature rule: ${id}`);
+    const rule = JSON.parse(fs.readFileSync(rulePath, "utf-8"));
+    assert.equal(rule["minecraft:feature_rules"].conditions.placement_pass, "surface_pass");
+  }
+
+  // 2. Verify Crimson Second Impact Red Sea water tint in RP biomes_client.json
+  const biomesPath = path.resolve("bedrock/resource_pack/biomes_client.json");
+  assert.ok(fs.existsSync(biomesPath), "Missing bedrock/resource_pack/biomes_client.json for Crimson Red Sea!");
+  const biomesJson = JSON.parse(fs.readFileSync(biomesPath, "utf-8"));
+  assert.equal(biomesJson.biomes.default.water_surface_color, "#8E161E", "Global water must be Second Impact Crimson Red Sea!");
+
+  // 3. Verify Infinite Streaming Evangelion Sector Engine across multiple far-away sectors (never generates duplicates!)
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  clearStructureBuildQueue();
+
+  // Sector (0,0) is reserved for Tokyo-2 Core -> returns core_sector
+  p.location = { x: 10, y: 70, z: 10 };
+  assert.equal(streamEvangelionWorldSector(p).reason, "core_sector");
+
+  // Explore into 4 distant sectors -> generates smooth flat-arena Evangelion zones & drains cleanly!
+  const coords = [
+    { x: 140, y: 70, z: 20 },
+    { x: 260, y: 70, z: 140 },
+    { x: -160, y: 70, z: 210 },
+    { x: -280, y: 70, z: -150 }
+  ];
+  let generatedCount = 0;
+  for (const loc of coords) {
+    p.location = loc;
+    const res = streamEvangelionWorldSector(p);
+    assert.equal(res.generated, true, `Sector at (${loc.x}, ${loc.z}) must stream-generate!`);
+    assert.ok(res.queuedFills > 0, "Streamed sector must queue zero-lag flat-arena fills!");
+    generatedCount++;
+    // Drain queue cleanly
+    let guard = 0;
+    while (getPendingStructureBlockCount() > 0 && guard < 400) {
+      tickStructureBuildQueue();
+      guard++;
+    }
+    assert.equal(getPendingStructureBlockCount(), 0);
+    // Re-entering same sector never regenerates it
+    assert.equal(streamEvangelionWorldSector(p).reason, "already_generated");
+  }
+  assert.equal(generatedCount, 4);
+
+  // 4. Instant local battle plain flattener works anywhere!
+  const flat = flattenLocalBattleArena(dim, { x: 400, y: 72, z: 400 });
+  assert.equal(flat.queued, true, "flattenLocalBattleArena must queue smoothly!");
+  assert.ok(flat.queuedFills > 0);
 });
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

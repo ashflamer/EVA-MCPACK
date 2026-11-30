@@ -1,0 +1,31 @@
+{
+  "format_version": "1.13.0",
+  "minecraft:ore_feature": {
+    "description": {
+      "identifier": "ngtimpact:surface_lcl_fissure_feature"
+    },
+    "count": 10,
+    "replace_rules": [
+      {
+        "places_block": "ngtimpact:lcl_pool_block",
+        "may_replace": [
+          {
+            "name": "minecraft:grass_block"
+          },
+          {
+            "name": "minecraft:dirt"
+          },
+          {
+            "name": "minecraft:sand"
+          },
+          {
+            "name": "minecraft:clay"
+          },
+          {
+            "name": "minecraft:mud"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -19,7 +19,7 @@ import { spawnAngelEncounter, neutralizeAngelAtField, damageActiveAngel, applyAn
 import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice, openStoryCampaignDialog, getCurrentStoryMission } from "./storySystem.js";
 import { beginInstrumentalitySequence, resolveEnding, openInWorldClassifiedArchive } from "./lclRealmSystem.js";
 import { boardEva, boardNearestEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery, openEvaManufacturingMenu, toggleEvaCameraMode } from "./evaSystem.js";
-import { buildNervHqAndTokyo2, findGroundY } from "./worldBuilder.js";
+import { buildNervHqAndTokyo2, findGroundY, flattenLocalBattleArena } from "./worldBuilder.js";
 import { computeCombatReadiness, ritsukoPreBattleBriefing } from "./tacticalAdvisor.js";
 import { SPEC } from "../data/specData.js";
 
@@ -194,11 +194,12 @@ export function openAccessibilityConfigUI(player) {
     .toggle("Low-End / Aternos Performance Mode (32 blk/tick, 80 particles)", { defaultValue: Boolean(c.lowEndMode) })
     .toggle("Canonical Full-Scale EVAs (48 blk — High-End Devices Only)", { defaultValue: Boolean(c.fullScaleEvas) })
     .toggle("Always Show Subtitles", { defaultValue: Boolean(c.subtitlesAlwaysOn) })
-    .toggle("Suppress Vanilla Hostile Mobs (Evangelion-Only Mode — Default ON)", { defaultValue: c.suppressVanillaHostiles !== false });
+    .toggle("Suppress Vanilla Hostile Mobs (Evangelion-Only Mode — Default ON)", { defaultValue: c.suppressVanillaHostiles !== false })
+    .toggle("Infinite Evangelion World Streaming (Cities, Volcanoes & LCL Craters)", { defaultValue: c.infiniteWorldStreaming !== false });
 
   form.show(player).then(res => {
     if (res.canceled) return;
-    const [flashes, shake, stat, lowEnd, fullScale, subs, suppressHostiles] = res.formValues;
+    const [flashes, shake, stat, lowEnd, fullScale, subs, suppressHostiles, worldStream] = res.formValues;
     ws.config = {
       reduceFlashes: Boolean(flashes),
       reduceScreenShake: Boolean(shake),
@@ -206,12 +207,13 @@ export function openAccessibilityConfigUI(player) {
       lowEndMode: Boolean(lowEnd),
       fullScaleEvas: Boolean(fullScale),
       subtitlesAlwaysOn: Boolean(subs),
-      suppressVanillaHostiles: suppressHostiles !== undefined ? Boolean(suppressHostiles) : true
+      suppressVanillaHostiles: suppressHostiles !== undefined ? Boolean(suppressHostiles) : true,
+      infiniteWorldStreaming: worldStream !== undefined ? Boolean(worldStream) : true
     };
     saveWorldState(ws);
     player.sendMessage(
-      `§a[CONFIG SAVED] §fPreferences updated. Vanilla Hostile Mobs: ` +
-      `${ws.config.suppressVanillaHostiles ? "§bSUPPRESSED (Evangelion-Only)" : "§eENABLED (Normal Minecraft Mobs)"}`
+      `§a[CONFIG SAVED] §fPreferences updated. Vanilla Hostiles: ` +
+      `${ws.config.suppressVanillaHostiles ? "§bSUPPRESSED" : "§eENABLED"} §8| §fInfinite World Streaming: ${ws.config.infiniteWorldStreaming ? "§aON" : "§7OFF"}`
     );
   }).catch(() => {});
 }
@@ -232,6 +234,12 @@ export function handleDebugCommand(player, rawMessage, currentTick = 0) {
 
     case "story": {
       openStoryCampaignDialog(player);
+      return true;
+    }
+
+    case "flatten": {
+      flattenLocalBattleArena(player.dimension, player.location);
+      player.sendMessage("§a[WORLD ENGINE] §fFlattening a smooth ±24-block EVA Battle Plain around you (zero lag)!");
       return true;
     }
 
