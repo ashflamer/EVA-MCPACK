@@ -418,13 +418,14 @@ export function buildAntarcticaPrologueSite(dimension, origin) {
     }
   }
 
+  ws.antarcticaOrigin = { x: ox, y: oy, z: oz };
   ws.structuresBuilt.antarctica = true;
   saveWorldState(ws);
 
   // Spawn Adam's Egg immediately on solid ground inside the vault!
   try {
     const egg = dimension.spawnEntity("ngtimpact:adam_egg", { x: ox, y: oy, z: oz });
-    if (egg) egg.nameTag = "§eAdam's Egg §7[Interact: Extract Sample]";
+    if (egg) egg.nameTag = "§eAdam's Egg §7[Interact w/ Empty Vial]";
   } catch {}
 
   return enqueueStructureJob(dimension, "Antarctica Expedition Dome", blocks, [], () => {
@@ -445,19 +446,36 @@ export function buildAntarcticaPrologueSite(dimension, origin) {
  */
 export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
   const opts = typeof options === "boolean"
-    ? { forceRebuild: options, survivalMode: false }
-    : { forceRebuild: Boolean(options?.forceRebuild), survivalMode: options?.survivalMode !== false };
+    ? { forceRebuild: options, survivalMode: false, farFromAntarctica: false }
+    : {
+        forceRebuild: Boolean(options?.forceRebuild),
+        survivalMode: options?.survivalMode !== false,
+        farFromAntarctica: Boolean(options?.farFromAntarctica)
+      };
 
   const ws = getWorldState();
   if (ws.structuresBuilt.nervHq && !opts.forceRebuild) {
-    return { alreadyBuilt: true, hqOrigin: ws.hqOrigin };
+    return { alreadyBuilt: true, hqOrigin: ws.hqOrigin, centralDogmaOrigin: ws.centralDogmaOrigin };
   }
 
-  // Keep HQ strictly close to spawn (within 24 blocks!) so EVERY building & NPC is inside loaded Aternos chunks!
-  const hqX = Math.floor((origin?.x ?? 0) + 20);
-  const hqZ = Math.floor((origin?.z ?? 0) + 12);
-  const hqY = findGroundY(dimension, hqX, hqZ, origin?.y ?? 70);
+  // Far, far away from Antarctica (+2400, +2400 = ~3,394 blocks!) during story transition;
+  // or close to caller origin (+20, +12) for instant Creative / Sandbox builds.
+  const baseOrigin = opts.farFromAntarctica
+    ? {
+        x: Math.floor((ws.antarcticaOrigin?.x ?? origin?.x ?? 0) + 2400),
+        y: 70,
+        z: Math.floor((ws.antarcticaOrigin?.z ?? origin?.z ?? 0) + 2400)
+      }
+    : {
+        x: Math.floor((origin?.x ?? 0) + 20),
+        y: origin?.y ?? 70,
+        z: Math.floor((origin?.z ?? 0) + 12)
+      };
+  const hqX = baseOrigin.x;
+  const hqZ = baseOrigin.z;
+  const hqY = findGroundY(dimension, hqX, hqZ, baseOrigin.y);
   ws.hqOrigin = { x: hqX, y: hqY, z: hqZ };
+  ws.tokyo2Origin = { x: hqX, y: hqY, z: hqZ };
 
   const fills = [];
   const blocks = [];
@@ -575,6 +593,14 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
     blocks.push({ pos: { x: st.x + 2, y: hangarY, z: st.z + 2 }, type: "minecraft:sea_lantern" });
   }
   ws.centralDogmaHangarOrigin = { x: hqX, y: hangarY, z: hqZ + 16, stands };
+  ws.centralDogmaOrigin = { x: hqX, y: hangarY, z: hqZ + 14 };
+  // Survival workstations right inside Underground Central Dogma so players can gather, craft & talk to NPCs immediately!
+  blocks.push({ pos: { x: hqX - 6, y: hangarY, z: hqZ + 12 }, type: "minecraft:crafting_table" });
+  blocks.push({ pos: { x: hqX - 5, y: hangarY, z: hqZ + 12 }, type: "minecraft:furnace" });
+  // Secret Terminal Dogma Entrance tucked behind a cracked armor bulkhead in the west wall of Central Dogma!
+  pushFillBox(fills, hqX - 16, hangarY, hqZ + 11, hqX - 16, hangarY + 2, hqZ + 12, "minecraft:iron_bars");
+  pushFillBox(fills, shaftX, dogmaY, hqZ + 11, hqX - 15, hangarY, hqZ + 12, "minecraft:air");
+  ws.secretTerminalDogmaOrigin = { x: hqX - 15, y: hangarY, z: hqZ + 11 };
 
   // 3 Surface Ground Umbilical Power Hubs (each carries 3 PURE SOLID-BLACK umbilical cable pylons!)
   const powerPoints = [
@@ -608,15 +634,19 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
   ws.terminalDogmaOrigin = { x: shaftX, y: dogmaY, z: shaftZ + 6 };
   ws.evaBayOrigin = { x: bayX, y: hqY, z: bayZ };
 
-  // --- 7. ALL 6 PERSISTENT NAMED NERV NPCs + COLOSSAL LILITH + PATROLLING SEELE HELICOPTER ---
+  // --- 7. ALL 6 PERSISTENT NAMED NERV NPCs + 2 DUMMY TRAINING DRONES INSIDE UNDERGROUND CENTRAL DOGMA + LILITH ---
+  const npcY = opts.farFromAntarctica ? hangarY : hqY;
+  const npcBaseZ = opts.farFromAntarctica ? (hqZ + 14) : hqZ;
   const entities = [
-    { typeId: "ngtimpact:npc_misato",  pos: { x: hqX,     y: hqY, z: hqZ - 2 }, nameTag: "§bMisato Katsuragi §7[Talk]" },
-    { typeId: "ngtimpact:npc_ritsuko", pos: { x: hqX + 2, y: hqY, z: hqZ + 3 }, nameTag: "§bDr. Ritsuko Akagi §7[Talk]" },
-    { typeId: "ngtimpact:npc_maya",    pos: { x: hqX - 3, y: hqY, z: hqZ + 2 }, nameTag: "§aMaya Ibuki §7[Talk]" },
-    { typeId: "ngtimpact:npc_makoto",  pos: { x: hqX + 4, y: hqY, z: hqZ + 2 }, nameTag: "§aMakoto Hyuga §7[Talk]" },
-    { typeId: "ngtimpact:npc_shigeru", pos: { x: hqX - 4, y: hqY, z: hqZ - 4 }, nameTag: "§aShigeru Aoba §7[Talk]" },
-    { typeId: "ngtimpact:npc_kaworu",  pos: { x: hqX + 5, y: hqY, z: hqZ - 4 }, nameTag: "§dKaworu Nagisa §7[Talk]" },
-    { typeId: "ngtimpact:lilith",      pos: { x: shaftX,  y: dogmaY, z: shaftZ + 8 }, nameTag: "§cLilith §7[Interact: Collect Sample]" },
+    { typeId: "ngtimpact:npc_misato",  pos: { x: hqX,     y: npcY, z: npcBaseZ - 2 }, nameTag: "§bMisato Katsuragi §7[Talk]" },
+    { typeId: "ngtimpact:npc_ritsuko", pos: { x: hqX + 3, y: npcY, z: npcBaseZ - 1 }, nameTag: "§bDr. Ritsuko Akagi §7[Talk]" },
+    { typeId: "ngtimpact:npc_maya",    pos: { x: hqX - 3, y: npcY, z: npcBaseZ - 1 }, nameTag: "§aMaya Ibuki §7[Talk]" },
+    { typeId: "ngtimpact:npc_makoto",  pos: { x: hqX + 5, y: npcY, z: npcBaseZ + 1 }, nameTag: "§aMakoto Hyuga §7[Talk]" },
+    { typeId: "ngtimpact:npc_shigeru", pos: { x: hqX - 5, y: npcY, z: npcBaseZ + 1 }, nameTag: "§aShigeru Aoba §7[Talk]" },
+    { typeId: "ngtimpact:npc_kaworu",  pos: { x: hqX + 7, y: npcY, z: npcBaseZ - 2 }, nameTag: "§dKaworu Nagisa §7[Talk]" },
+    { typeId: "ngtimpact:training_drone", pos: { x: hqX - 8, y: npcY + 1, z: npcBaseZ + 2 }, nameTag: "§eDummy System Drone §7[+10% Sync]" },
+    { typeId: "ngtimpact:training_drone", pos: { x: hqX + 8, y: npcY + 1, z: npcBaseZ + 2 }, nameTag: "§eDummy System Drone §7[+10% Sync]" },
+    { typeId: "ngtimpact:lilith",      pos: { x: shaftX,  y: dogmaY, z: shaftZ + 8 }, nameTag: "§cLilith §7[Use Glass Vial]" },
     { typeId: "ngtimpact:seele_helicopter", pos: { x: hqX, y: hqY + 34, z: hqZ - 20 }, nameTag: "§4SEELE Patrol Helicopter" }
   ];
 

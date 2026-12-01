@@ -12,7 +12,7 @@ import { world, system } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { SPEC } from "../data/specData.js";
 import { getWorldState, saveWorldState, getPilotState, savePilotState } from "./stateManager.js";
-import { playLclHeartbeat, playSoundSafe, playBgmForAll } from "./audioSystem.js";
+import { playLclHeartbeat, playSoundSafe, playBgmForAll, broadcastRadioTransmission } from "./audioSystem.js";
 import { triggerCutscene } from "./cutsceneSystem.js";
 
 /**
@@ -241,13 +241,375 @@ export function promptNextLclQuestionUI(player, qIndex = 0, currentTick = 0) {
     if (!result.completed) {
       promptNextLclQuestionUI(player, qIndex + 1, currentTick);
     } else {
+      // Independent Per-Pilot Custom Ending: this pilot's 5 answers ONLY determine THEIR OWN ending!
+      resolvePersonalPilotEnding(player, currentTick);
       evaluateAllPlayersEnding(currentTick);
     }
   }).catch(() => {});
 }
 
 /**
- * Evaluates collective outcomes across all connected players -> True End / Instrumentality / Third Impact / NG+ Secret.
+ * The 3 Iconic Universal Japanese + English Evangelion Closing Cards!
+ */
+export const FINAL_TITLE_CARDS = {
+  nerv_motto: {
+    key: "nerv_motto",
+    label: "NERV's Motto",
+    jp: "神は天に在り、全て世は事も無し",
+    en: "God's in His heaven, all's right with the world."
+  },
+  ep26_congratulations: {
+    key: "ep26_congratulations",
+    label: "Episode 26 Final Card",
+    jp: "そして、全ての子供達に おめでとう",
+    en: "And to all the children... Congratulations!"
+  },
+  yui_farewell: {
+    key: "yui_farewell",
+    label: "Yui's Final Farewell",
+    jp: "太陽と月と地球がある限り、大丈夫。",
+    en: "As long as the Sun, the Moon, and the Earth exist, everything will be all right."
+  }
+};
+
+function enterRedLclRealmForPilot(player, evaLabel) {
+  if (!player) return;
+  const ps = getPilotState(player);
+  ps.inRedLclRealm = true;
+  savePilotState(player, ps);
+  try {
+    player.addEffect("slowness", 24000, { amplifier: 255, showParticles: false });
+    player.addEffect("weakness", 24000, { amplifier: 255, showParticles: false });
+    player.onScreenDisplay?.setTitle(" ", {
+      subtitle: `§4${evaLabel} — SIGNAL LOST`,
+      fadeInDuration: 5,
+      stayDuration: 25,
+      fadeOutDuration: 10
+    });
+    player.runCommand("fog @s push ngtimpact:lcl_red_liquid_fog lcl_red");
+    playSoundSafe(player, "ngtimpact.music.bgm_08_lcl_void", { volume: 0.85 });
+    player.sendMessage(`§4[RED LCL REALM] §c${evaLabel} immobilized — you drift suspended inside crimson LCL as an eerie resonance hums around you...`);
+  } catch {}
+}
+
+/**
+ * GRAND FINALE STAGE 1: EVA-00 & EVA-02 launch first; ONLY 1 SEELE S2 MP-EVA arrives.
+ * EVA-01 is held in Central Dogma on a 5-minute (300s / 6000 tick) emergency launch timer!
+ */
+export function startSeeleMpEvaFinale(dimension, currentTick = 0) {
+  const ws = getWorldState();
+  ws.act = 4;
+  ws.mpEvaFinalePhase = 1;
+  ws.mpEvaFinale = {
+    stage: 1,
+    startedTick: currentTick,
+    eva01DelayTicks: 6000, // 5 minutes
+    eva01DelayRemainingSec: 300,
+    eva01Launched: false,
+    eva02Impaled: false,
+    eva00Overloaded: false,
+    eva01LiftProgress: 0,
+    mpEvasSpawned: 1,
+    blackoutRemainingTicks: 0
+  };
+  saveWorldState(ws);
+
+  const origin = ws.hqOrigin || { x: 2400, y: 70, z: 2400 };
+  try {
+    if (dimension && typeof dimension.spawnEntity === "function") {
+      const mp1 = dimension.spawnEntity("ngtimpact:angel_mp_eva_s2_assault", { x: origin.x + 24, y: origin.y + 18, z: origin.z - 24 });
+      if (mp1) mp1.nameTag = "§cSEELE S2 MP-EVA #1 §7[Vanguard]";
+    }
+  } catch {}
+
+  playBgmForAll("bgm_16_seele", 0.85);
+  broadcastRadioTransmission(
+    "misato",
+    "Misato Katsuragi",
+    "§4[FINALE STAGE 1] §fEVA-00 & EVA-02 — LAUNCH IMMEDIATELY! §c1 SEELE S2-Engine MP-EVA§f descending over Tokyo-2! §dEVA-01§f launch cage is locked for §e5:00§f — hold the line!",
+    "§4"
+  );
+  return { ok: true, stage: 1, mpEvasSpawned: 1, eva01DelayTicks: 6000 };
+}
+
+/**
+ * GRAND FINALE STAGE 2: S2 MP-EVA #1 impales EVA-02 with its Replica Staff ->
+ * EVA-02 pilot immobilized -> screen blanks -> full Red LCL Liquid + eerie background song!
+ */
+export function triggerEva02ImpaleRedLcl(dimension, currentTick = 0) {
+  const ws = getWorldState();
+  if (ws.mpEvaFinale.eva02Impaled) return { ok: false, alreadyImpaled: true };
+  ws.mpEvaFinale.stage = 2;
+  ws.mpEvaFinale.eva02Impaled = true;
+  saveWorldState(ws);
+
+  for (const p of world.getAllPlayers()) {
+    const ps = getPilotState(p);
+    if (ps.pilotingEvaId === "eva_unit_02" || ps.bondedEvaId === "eva_unit_02") {
+      enterRedLclRealmForPilot(p, "EVA-02 IMPALED");
+    }
+  }
+  broadcastRadioTransmission(
+    "maya",
+    "Maya Ibuki",
+    "§4[CRITICAL — EVA-02 IMPALED!] §cThe S2 MP-EVA drove its staff straight through EVA-02! Pilot vitals immobilized — Entry Plug flooded with crimson LCL!",
+    "§4"
+  );
+  return { ok: true, stage: 2, eva02Impaled: true };
+}
+
+/**
+ * GRAND FINALE STAGE 3 (EVA-00's Heroic Fate):
+ * EVA-00 triggers a canon-inspired A.T. Field Core-Overload Sacrifice to shield Central Dogma's launch shaft
+ * for EVA-01's escape -> EVA-00 pilot pulled into the Red LCL Liquid realm with the eerie ambient song!
+ */
+export function triggerEva00OverloadSacrifice(dimension, currentTick = 0) {
+  const ws = getWorldState();
+  if (ws.mpEvaFinale.eva00Overloaded) return { ok: false, alreadyOverloaded: true };
+  ws.mpEvaFinale.stage = 3;
+  ws.mpEvaFinale.eva00Overloaded = true;
+  saveWorldState(ws);
+
+  for (const p of world.getAllPlayers()) {
+    const ps = getPilotState(p);
+    if (ps.pilotingEvaId === "eva_unit_00" || ps.bondedEvaId === "eva_unit_00") {
+      enterRedLclRealmForPilot(p, "EVA-00 A.T. CORE OVERLOAD");
+    }
+  }
+  broadcastRadioTransmission(
+    "ritsuko",
+    "Ritsuko Akagi",
+    "§b[EVA-00 SACRIFICE] §fEVA-00 inverted its A.T. Field and overloaded its core to blow open Central Dogma's launch shaft for EVA-01! EVA-00's pilot has dissolved into the Red LCL Realm...",
+    "§b"
+  );
+  return { ok: true, stage: 3, eva00Overloaded: true };
+}
+
+/**
+ * GRAND FINALE STAGE 4 (T = +5:00):
+ * EVA-01 emerges -> 2 MORE S2 MP-EVAs arrive (3 TOTAL) -> all 3 lift EVA-01 + pilot +150 blocks into the sky ->
+ * EVA-01 pilot screen goes completely black -> transitions all 3 pilots into the 3-second Blackout & 5 Questions!
+ */
+export function launchEva01AndSkyAscension(dimension, currentTick = 0) {
+  const ws = getWorldState();
+  if (ws.mpEvaFinale.eva01Launched) return { ok: false, alreadyLaunched: true };
+
+  ws.mpEvaFinale.stage = 4;
+  ws.mpEvaFinale.eva01Launched = true;
+  ws.mpEvaFinale.eva01DelayRemainingSec = 0;
+  ws.mpEvaFinale.mpEvasSpawned = 3;
+  ws.mpEvaFinale.eva01LiftProgress = 150;
+  ws.mpEvaFinalePhase = 2;
+  saveWorldState(ws);
+
+  const origin = ws.hqOrigin || { x: 2400, y: 70, z: 2400 };
+  try {
+    if (dimension && typeof dimension.spawnEntity === "function") {
+      const mp2 = dimension.spawnEntity("ngtimpact:angel_mp_eva_s2_assault", { x: origin.x - 24, y: origin.y + 24, z: origin.z + 20 });
+      const mp3 = dimension.spawnEntity("ngtimpact:angel_mp_eva_s2_assault", { x: origin.x + 24, y: origin.y + 24, z: origin.z + 20 });
+      if (mp2) mp2.nameTag = "§cSEELE S2 MP-EVA #2 §7[Ascension Wing]";
+      if (mp3) mp3.nameTag = "§cSEELE S2 MP-EVA #3 §7[Ascension Wing]";
+    }
+  } catch {}
+
+  for (const p of world.getAllPlayers()) {
+    const ps = getPilotState(p);
+    if (ps.pilotingEvaId === "eva_unit_01" || ps.isLilithPilot || !ps.inRedLclRealm) {
+      try {
+        const cur = p.location || origin;
+        p.teleport({ x: cur.x, y: cur.y + 150, z: cur.z });
+        p.addEffect("slow_falling", 400, { amplifier: 0, showParticles: false });
+        p.runCommand("fog @s push ngtimpact:lcl_void_black_fog lcl_void");
+        p.addEffect("blindness", 80, { amplifier: 1, showParticles: false });
+      } catch {}
+    }
+  }
+
+  broadcastRadioTransmission(
+    "makoto",
+    "Makoto Hyuga",
+    "§d[EVA-01 EMERGENCE — SKY ASCENSION +150 BLOCKS!] §fTwo more S2 MP-EVAs descended (3 total)! They've locked onto EVA-01 and lifted the unit §e150 blocks§f into the stratosphere! Pilot vision: §0PITCH BLACK§f...",
+    "§d"
+  );
+  return { ok: true, stage: 4, mpEvasSpawned: 3, liftBlocks: 150 };
+}
+
+/**
+ * GRAND FINALE STAGE 5: Synchronized 3-Second Blackout for ALL 3 Pilots ->
+ * Soft Background Song (bgm_09_questions) -> 5 Independent Psychological Questions Each!
+ */
+export function startSynchronizedBlackoutAndQuestions(currentTick = 0) {
+  const ws = getWorldState();
+  ws.mpEvaFinale.stage = 5;
+  ws.mpEvaFinale.blackoutRemainingTicks = 60; // 3 seconds
+  saveWorldState(ws);
+
+  for (const p of world.getAllPlayers()) {
+    const ps = getPilotState(p);
+    ps.inRedLclRealm = false;
+    savePilotState(p, ps);
+    try {
+      p.runCommand("fog @s pop lcl_red");
+      p.runCommand("fog @s push ngtimpact:lcl_void_black_fog lcl_void");
+      p.addEffect("blindness", 65, { amplifier: 1, showParticles: false });
+      p.onScreenDisplay?.setTitle(" ", { subtitle: " ", fadeInDuration: 0, stayDuration: 60, fadeOutDuration: 10 });
+    } catch {}
+  }
+
+  // Play soft reflective background song & initialize 5 independent psychological questions for every pilot!
+  playBgmForAll("bgm_09_questions", 0.7);
+  beginInstrumentalitySequence(currentTick);
+  return { ok: true, stage: 5, blackoutTicks: 60 };
+}
+
+/**
+ * Per-second ticker for the 3-S2-MP-EVA Grand Finale timeline.
+ */
+export function tickSeeleMpEvaFinaleSecond(dimension, currentTick = 0) {
+  const ws = getWorldState();
+  const f = ws.mpEvaFinale;
+  if (!f || f.stage === 0 || f.stage >= 5 || ws.campaignCompleted) return { active: false };
+
+  const elapsedTicks = Math.max(0, currentTick - (f.startedTick || 0));
+  const remSec = Math.max(0, Math.ceil(((f.eva01DelayTicks || 6000) - elapsedTicks) / 20));
+  f.eva01DelayRemainingSec = remSec;
+  saveWorldState(ws);
+
+  // Stage 1 -> Stage 2 (at 90s elapsed if not already triggered in combat)
+  if (f.stage === 1 && elapsedTicks >= 1800) {
+    triggerEva02ImpaleRedLcl(dimension, currentTick);
+  }
+  // Stage 2 -> Stage 3 (at 180s elapsed: EVA-00's A.T. Field Core-Overload Sacrifice)
+  else if (f.stage === 2 && elapsedTicks >= 3600) {
+    triggerEva00OverloadSacrifice(dimension, currentTick);
+  }
+  // Stage 3 -> Stage 4 (at 5:00 / 6000 ticks: EVA-01 launches + 2 more MP-EVAs lift +150 blocks!)
+  else if ((f.stage === 3 || f.stage <= 3) && elapsedTicks >= (f.eva01DelayTicks || 6000)) {
+    if (!f.eva02Impaled) triggerEva02ImpaleRedLcl(dimension, currentTick);
+    if (!f.eva00Overloaded) triggerEva00OverloadSacrifice(dimension, currentTick);
+    launchEva01AndSkyAscension(dimension, currentTick);
+    startSynchronizedBlackoutAndQuestions(currentTick);
+  }
+
+  return { active: true, stage: ws.mpEvaFinale.stage, eva01DelayRemainingSec: remSec };
+}
+
+/**
+ * INDEPENDENT PER-PILOT CUSTOM ENDING:
+ * Each pilot's 5 answers resolve ONLY THEIR OWN personal ending — zero cross-pilot override!
+ */
+export function resolvePersonalPilotEnding(player, currentTick = 0) {
+  const ws = getWorldState();
+  const ps = getPilotState(player);
+  if (!ps.lclSession?.completed) return { ok: false, waiting: true };
+
+  const avgSelf = (ps.lclSession.answers || []).filter(Boolean).reduce((s, a) => s + a.self, 0) / 5;
+  const avgAffirm = (ps.lclSession.answers || []).filter(Boolean).reduce((s, a) => s + a.affirm, 0) / 5;
+  const ngSecret = ws.ngPlus && ps.traumaTier >= 5
+    && (ps.lclSession.elapsedTicks || 9999) <= 20 * 60
+    && Object.values(ps.bonds || {}).every(b => b >= 80);
+
+  let personalEnding = "third_impact";
+  if (ngSecret) {
+    personalEnding = "ng_plus_secret";
+  } else if (ps.lclSession.passedThreshold && avgSelf >= 6) {
+    personalEnding = "true_end";
+  } else if (avgAffirm >= 40) {
+    personalEnding = "instrumentality";
+  }
+
+  ps.personalEnding = personalEnding;
+  savePilotState(player, ps);
+
+  try {
+    player.runCommand("fog @s pop lcl_void");
+    player.runCommand("fog @s pop lcl_red");
+  } catch {}
+
+  const endingCopy = {
+    ng_plus_secret: {
+      title: "§dPERSONAL ENDING — NG+ SECRET",
+      sub: "§f\"You already knew the answer. You've always known.\""
+    },
+    true_end: {
+      title: "§bPERSONAL ENDING — TRUE DAWN",
+      sub: "§fYou shatter the black void and reclaim your own shape under morning skies."
+    },
+    instrumentality: {
+      title: "§6PERSONAL ENDING — THE LCL SEA",
+      sub: "§fYou dissolve gently into the golden ocean where no hearts hurt again."
+    },
+    third_impact: {
+      title: "§4PERSONAL ENDING — THIRD IMPACT",
+      sub: "§fThe crimson horizon folds inward as the world returns to silence."
+    }
+  }[personalEnding];
+
+  try {
+    player.onScreenDisplay?.setTitle(endingCopy.title, {
+      subtitle: endingCopy.sub,
+      fadeInDuration: 15,
+      stayDuration: 90,
+      fadeOutDuration: 20
+    });
+    player.sendMessage(`${endingCopy.title} §7— ${endingCopy.sub} §8(Independent pilot outcome — unaffected by other players)`);
+  } catch {}
+
+  return { ok: true, playerId: player.id, playerName: player.name, personalEnding };
+}
+
+/**
+ * UNIVERSAL FINAL JAPANESE + ENGLISH TITLE CARD & CLEAN CAMPAIGN FINISH!
+ * Shown after all pilots complete their independent endings (irrespective of which ending was chosen).
+ */
+export function presentFinalTitleCardAndFinishCampaign(preferredCardKey = null, currentTick = 0) {
+  const ws = getWorldState();
+  const keys = Object.keys(FINAL_TITLE_CARDS);
+  const chosenKey = (preferredCardKey && FINAL_TITLE_CARDS[preferredCardKey])
+    ? preferredCardKey
+    : (ws.ngPlus ? "ep26_congratulations" : "yui_farewell");
+  const card = FINAL_TITLE_CARDS[chosenKey] || FINAL_TITLE_CARDS.yui_farewell;
+
+  ws.campaignCompleted = true;
+  ws.finalTitleCardKey = card.key;
+  ws.mpEvaFinale.stage = 6;
+  saveWorldState(ws);
+
+  playBgmForAll("bgm_11_credits", 0.8);
+
+  for (const p of world.getAllPlayers()) {
+    try {
+      p.runCommand("fog @s pop lcl_void");
+      p.runCommand("fog @s pop lcl_red");
+      p.onScreenDisplay?.setTitle(`§f${card.jp}`, {
+        subtitle: `§7"${card.en}"`,
+        fadeInDuration: 20,
+        stayDuration: 140,
+        fadeOutDuration: 30
+      });
+      p.sendMessage(
+        `\n§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+        `§f§l${card.jp}\n` +
+        `§7§o"${card.en}"\n` +
+        `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+        `§e[CAMPAIGN COMPLETE — THE END] §fNeon Genesis: Third Impact has concluded. Save & exit world or begin New Game+ from the NERV Archive.\n`
+      );
+    } catch {}
+  }
+
+  return {
+    completed: true,
+    cardKey: card.key,
+    jp: card.jp,
+    en: card.en,
+    availableCards: keys,
+    tick: currentTick
+  };
+}
+
+/**
+ * Evaluates collective outcomes across all connected players -> True End / Instrumentality / Third Impact / NG+ Secret,
+ * preserving each pilot's independent personal ending AND presenting the Universal Final Title Card!
  */
 export function evaluateAllPlayersEnding(currentTick = 0) {
   const ws = getWorldState();
@@ -259,25 +621,49 @@ export function evaluateAllPlayersEnding(currentTick = 0) {
     return { waiting: true };
   }
 
+  // Ensure every pilot has their own independent personal ending resolved!
+  const personalEndings = {};
+  for (const p of players) {
+    const ps = getPilotState(p);
+    if (!ps.personalEnding) {
+      resolvePersonalPilotEnding(p, currentTick);
+    }
+    personalEndings[p.id] = getPilotState(p).personalEnding;
+  }
+
   const brokeFreeCount = states.filter(s => s.lclSession.passedThreshold && s.lclSession.choseLive).length;
+  let endingResult;
 
   if (brokeFreeCount === 0) {
-    return resolveEnding("third_impact", currentTick);
-  }
-  if (brokeFreeCount < players.length) {
-    return resolveEnding("instrumentality", currentTick);
+    endingResult = resolveEnding("third_impact", currentTick);
+  } else if (brokeFreeCount < players.length) {
+    endingResult = resolveEnding("instrumentality", currentTick);
+  } else {
+    const ngSecretEligible = ws.ngPlus && states.some(s =>
+      s.traumaTier >= 5
+      && (s.lclSession.elapsedTicks || 9999) <= 20 * 60
+      && Object.values(s.bonds).every(b => b >= 80)
+    );
+    endingResult = ngSecretEligible
+      ? resolveEnding("ng_plus_secret", currentTick)
+      : resolveEnding("true_end", currentTick);
   }
 
-  // Check NG+ Secret Ending (NG+ active, all Bonds 80+, Trauma 5, completed under 60s)
-  const ngSecretEligible = ws.ngPlus && states.some(s =>
-    s.traumaTier >= 5
-    && (s.lclSession.elapsedTicks || 9999) <= 20 * 60
-    && Object.values(s.bonds).every(b => b >= 80)
-  );
-  if (ngSecretEligible) {
-    return resolveEnding("ng_plus_secret", currentTick);
-  }
-  return resolveEnding("true_end", currentTick);
+  // Pick iconic card matching finale resonance (all 3 cards wired in FINAL_TITLE_CARDS!)
+  const cardByEnding = {
+    true_end: "yui_farewell",
+    ng_plus_secret: "ep26_congratulations",
+    instrumentality: "ep26_congratulations",
+    third_impact: "nerv_motto"
+  };
+  const finalCard = presentFinalTitleCardAndFinishCampaign(cardByEnding[endingResult.ending] || "yui_farewell", currentTick);
+
+  return {
+    ...endingResult,
+    personalEndings,
+    finalCard,
+    campaignCompleted: true
+  };
 }
 
 export function resolveEnding(endingType, currentTick = 0) {

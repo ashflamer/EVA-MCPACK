@@ -19,18 +19,24 @@ import {
   savePilotState
 } from "./systems/stateManager.js";
 import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber, buildNervHqAndTokyo2, streamEvangelionWorldSector } from "./systems/worldBuilder.js";
-import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, syncMountedEvaPilot, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration } from "./systems/evaSystem.js";
-import { damageActiveAngel, getActiveEncounter, ensureActiveEncounterForNearbyAngels, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
+import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, syncMountedEvaPilot, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration, trainWithDummySystem } from "./systems/evaSystem.js";
+import { spawnAngelEncounter, damageActiveAngel, getActiveEncounter, ensureActiveEncounterForNearbyAngels, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
   triggerSecondImpactTransition,
   tickOperationalClockAndSeele,
+  tickCampaignScheduleSecond,
   collectLilithSample,
   openMagiTerminalMenu,
   openStoryCampaignDialog
 } from "./systems/storySystem.js";
 import { interactWithNpc, tryTriggerMonologue } from "./systems/npcSystem.js";
-import { beginInstrumentalitySequence, openInWorldClassifiedArchive } from "./systems/lclRealmSystem.js";
+import {
+  beginInstrumentalitySequence,
+  openInWorldClassifiedArchive,
+  startSeeleMpEvaFinale,
+  tickSeeleMpEvaFinaleSecond
+} from "./systems/lclRealmSystem.js";
 import { handleDebugCommand, openAccessibilityConfigUI, openNervOperationsHub } from "./systems/debugCommands.js";
 
 let tickCounter = 0;
@@ -51,6 +57,107 @@ function giveItemSafe(player, itemId, amount = 1) {
     }
   }
   return false;
+}
+
+function consumeItemSafe(player, itemId, amount = 1) {
+  try {
+    const inv = player.getComponent("minecraft:inventory");
+    const cont = inv?.container;
+    if (cont && typeof cont.getItem === "function" && typeof cont.size === "number") {
+      let remaining = amount;
+      for (let i = 0; i < cont.size && remaining > 0; i++) {
+        const it = cont.getItem(i);
+        if (it && it.typeId === itemId) {
+          const take = Math.min(it.amount, remaining);
+          if (it.amount <= take) cont.setItem(i, undefined);
+          else {
+            it.amount -= take;
+            cont.setItem(i, it);
+          }
+          remaining -= take;
+        }
+      }
+      return remaining === 0;
+    }
+    if (Array.isArray(player.inventoryItems)) {
+      const idx = player.inventoryItems.findIndex(it => it && it.typeId === itemId);
+      if (idx >= 0) {
+        player.inventoryItems.splice(idx, 1);
+        return true;
+      }
+      return false;
+    }
+  } catch {}
+  try {
+    player.runCommand(`clear @s ${itemId} 0 ${amount}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasItemSafe(player, itemId) {
+  try {
+    const inv = player.getComponent("minecraft:inventory");
+    const cont = inv?.container;
+    if (cont && typeof cont.getItem === "function" && typeof cont.size === "number") {
+      for (let i = 0; i < cont.size; i++) {
+        const it = cont.getItem(i);
+        if (it && it.typeId === itemId && it.amount > 0) return true;
+      }
+      return false;
+    }
+    if (Array.isArray(player.inventoryItems)) {
+      return player.inventoryItems.some(it => it && it.typeId === itemId && (it.amount ?? 1) > 0);
+    }
+    const eq = player.getComponent && player.getComponent("minecraft:equippable");
+    const held = eq && typeof eq.getEquipment === "function" ? eq.getEquipment("Mainhand") : null;
+    if (held && held.typeId === itemId) return true;
+  } catch {}
+  return false;
+}
+
+/**
+ * Reliable Glass Vial Extraction Handler — works via BOTH Entity Interact AND ItemUse near Adam's Egg or Lilith!
+ */
+export function useEmptyVialOnSampleTarget(player, targetEntity, currentTick = 0) {
+  if (!player) return { ok: false, reason: "no_player" };
+  let target = targetEntity;
+  if (!target && player.dimension && typeof player.dimension.getEntities === "function" && player.location) {
+    try {
+      const nearby = player.dimension.getEntities({ location: player.location, maxDistance: 14 });
+      target = nearby.find(e => e.typeId === "ngtimpact:adam_egg" || e.typeId === "ngtimpact:lilith") || null;
+    } catch {}
+  }
+  if (!target) {
+    player.sendMessage("§e[EMPTY GLASS VIAL] §fWalk close to §eAdam's Egg§f (Antarctica) or §cLilith§f (Terminal Dogma) and press Interact/Use to automatically fill the vial!");
+    return { ok: false, reason: "no_target_in_range" };
+  }
+
+  if (target.typeId === "ngtimpact:adam_egg") {
+    consumeItemSafe(player, "ngtimpact:empty_sample_vial", 1);
+    giveItemSafe(player, "ngtimpact:adam_sample", 3);
+    try { player.playSound("random.orb", { volume: 1.0, pitch: 1.2 }); } catch {}
+    player.sendMessage("§a[VIAL FILLED — ADAM SAMPLE] §fEmpty Glass Vial filled with §e3x Adam Sample§f! Initiating Act 1 transition...");
+    triggerSecondImpactTransition(player);
+    return { ok: true, sample: "ngtimpact:adam_sample", actTransitioned: true };
+  }
+
+  if (target.typeId === "ngtimpact:lilith") {
+    const hasVial = hasItemSafe(player, "ngtimpact:empty_sample_vial");
+    const res = collectLilithSample(player, currentTick, { viaGlassVial: hasVial });
+    if (res.ok) {
+      if (hasVial) consumeItemSafe(player, "ngtimpact:empty_sample_vial", 1);
+      giveItemSafe(player, "ngtimpact:lilith_sample", 1);
+      try { player.playSound("random.orb", { volume: 1.0, pitch: 0.9 }); } catch {}
+      player.sendMessage("§d[VIAL FILLED — LILITH SAMPLE] §fGlass Vial filled with §cLilith Sample§f! §dEVA-01§f unlocked for manufacturing!");
+      tryTriggerMonologue("after_terminal_dogma");
+      return { ok: true, sample: "ngtimpact:lilith_sample" };
+    }
+    return res;
+  }
+
+  return { ok: false, reason: "unsupported_target" };
 }
 
 const DIRECT_WEAPONS = new Set([
@@ -219,10 +326,9 @@ export function initializeThirdImpactPack() {
       player.sendMessage(`§9[${SPEC.branding.rename_layer.display_name}] §f${SPEC.branding.accessibility_defaults.content_warning_notice}`);
       player.sendMessage("§b[TIP] §fUse your §eNERV Operations Manual§f item or run §e/ngtimpact:menu§f anytime! (§aBoard Nearest EVA§f & §eStory Campaign§f inside!)");
       if (ws.act === 0 && !isLateJoin) {
+        // Act 0 spawns ONLY the Antarctica Expedition Dome here; Tokyo-2 & Underground Central Dogma
+        // build FAR, FAR AWAY (+2400, +2400) when the player fills the Glass Vial on Adam's Egg!
         startAntarcticaPrologue(player.dimension, player.location);
-        // Also immediately build Tokyo-2, NERV HQ, 54-blk EVA Cage, Volcano, Terminal Dogma & ALL 6 NERV NPCs
-        // right inside loaded chunks (x+20) so players ALWAYS see the custom world & NPCs right away!
-        buildNervHqAndTokyo2(player.dimension, player.location, { survivalMode: true });
         if (typeof system?.runTimeout === "function") {
           system.runTimeout(() => {
             try { openStoryCampaignDialog(player); } catch {}
@@ -260,6 +366,8 @@ export function initializeThirdImpactPack() {
 
       if (itemId.startsWith("ngtimpact:eva_ctrl_")) {
         handleEvaControlItem(player, itemId, tickCounter, (t) => beginInstrumentalitySequence(t, { autoPromptUI: true }));
+      } else if (itemId === "ngtimpact:empty_sample_vial") {
+        useEmptyVialOnSampleTarget(player, null, tickCounter);
       } else if (itemId === "ngtimpact:nerv_field_guide") {
         openNervOperationsHub(player, tickCounter);
       } else if (itemId === "ngtimpact:eva_repair_kit") {
@@ -334,17 +442,10 @@ export function initializeThirdImpactPack() {
       if (!player || !target) return;
 
       const tid = target.typeId || "";
-      if (tid === "ngtimpact:adam_egg") {
-        // Always extract Adam Samples cleanly when interacting with Adam's Egg!
-        giveItemSafe(player, "ngtimpact:adam_sample", 3);
-        player.sendMessage("§e[ADAM SAMPLE EXTRACTED] §fCollected §b3x Adam Sample§f from Adam's Egg for EVA manufacturing!");
-        triggerSecondImpactTransition(player);
-      } else if (tid === "ngtimpact:lilith") {
-        const res = collectLilithSample(player, tickCounter);
-        if (res.ok) {
-          giveItemSafe(player, "ngtimpact:lilith_sample", 1);
-          tryTriggerMonologue("after_terminal_dogma");
-        }
+      if (tid === "ngtimpact:adam_egg" || tid === "ngtimpact:lilith") {
+        useEmptyVialOnSampleTarget(player, target, tickCounter);
+      } else if (tid === "ngtimpact:training_drone") {
+        trainWithDummySystem(player, tickCounter);
       } else if (tid.startsWith("ngtimpact:eva_unit_")) {
         const evaId = tid.replace("ngtimpact:", "");
         try {
@@ -438,6 +539,11 @@ export function initializeThirdImpactPack() {
       const primaryDim = allPlayers.length > 0 ? allPlayers[0].dimension : null;
       tickEvaAssemblyJobsSecond(primaryDim, tickCounter);
       tickActiveAngelAISecond(primaryDim, tickCounter);
+      tickCampaignScheduleSecond(primaryDim, tickCounter, {
+        onSpawnAngel: spawnAngelEncounter,
+        onLaunchFinale: startSeeleMpEvaFinale
+      });
+      tickSeeleMpEvaFinaleSecond(primaryDim, tickCounter);
 
       for (const player of allPlayers) {
         tickPilotedEvaSecond(player, tickCounter);

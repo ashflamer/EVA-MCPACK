@@ -13,7 +13,8 @@ import {
   getPilotState,
   savePilotState,
   assignLilithPilot,
-  isLilithSoftlockFallbackAvailable
+  isLilithSoftlockFallbackAvailable,
+  TICKS_PER_CAMPAIGN_DAY
 } from "./stateManager.js";
 import { broadcastRadioTransmission, playSoundSafe, playBgmForAll } from "./audioSystem.js";
 import { triggerCutscene } from "./cutsceneSystem.js";
@@ -46,17 +47,181 @@ export function triggerSecondImpactTransition(player) {
 
   triggerCutscene("CS-01", {
     title: "SECOND IMPACT",
-    subtitle: "Adam's Egg awakens. Fifteen years later, you wake near Tokyo-2..."
+    subtitle: "Adam's Egg awakens. Fifteen years later, you wake inside Central Dogma beneath Tokyo-2..."
   });
-  // Survival Act 1 builds the Custom Tokyo-2 / Volcano / Terminal Dogma world landmarks & hollow NERV HQ shell —
-  // Survival players mine ores, craft & place their own NERV machines, EVA Assembly Core, EVAs & weapons!
+
+  // Build Tokyo-2, Underground Central Dogma (with ALL 6 NERV NPCs + Dummy Drones), Volcano & Secret Terminal Dogma
+  // FAR, FAR AWAY (+2400, +2400 blocks) from Antarctica!
   if (player && player.dimension) {
-    buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 }, { survivalMode: true });
+    buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 }, {
+      survivalMode: true,
+      farFromAntarctica: true
+    });
   }
+  const updatedWs = getWorldState();
+  const spawnDest = updatedWs.centralDogmaOrigin || updatedWs.hqOrigin || { x: 2400, y: 46, z: 2414 };
+
+  playBgmForAll("bgm_02_geofront", 0.65);
+
   for (const p of world.getAllPlayers()) {
-    p.sendMessage("§b[ACT 1 — TOKYO-2 & NERV] §fNERV HQ, Tokyo-2 Towers, EVA Manufacturing Bay & Terminal Dogma are initializing nearby! Mine ores, craft EVA components, and assemble your first giant EVA at the Assembly Core!");
+    try {
+      p.onScreenDisplay?.setTitle("§b§lACT 1 — TOKYO-2", {
+        subtitle: "§7Underground Central Dogma — NERV Headquarters",
+        fadeInDuration: 15,
+        stayDuration: 80,
+        fadeOutDuration: 20
+      });
+      p.teleport(spawnDest);
+    } catch {}
+    p.sendMessage(
+      `§b[ACT 1 — UNDERGROUND CENTRAL DOGMA] §fYou have been transported far from Antarctica to §eUnderground Central Dogma§f beneath Tokyo-2 (${spawnDest.x}, ${spawnDest.y}, ${spawnDest.z})! Talk to all §b6 NERV NPCs§f around you, gather resources, craft tools & NERV machines, and build §eEVA-00§f first (triggers the 10-Minecraft-Day countdown to Angel 1)!`
+    );
   }
   return true;
+}
+
+/**
+ * Complete Survival Angel Campaign Calendar — Exact Minecraft-Day gaps from EVA-00 completion to Final 20-Day Prep!
+ */
+export const CAMPAIGN_ANGEL_SCHEDULE = [
+  { id: "sachiel",    label: "Angel 1 — Sachiel",                              minDays: 10, maxDays: 10, volcano: false },
+  { id: "shamshel",   label: "Angel 2 — Shamshel (Flying Tentacle Angel)",     minDays: 10, maxDays: 13, volcano: false },
+  { id: "ramiel",     label: "Angel 3 — Ramiel (Flying Laser Angel)",          minDays: 10, maxDays: 10, volcano: false },
+  { id: "gaghiel",    label: "Angel 4 — Volcano Leviathan (Whale Monster)",    minDays: 5,  maxDays: 5,  volcano: true  },
+  { id: "israfel",    label: "Angel 5 — Israfel (2-Core Twin Angel)",          minDays: 10, maxDays: 10, volcano: false },
+  { id: "matarael",   label: "Angel 6 — Matarael (Spider Angel)",              minDays: 10, maxDays: 10, volcano: false },
+  { id: "sahaquiel",  label: "Angel 7 — Sahaquiel (Falling Atmosphere Angel)", minDays: 10, maxDays: 10, volcano: false },
+  { id: "bardiel",    label: "Angel 8 — Bardiel (Corrupted EVA)",              minDays: 10, maxDays: 10, volcano: false },
+  { id: "sandalphon", label: "Angel 9 — Kaworu / Tabris (Human-Like Angel)",   minDays: 10, maxDays: 10, volcano: false }
+];
+
+/**
+ * Schedules the next Angel in the Survival Campaign (or the 20-Minecraft-Day Final Preparation countdown!)
+ */
+export function scheduleNextCampaignAngel(defeatedAngelId, currentTick = 0, rng = Math.random) {
+  const ws = getWorldState();
+  const idx = CAMPAIGN_ANGEL_SCHEDULE.findIndex(s => s.id === defeatedAngelId);
+  if (idx < 0) return { scheduled: false };
+
+  // Special Post-Angel 1 Unlock: Secret Terminal Dogma Entrance + Glass Vial -> Lilith -> EVA-01 + Dummy System!
+  if (defeatedAngelId === "sachiel") {
+    broadcastRadioTransmission(
+      "ritsuko",
+      "Ritsuko Akagi",
+      "Angel 1 neutralized! Search Central Dogma's west bulkhead for the §dSecret Entrance to Terminal Dogma§f — craft a §eGlass Vial (Empty Sample Vial)§f, collect §cLilith's Sample§f to unlock §dEVA-01§f, and train on the §bDummy System Drones (+10% Sync)§f!",
+      "§b"
+    );
+  }
+
+  // Special Volcano Victory Reward: Unlock NERV Positron Sniper Rifle & Pallet Rifle!
+  if (defeatedAngelId === "gaghiel") {
+    ws.campaignSchedule.firearmsUnlocked = true;
+    ws.campaignSchedule.volcanoMissionActive = false;
+    ws.campaignSchedule.volcanoEvaId = null;
+    if (!ws.unlockedResearch.includes("positron_optics")) ws.unlockedResearch.push("positron_optics");
+    broadcastRadioTransmission(
+      "misato",
+      "Misato Katsuragi",
+      "§a[ARMORY UNLOCKED] §fVolcano Leviathan eliminated! NERV Heavy Firearms — §ePositron Sniper Rifle§f & §ePallet Rifle§f — are now unlocked for crafting and combat!",
+      "§a"
+    );
+  }
+
+  const nextIdx = idx + 1;
+  if (nextIdx >= CAMPAIGN_ANGEL_SCHEDULE.length) {
+    // All 9 pre-finale Angels defeated -> Start the 20-Minecraft-Day Final Preparation Window!
+    const prepDays = 20;
+    ws.campaignSchedule.active = true;
+    ws.campaignSchedule.stageIndex = nextIdx;
+    ws.campaignSchedule.nextAngelId = "mp_eva_s2_assault";
+    ws.campaignSchedule.final20DayPrepActive = true;
+    ws.campaignSchedule.final20DayDueTick = currentTick + prepDays * TICKS_PER_CAMPAIGN_DAY;
+    ws.campaignSchedule.nextAngelDueTick = ws.campaignSchedule.final20DayDueTick;
+    ws.campaignSchedule.daysRemaining = prepDays;
+    ws.act = Math.max(ws.act, 3);
+    saveWorldState(ws);
+    broadcastRadioTransmission(
+      "misato",
+      "Misato Katsuragi",
+      "§4[FINAL 20-DAY PREPARATION] §fAll Angels fallen — SEELE's Mass-Production S2 EVAs are mobilizing! You have §e20 Minecraft Days§f to gather intel, train on Dummy Systems, craft armor & replacement limbs, and ready EVA-00, EVA-01 & EVA-02!",
+      "§4"
+    );
+    return { scheduled: true, final20DayPrep: true, days: prepDays, nextAngelId: "mp_eva_s2_assault" };
+  }
+
+  const next = CAMPAIGN_ANGEL_SCHEDULE[nextIdx];
+  const span = Math.max(0, next.maxDays - next.minDays);
+  const chosenDays = next.minDays + (span > 0 ? Math.floor(rng() * (span + 1)) : 0);
+  ws.campaignSchedule.active = true;
+  ws.campaignSchedule.stageIndex = nextIdx;
+  ws.campaignSchedule.nextAngelId = next.id;
+  ws.campaignSchedule.nextAngelDueTick = currentTick + chosenDays * TICKS_PER_CAMPAIGN_DAY;
+  ws.campaignSchedule.daysRemaining = chosenDays;
+  ws.campaignSchedule.volcanoRadarAnnounced = false;
+  saveWorldState(ws);
+
+  broadcastRadioTransmission(
+    "makoto",
+    "Makoto Hyuga",
+    next.volcano
+      ? `§6[5-DAY REST PERIOD] §fMAGI forecasts §e${chosenDays} Minecraft Days§f of calm before seismic anomalies begin near Mt. Hakone Volcano. Repair EVAs and practice with Dummy Systems!`
+      : `§e[CAMPAIGN COUNTDOWN] §fNext Pattern Blue (§c${next.label}§f) projected in §e${chosenDays} Minecraft Days§f. Repair limbs, craft gear, and boost Sync Rate (+10%/session)!`,
+    "§e"
+  );
+  return { scheduled: true, nextAngelId: next.id, days: chosenDays, volcano: next.volcano };
+}
+
+/**
+ * Per-second campaign calendar ticker — updates days remaining, announces Volcano Radar Alert,
+ * spawns due Angels, or launches the 3-S2-MP-EVA Grand Finale after the 20-day prep window!
+ */
+export function tickCampaignScheduleSecond(dimension, currentTick = 0, callbacks = {}) {
+  const ws = getWorldState();
+  const sched = ws.campaignSchedule;
+  if (!sched || !sched.active || !sched.nextAngelId || ws.campaignCompleted) {
+    return { active: false };
+  }
+
+  const remainingTicks = Math.max(0, (sched.nextAngelDueTick || 0) - currentTick);
+  const daysLeft = Math.ceil(remainingTicks / TICKS_PER_CAMPAIGN_DAY);
+  if (daysLeft !== sched.daysRemaining) {
+    sched.daysRemaining = daysLeft;
+    saveWorldState(ws);
+  }
+
+  if (remainingTicks > 0) {
+    return { active: true, nextAngelId: sched.nextAngelId, daysRemaining: daysLeft };
+  }
+
+  const dueId = sched.nextAngelId;
+  sched.active = false;
+  saveWorldState(ws);
+
+  if (dueId === "gaghiel" && !sched.volcanoRadarAnnounced) {
+    sched.volcanoRadarAnnounced = true;
+    saveWorldState(ws);
+    broadcastRadioTransmission(
+      "maya",
+      "Maya Ibuki",
+      "§6[VOLCANO RADAR ALERT!] §fPattern Blue detected deep inside §cMt. Hakone Volcano§f — a whale-like Angel is maturing in the magma! §eOnly 1 EVA (EVA-01 or EVA-02)§f wearing the §6Volcano Prog Suit§f may descend!",
+      "§6"
+    );
+  }
+
+  if (dueId === "mp_eva_s2_assault") {
+    sched.final20DayPrepActive = false;
+    saveWorldState(ws);
+    if (typeof callbacks.onLaunchFinale === "function") {
+      callbacks.onLaunchFinale(dimension, currentTick);
+    }
+    return { active: false, launchedFinale: true };
+  }
+
+  if (typeof callbacks.onSpawnAngel === "function") {
+    const loc = (dueId === "gaghiel" && ws.volcanoOrigin) ? ws.volcanoOrigin : (ws.hqOrigin || { x: 2400, y: 70, z: 2400 });
+    callbacks.onSpawnAngel(dueId, dimension, loc);
+  }
+  return { active: false, spawnedAngelId: dueId };
 }
 
 /**
@@ -143,15 +308,17 @@ export function onSeeleHelicopterEscaped() {
  * Lilith Sample Collection via Empty Sample Vial (never a mineable ore!)
  * Supports configurable custom route hook + multiplayer softlock fallback.
  */
-export function collectLilithSample(player, currentTick = 0) {
+export function collectLilithSample(player, currentTick = 0, options = {}) {
   const ws = getWorldState();
   const route = SPEC.lilithRoute;
   const defaultOk = ws.angelsDefeated.length >= route.default_route.required_angels_defeated
     && ws.unlockedResearch.includes(route.default_route.required_research);
   const customOk = ws.lilithCustomRouteUnlocked;
+  // Survival Secret Terminal Dogma Route: unlocked once Angel 1 (Sachiel) is defeated and player uses a Glass Vial on Lilith!
+  const secretVialOk = Boolean(options?.viaGlassVial) && ws.angelsDefeated.length >= 1;
 
-  if (!defaultOk && !customOk) {
-    player.sendMessage("§c[TERMINAL DOGMA SEALED] §fDefeat 2 Angels and complete Level 4 Clearance research at MAGI (or unlock custom Lilith route).");
+  if (!defaultOk && !customOk && !secretVialOk) {
+    player.sendMessage("§c[TERMINAL DOGMA SEALED] §fDefeat Angel 1 (Sachiel) and bring a crafted Glass Vial (Empty Sample Vial) through the Secret Terminal Dogma Entrance — or unlock Level 4 Clearance at MAGI!");
     return { ok: false, reason: "locked" };
   }
 

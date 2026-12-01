@@ -11,7 +11,8 @@ import { world, __mock, MockDimension } from "@minecraft/server";
 import { __uiMock } from "@minecraft/server-ui";
 import {
   isVanillaHostileMob,
-  enforceHostileMobSuppression
+  enforceHostileMobSuppression,
+  useEmptyVialOnSampleTarget
 } from "../bedrock/behavior_pack/scripts/main.js";
 import {
   getWorldState,
@@ -53,7 +54,9 @@ import {
   toggleEvaCameraMode,
   countPlayerMaterials,
   startEvaManufacturing,
-  tickEvaAssemblyJobsSecond
+  tickEvaAssemblyJobsSecond,
+  trainWithDummySystem,
+  deployVolcanoMissionEva
 } from "../bedrock/behavior_pack/scripts/systems/evaSystem.js";
 import {
   spawnAngelEncounter,
@@ -95,7 +98,10 @@ import {
   onSeeleHelicopterEscaped,
   openMagiTerminalMenu,
   getCurrentStoryMission,
-  openStoryCampaignDialog
+  openStoryCampaignDialog,
+  CAMPAIGN_ANGEL_SCHEDULE,
+  scheduleNextCampaignAngel,
+  tickCampaignScheduleSecond
 } from "../bedrock/behavior_pack/scripts/systems/storySystem.js";
 import {
   enqueueCityDestruction,
@@ -122,7 +128,15 @@ import {
   evaluateAllPlayersEnding,
   startNewGamePlus,
   promptNextLclQuestionUI,
-  openInWorldClassifiedArchive
+  openInWorldClassifiedArchive,
+  FINAL_TITLE_CARDS,
+  startSeeleMpEvaFinale,
+  triggerEva02ImpaleRedLcl,
+  triggerEva00OverloadSacrifice,
+  launchEva01AndSkyAscension,
+  startSynchronizedBlackoutAndQuestions,
+  resolvePersonalPilotEnding,
+  presentFinalTitleCardAndFinishCampaign
 } from "../bedrock/behavior_pack/scripts/systems/lclRealmSystem.js";
 import {
   handleDebugCommand,
@@ -1884,6 +1898,235 @@ test("41. Underground Central Dogma Hangar, Pre-Battle City Retraction, Visible 
   assert.equal(eva00.location.y, stand00.y, "EVA-00 must automatically return underground to its Central Dogma stand!");
   assert.equal(getEvaHullHp("eva_unit_00"), endBattleHp, "Exact end-of-battle HP must be preserved on the Central Dogma stand!");
   assert.equal(getWorldState().evaSeveredLimbs.eva_unit_00.rightLeg, true, "Severed 3D right leg must remain missing on the stand until replaced!");
+});
+
+test("42. Act 0 Antarctica Far Away -> Auto-Filling Empty Glass Vial on Adam's Egg -> Full-Screen Act 1 -> Distant Tokyo-2 & Underground Central Dogma Spawn w/ All 6 NPCs", () => {
+  const { dim, players } = setupFreshWorld(2);
+  const [p1, p2] = players;
+  p1.location = { x: 0, y: 70, z: 0 };
+  p2.location = { x: 4, y: 70, z: 2 };
+
+  // Start Act 0 at Antarctica -> ONLY Antarctica Dome exists (Tokyo-2 not yet built)
+  startAntarcticaPrologue(dim, p1.location);
+  let g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 400) { tickStructureBuildQueue(); g++; }
+  assert.equal(getWorldState().structuresBuilt.antarctica, true);
+  assert.equal(getWorldState().structuresBuilt.tokyo2, false, "Tokyo-2 must NOT build next to Antarctica in Act 0!");
+
+  // Give player an Empty Sample Vial and press Interact/Use on Adam's Egg -> auto-fills vial & triggers Act 1!
+  const inv = p1.getComponent("minecraft:inventory").container;
+  inv.addItem({ typeId: "ngtimpact:empty_sample_vial", amount: 1 });
+  const egg = dim.getEntities().find(e => e.typeId === "ngtimpact:adam_egg");
+  assert.ok(egg, "Adam's Egg must exist in Antarctica Dome!");
+
+  const vialRes = useEmptyVialOnSampleTarget(p1, egg, 100);
+  assert.equal(vialRes.ok, true, "Empty Glass Vial MUST work reliably on Adam's Egg!");
+  assert.equal(vialRes.sample, "ngtimpact:adam_sample");
+  assert.equal(vialRes.actTransitioned, true);
+
+  // Drain Tokyo-2 build queue
+  g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 800) { tickStructureBuildQueue(); g++; }
+
+  const ws = getWorldState();
+  assert.equal(ws.act, 1);
+  // Verify Tokyo-2 & Central Dogma are FAR, FAR AWAY (>2000 blocks!) from Antarctica
+  const dx = (ws.tokyo2Origin?.x ?? 0) - (ws.antarcticaOrigin?.x ?? 0);
+  const dz = (ws.tokyo2Origin?.z ?? 0) - (ws.antarcticaOrigin?.z ?? 0);
+  const dist = Math.hypot(dx, dz);
+  assert.ok(dist >= 2000, `Tokyo-2 must be far, far away from Antarctica! Got dist=${dist.toFixed(1)}`);
+
+  // Verify ALL players were teleported directly inside Underground Central Dogma beneath Tokyo-2
+  assert.ok(ws.centralDogmaOrigin, "Underground Central Dogma origin must exist!");
+  assert.equal(p1.location.x, ws.centralDogmaOrigin.x, "Player 1 must teleport into Underground Central Dogma!");
+  assert.equal(p1.location.y, ws.centralDogmaOrigin.y, "Player 1 must spawn underground in Central Dogma!");
+  assert.equal(p2.location.x, ws.centralDogmaOrigin.x, "Player 2 must teleport into Underground Central Dogma!");
+
+  // Verify ALL 6 NERV NPCs + Dummy Training Drones + Lilith spawned cleanly!
+  const allEnts = dim.getEntities();
+  for (const npcId of ["npc_misato", "npc_ritsuko", "npc_maya", "npc_makoto", "npc_shigeru", "npc_kaworu"]) {
+    assert.ok(allEnts.some(e => e.typeId === `ngtimpact:${npcId}`), `Missing ${npcId} in Underground Central Dogma!`);
+  }
+  assert.ok(allEnts.some(e => e.typeId === "ngtimpact:training_drone"), "Dummy System Training Drones must spawn in Central Dogma!");
+  assert.ok(ws.secretTerminalDogmaOrigin, "Secret Terminal Dogma Entrance must exist!");
+});
+
+test("43. EVA-00 Assembly -> Auto 10-Day Countdown to Angel 1 + Dummy System Training (+10% Sync) + Secret Terminal Dogma Glass Vial -> Lilith -> EVA-01", () => {
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 }, { survivalMode: false });
+  let g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 800) { tickStructureBuildQueue(); g++; }
+
+  // Queue & complete EVA-00 manufacturing -> automatically starts 10-Minecraft-Day countdown to Angel 1 (Sachiel)!
+  const ws0 = getWorldState();
+  ws0.evaAssemblyJobs = {
+    eva_unit_00: { designation: "EVA-00", remainingSec: 1, totalSec: 30, bayPos: ws0.evaBayOrigin }
+  };
+  saveWorldState(ws0);
+  const finished = tickEvaAssemblyJobsSecond(dim, 1000);
+  assert.deepEqual(finished, ["eva_unit_00"]);
+
+  const ws1 = getWorldState();
+  assert.equal(ws1.campaignSchedule.active, true, "Finishing EVA-00 must start the 10-MC-day Angel 1 countdown!");
+  assert.equal(ws1.campaignSchedule.nextAngelId, "sachiel");
+  assert.equal(ws1.campaignSchedule.daysRemaining, 10);
+  assert.equal(ws1.campaignSchedule.nextAngelDueTick, 1000 + 10 * TICKS_PER_CAMPAIGN_DAY);
+
+  // Dummy System Training Drone increases Sync Rate by +10% per session!
+  const beforeSync = getPilotState(p).syncRate;
+  const t1 = trainWithDummySystem(p, 1100);
+  assert.equal(t1.ok, true);
+  assert.equal(t1.after, Math.min(100, beforeSync + 10), "Dummy System training must add +10% Sync Rate!");
+  const t2 = trainWithDummySystem(p, 1200);
+  assert.equal(t2.after, Math.min(100, t1.after + 10));
+
+  // Defeat Angel 1 -> craft Empty Glass Vial -> use on Lilith inside Secret Terminal Dogma -> collects Lilith Sample & unlocks EVA-01!
+  ws1.angelsDefeated.push("sachiel");
+  saveWorldState(ws1);
+  const inv = p.getComponent("minecraft:inventory").container;
+  inv.addItem({ typeId: "ngtimpact:empty_sample_vial", amount: 1 });
+  const lilith = dim.getEntities().find(e => e.typeId === "ngtimpact:lilith");
+  assert.ok(lilith, "Lilith must exist in Terminal Dogma!");
+  const lilRes = useEmptyVialOnSampleTarget(p, lilith, 1300);
+  assert.equal(lilRes.ok, true, "Crafted Glass Vial on Lilith after Angel 1 must succeed!");
+  assert.equal(lilRes.sample, "ngtimpact:lilith_sample");
+  assert.equal(getPilotState(p).isLilithPilot, true, "Player bonded as EVA-01 Lilith Pilot!");
+});
+
+test("44. Exact Survival Angel Day Calendar, Strict 1-EVA Volcano Prog Suit Mission -> NERV Firearms Unlock, & 20-Day Final Preparation", () => {
+  const { dim, players } = setupFreshWorld(2);
+  const [p1, p2] = players;
+  buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 }, { survivalMode: false });
+  let g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 800) { tickStructureBuildQueue(); g++; }
+
+  const ws0 = getWorldState();
+  ws0.evaAssembled.eva_unit_01 = true;
+  ws0.evaAssembled.eva_unit_02 = true;
+  saveWorldState(ws0);
+
+  // Angel 1 -> Angel 2 (Shamshel) in random 10..13 Minecraft days
+  const s2Min = scheduleNextCampaignAngel("sachiel", 10000, () => 0.0);
+  assert.equal(s2Min.nextAngelId, "shamshel");
+  assert.equal(s2Min.days, 10);
+  const s2Max = scheduleNextCampaignAngel("sachiel", 10000, () => 0.99);
+  assert.equal(s2Max.nextAngelId, "shamshel");
+  assert.equal(s2Max.days, 13);
+
+  // Angel 2 -> Angel 3 (Ramiel) in 10 MC days
+  const s3 = scheduleNextCampaignAngel("shamshel", 20000);
+  assert.equal(s3.nextAngelId, "ramiel");
+  assert.equal(s3.days, 10);
+
+  // Angel 3 -> 5 MC days rest -> Volcano Whale Monster (Gaghiel)
+  const s4 = scheduleNextCampaignAngel("ramiel", 30000);
+  assert.equal(s4.nextAngelId, "gaghiel");
+  assert.equal(s4.days, 5);
+  assert.equal(s4.volcano, true);
+
+  // Advance clock past 5 MC days -> Volcano Radar Alert fires & spawns Volcano mission
+  let spawnedVolcano = null;
+  tickCampaignScheduleSecond(dim, 30000 + 5 * TICKS_PER_CAMPAIGN_DAY, {
+    onSpawnAngel: (id) => { spawnedVolcano = id; }
+  });
+  assert.equal(spawnedVolcano, "gaghiel");
+  assert.equal(getWorldState().campaignSchedule.volcanoRadarAnnounced, true);
+
+  // Strict 1-EVA Volcano Prog Suit rule: EVA-00 rejected, EVA-01 accepted, 2nd EVA (EVA-02) BLOCKED!
+  assert.equal(deployVolcanoMissionEva(p1, "eva_unit_00", 40000).ok, false, "EVA-00 must not enter Volcano mission!");
+  const vOk = deployVolcanoMissionEva(p1, "eva_unit_01", 40000);
+  assert.equal(vOk.ok, true, "EVA-01 with Volcano Prog Suit must enter Volcano!");
+  assert.equal(getPilotState(p1).volcanoProgSuitEquipped, true);
+  const vBlocked = deployVolcanoMissionEva(p2, "eva_unit_02", 40020);
+  assert.equal(vBlocked.ok, false, "Second EVA must be BLOCKED — strictly 1 EVA inside Volcano!");
+  assert.equal(vBlocked.reason, "volcano_single_eva_limit");
+
+  // Defeating Volcano Leviathan unlocks NERV Firearms (Positron & Pallet Rifles) + schedules 10-MC-day gaps for remaining Angels!
+  const s5 = scheduleNextCampaignAngel("gaghiel", 50000);
+  assert.equal(getWorldState().campaignSchedule.firearmsUnlocked, true, "Volcano victory must unlock NERV Firearms!");
+  assert.equal(s5.nextAngelId, "israfel");
+  assert.equal(s5.days, 10);
+
+  // Verify 10-day gaps through Matarael, Sahaquiel, Bardiel, Kaworu -> 20-Day Final Prep!
+  assert.equal(scheduleNextCampaignAngel("israfel", 60000).nextAngelId, "matarael");
+  assert.equal(scheduleNextCampaignAngel("matarael", 70000).nextAngelId, "sahaquiel");
+  assert.equal(scheduleNextCampaignAngel("sahaquiel", 80000).nextAngelId, "bardiel");
+  assert.equal(scheduleNextCampaignAngel("bardiel", 90000).nextAngelId, "sandalphon");
+
+  const finalPrep = scheduleNextCampaignAngel("sandalphon", 100000);
+  assert.equal(finalPrep.final20DayPrep, true, "After all Angels fall, 20-MC-Day Final Preparation must start!");
+  assert.equal(finalPrep.days, 20);
+  assert.equal(finalPrep.nextAngelId, "mp_eva_s2_assault");
+  assert.equal(getWorldState().campaignSchedule.final20DayPrepActive, true);
+});
+
+test("45. 3-S2-MP-EVA Cinematic Finale (Red LCL Realm, EVA-00 Overload, +150-Block Sky Lift, Independent Per-Pilot Custom Endings & 3 Universal Japanese+English Final Cards)", () => {
+  const { dim, players } = setupFreshWorld(3);
+  const [p00, p01, p02] = players;
+  boardEva(p00, "eva_unit_00");
+  boardEva(p01, "eva_unit_01");
+  boardEva(p02, "eva_unit_02");
+  p01.location = { x: 2400, y: 70, z: 2400 };
+
+  // Stage 1: EVA-00 & EVA-02 launch first against ONLY 1 S2 MP-EVA; EVA-01 on 5-minute (6000 tick) timer
+  const st1 = startSeeleMpEvaFinale(dim, 200000);
+  assert.equal(st1.stage, 1);
+  assert.equal(st1.mpEvasSpawned, 1, "Only 1 S2 MP-EVA must arrive initially!");
+  assert.equal(st1.eva01DelayTicks, 6000, "EVA-01 must be delayed by 5 minutes (6000 ticks)!");
+
+  // Stage 2: S2 MP-EVA #1 impales EVA-02 -> EVA-02 pilot immobilized inside Red LCL Liquid Realm!
+  const st2 = triggerEva02ImpaleRedLcl(dim, 201800);
+  assert.equal(st2.stage, 2);
+  assert.equal(getPilotState(p02).inRedLclRealm, true, "EVA-02 pilot must enter Red LCL Liquid Realm!");
+  assert.equal(getPilotState(p01).inRedLclRealm, false);
+
+  // Stage 3: EVA-00 heroic A.T. Field Core-Overload Sacrifice -> EVA-00 pilot enters Red LCL Realm!
+  const st3 = triggerEva00OverloadSacrifice(dim, 203600);
+  assert.equal(st3.stage, 3);
+  assert.equal(getPilotState(p00).inRedLclRealm, true, "EVA-00 pilot must enter Red LCL Liquid Realm after Core-Overload Sacrifice!");
+
+  // Stage 4: +5 min -> EVA-01 emerges + 2 MORE S2 MP-EVAs arrive (3 total) -> lift EVA-01 + pilot +150 blocks into sky!
+  const yBefore = p01.location.y;
+  const st4 = launchEva01AndSkyAscension(dim, 206000);
+  assert.equal(st4.stage, 4);
+  assert.equal(st4.mpEvasSpawned, 3, "All 3 S2 MP-EVAs must now be present!");
+  assert.equal(st4.liftBlocks, 150);
+  assert.equal(p01.location.y, yBefore + 150, "EVA-01 pilot must be lifted +150 blocks into the sky!");
+
+  // Stage 5: Synchronized 3-second (60-tick) blackout for ALL 3 pilots -> soft song -> 5 independent questions each!
+  const st5 = startSynchronizedBlackoutAndQuestions(206100);
+  assert.equal(st5.stage, 5);
+  assert.equal(st5.blackoutTicks, 60);
+  assert.equal(getPilotState(p00).inRedLclRealm, false, "Red LCL fog cleared on synchronized blackout!");
+  assert.equal(getPilotState(p02).inRedLclRealm, false);
+
+  // Pilot 1 (EVA-01) answers high affirmation (choice 0 -> True Dawn)
+  // Pilot 2 (EVA-02) answers low affirmation (choice 2 -> Third Impact)
+  // Pilot 0 (EVA-00) answers balanced (choice 1 -> LCL Sea / Instrumentality or True Dawn)
+  for (let i = 0; i < 5; i++) {
+    submitLclAnswer(p01, i, 0, 206200 + i * 20);
+    submitLclAnswer(p02, i, 2, 206200 + i * 20);
+    submitLclAnswer(p00, i, 1, 206200 + i * 20);
+  }
+
+  const end01 = resolvePersonalPilotEnding(p01, 206400);
+  const end02 = resolvePersonalPilotEnding(p02, 206400);
+  const end00 = resolvePersonalPilotEnding(p00, 206400);
+  assert.equal(end01.personalEnding, "true_end", "EVA-01 pilot must receive THEIR OWN True End unaffected by EVA-02!");
+  assert.equal(end02.personalEnding, "third_impact", "EVA-02 pilot must receive THEIR OWN Third Impact ending unaffected by EVA-01!");
+  assert.ok(["true_end", "instrumentality", "third_impact"].includes(end00.personalEnding));
+
+  // Stage 6: Verify all 3 iconic Japanese + English Universal Final Title Cards & campaign completion!
+  assert.equal(FINAL_TITLE_CARDS.nerv_motto.jp, "神は天に在り、全て世は事も無し");
+  assert.equal(FINAL_TITLE_CARDS.ep26_congratulations.jp, "そして、全ての子供達に おめでとう");
+  assert.equal(FINAL_TITLE_CARDS.yui_farewell.jp, "太陽と月と地球がある限り、大丈夫。");
+
+  const finalRes = evaluateAllPlayersEnding(206500);
+  assert.equal(finalRes.campaignCompleted, true, "Campaign must finish cleanly after Universal Final Title Card!");
+  assert.ok(finalRes.finalCard && finalRes.finalCard.jp && finalRes.finalCard.en);
+  assert.equal(getWorldState().campaignCompleted, true);
+  assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/fogs/lcl_red_liquid_fog.json")), "Red LCL Liquid fog JSON must exist!");
 });
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

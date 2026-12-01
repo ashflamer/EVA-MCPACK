@@ -46,6 +46,18 @@
       },
       "minecraft:behavior.float": {
         "priority": 0
+      },
+      "minecraft:nameable": {
+        "always_show": true,
+        "allow_name_tag_renaming": false
+      },
+      "minecraft:interact": {
+        "interactions": [
+          {
+            "interact_text": "Train Dummy System (+10% Sync)",
+            "swing": true
+          }
+        ]
       }
     }
   }
