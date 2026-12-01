@@ -535,7 +535,7 @@ def main():
         bp_events = {}
         if rideable:
             comps["minecraft:damage_sensor"] = {
-                "triggers": [{"cause": "all", "deals_damage": False}]
+                "triggers": [{"cause": "all", "deals_damage": "no"}]
             }
             comps["minecraft:variant"] = {"value": 0}
             comps["minecraft:mark_variant"] = {"value": 1}
