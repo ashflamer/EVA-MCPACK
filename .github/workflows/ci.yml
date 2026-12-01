@@ -63,6 +63,7 @@ jobs:
             -e EULA=TRUE \
             -e VERSION=LATEST \
             -e LEVEL_NAME=third_impact_live \
+            -e LEVEL_SEED=20260001 \
             -e LEVEL_TYPE=DEFAULT \
             -e GAMEMODE=creative \
             -e ALLOW_CHEATS=true \
@@ -156,7 +157,11 @@ jobs:
             "fill -6 124 -6 6 128 6 minecraft:glass [] outline" \
             "fill -12 121 -12 12 121 12 ngtimpact:scorched_earth" \
             "weather clear 600" \
-            "fill -12 58 -12 12 95 12 minecraft:gold_block [] replace ngtimpact:scorched_earth" \
+            "fill -12 58 -12 12 110 12 minecraft:gold_block [] replace ngtimpact:scorched_earth" \
+            "event entity @e[type=ngtimpact:eva_unit_01] ngtimpact:wear_3" \
+            "event entity @e[type=ngtimpact:eva_unit_01] ngtimpact:parts_3" \
+            "event entity @e[type=ngtimpact:eva_unit_01] ngtimpact:pose_1" \
+            "event entity @e[type=ngtimpact:eva_unit_01] ngtimpact:pose_2" \
             "help ngtimpact:menu" \
             "help ngtimpact:config"
           do
