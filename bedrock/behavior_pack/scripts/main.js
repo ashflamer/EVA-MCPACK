@@ -19,7 +19,7 @@ import {
   savePilotState
 } from "./systems/stateManager.js";
 import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber, buildNervHqAndTokyo2, streamEvangelionWorldSector } from "./systems/worldBuilder.js";
-import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, syncMountedEvaPilot, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, runLclSyncCalibration } from "./systems/evaSystem.js";
+import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, syncMountedEvaPilot, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration } from "./systems/evaSystem.js";
 import { damageActiveAngel, getActiveEncounter, ensureActiveEncounterForNearbyAngels, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
@@ -266,6 +266,8 @@ export function initializeThirdImpactPack() {
         const ps = getPilotState(player);
         const targetEva = ps.pilotingEvaId || (ps.isLilithPilot ? "eva_unit_01" : "eva_unit_00");
         repairEvaSubsystems(player, targetEva, 35, "eva_repair_kit", tickCounter);
+      } else if (itemId === "ngtimpact:eva_replacement_arm" || itemId === "ngtimpact:eva_replacement_leg") {
+        reattachEvaLimb(player, itemId, null, tickCounter);
       } else if (DIRECT_WEAPONS.has(itemId)) {
         const res = handleDirectWeaponUse(player, itemId, tickCounter);
         if (res && res.triggerInstrumentality) {
@@ -344,7 +346,16 @@ export function initializeThirdImpactPack() {
           tryTriggerMonologue("after_terminal_dogma");
         }
       } else if (tid.startsWith("ngtimpact:eva_unit_")) {
-        const boarded = boardEva(player, tid.replace("ngtimpact:", ""), { fromMountedEntity: true, allowTeammateShare: true });
+        const evaId = tid.replace("ngtimpact:", "");
+        try {
+          const eq = player.getComponent && player.getComponent("minecraft:equippable");
+          const held = eq && typeof eq.getEquipment === "function" ? eq.getEquipment("Mainhand") : null;
+          if (held && (held.typeId === "ngtimpact:eva_replacement_arm" || held.typeId === "ngtimpact:eva_replacement_leg")) {
+            reattachEvaLimb(player, held.typeId, evaId, tickCounter);
+            return;
+          }
+        } catch {}
+        const boarded = boardEva(player, evaId, { fromMountedEntity: true, allowTeammateShare: true });
         if (boarded.ok) grantEvaHotbarControls(player);
       } else if (tid.startsWith("ngtimpact:npc_")) {
         interactWithNpc(player, tid.replace("ngtimpact:npc_", ""));

@@ -1,0 +1,184 @@
+{
+  "namespace": "eva_hud",
+  "eva_visor_root": {
+    "type": "panel",
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "layer": 1,
+    "controls": [
+      {
+        "visor_glass@eva_hud.visor_glass_image": {}
+      },
+      {
+        "target_crosshair@eva_hud.weapon_crosshair_image": {}
+      },
+      {
+        "top_left_vitals@eva_hud.top_left_vitals_panel": {}
+      },
+      {
+        "top_right_timer@eva_hud.top_right_timer_panel": {}
+      },
+      {
+        "detach_badge@eva_hud.detach_cord_hud_badge": {}
+      }
+    ],
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a7e\u00a7v\u00a7a') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "visor_glass_image": {
+    "type": "image",
+    "texture": "textures/ui/eva_visor_frame",
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "alpha": 0.78,
+    "layer": 1
+  },
+  "weapon_crosshair_image": {
+    "type": "image",
+    "texture": "textures/ui/eva_crosshair",
+    "size": [
+      44,
+      44
+    ],
+    "anchor_from": "center",
+    "anchor_to": "center",
+    "alpha": 0.88,
+    "layer": 2
+  },
+  "top_left_vitals_panel": {
+    "type": "image",
+    "texture": "textures/ui/eva_hud_panel_bg",
+    "size": [
+      150,
+      56
+    ],
+    "offset": [
+      10,
+      10
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.88,
+    "layer": 3,
+    "controls": [
+      {
+        "vitals_label": {
+          "type": "label",
+          "size": [
+            "100% - 8px",
+            "100% - 6px"
+          ],
+          "offset": [
+            4,
+            3
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "font_scale_factor": 0.72,
+          "shadow": true,
+          "color": [
+            0.85,
+            0.96,
+            1.0
+          ],
+          "text": "\u00a7bENTRY PLUG 360\u00b0 VISOR\n\u00a7a\u2588 \u00a7fVERTICAL EVA HP (1000)\n\u00a77CORE: \u00a7c-60 \u00a78| \u00a77LIMB: \u00a7e-40"
+        }
+      }
+    ]
+  },
+  "top_right_timer_panel": {
+    "type": "image",
+    "texture": "textures/ui/eva_hud_panel_bg",
+    "size": [
+      140,
+      38
+    ],
+    "offset": [
+      -10,
+      10
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.88,
+    "layer": 3,
+    "controls": [
+      {
+        "timer_label": {
+          "type": "label",
+          "size": [
+            "100% - 8px",
+            "100% - 6px"
+          ],
+          "offset": [
+            4,
+            4
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "font_scale_factor": 0.72,
+          "shadow": true,
+          "color": [
+            1.0,
+            0.72,
+            0.22
+          ],
+          "text": "\u00a76BATTERY TIMER \u00a7f05:00 MAX\n\u00a77GROUND CORD RECONNECT"
+        }
+      }
+    ]
+  },
+  "detach_cord_hud_badge": {
+    "type": "image",
+    "texture": "textures/ui/eva_hud_panel_bg",
+    "size": [
+      148,
+      24
+    ],
+    "offset": [
+      -10,
+      -44
+    ],
+    "anchor_from": "bottom_right",
+    "anchor_to": "bottom_right",
+    "alpha": 0.9,
+    "layer": 3,
+    "controls": [
+      {
+        "detach_label": {
+          "type": "label",
+          "size": [
+            "100% - 6px",
+            "100% - 4px"
+          ],
+          "offset": [
+            3,
+            4
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "font_scale_factor": 0.72,
+          "shadow": true,
+          "color": [
+            1.0,
+            0.45,
+            0.25
+          ],
+          "text": "\u00a7c[\u26a1 DETACH UMBILICAL CORD]"
+        }
+      }
+    ]
+  }
+}

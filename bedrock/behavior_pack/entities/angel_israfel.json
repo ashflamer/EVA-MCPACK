@@ -14,10 +14,6 @@
           "israfel"
         ]
       },
-      "minecraft:health": {
-        "value": 1100,
-        "max": 1100
-      },
       "minecraft:collision_box": {
         "width": 1.84,
         "height": 4.68
@@ -34,6 +30,10 @@
       },
       "minecraft:knockback_resistance": {
         "value": 1.0
+      },
+      "minecraft:health": {
+        "value": 1100,
+        "max": 1100
       },
       "minecraft:persistent": {},
       "minecraft:follow_range": {

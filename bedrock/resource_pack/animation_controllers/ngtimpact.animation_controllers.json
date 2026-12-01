@@ -11,7 +11,10 @@
           ],
           "transitions": [
             {
-              "berserk": "query.health < (query.max_health * 0.25)"
+              "shutdown": "query.skin_id == 2"
+            },
+            {
+              "berserk": "query.skin_id == 1"
             },
             {
               "attack": "variable.attack_time > 0.0"
@@ -28,7 +31,10 @@
           ],
           "transitions": [
             {
-              "berserk": "query.health < (query.max_health * 0.25)"
+              "shutdown": "query.skin_id == 2"
+            },
+            {
+              "berserk": "query.skin_id == 1"
             },
             {
               "attack": "variable.attack_time > 0.0"
@@ -57,7 +63,21 @@
           ],
           "transitions": [
             {
-              "idle": "query.health >= (query.max_health * 0.28)"
+              "idle": "query.skin_id != 1"
+            }
+          ]
+        },
+        "shutdown": {
+          "blend_transition": 0.3,
+          "animations": [
+            "shutdown"
+          ],
+          "transitions": [
+            {
+              "berserk": "query.skin_id == 1"
+            },
+            {
+              "idle": "query.skin_id == 0"
             }
           ]
         }

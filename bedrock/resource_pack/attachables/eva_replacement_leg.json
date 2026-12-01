@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:attachable": {
+    "description": {
+      "identifier": "ngtimpact:eva_replacement_leg",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/weapon_eva_replacement_leg"
+      },
+      "geometry": {
+        "default": "geometry.ngtimpact.weapon_eva_replacement_leg"
+      },
+      "render_controllers": [
+        "controller.render.item_default"
+      ]
+    }
+  }
+}

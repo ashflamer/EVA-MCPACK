@@ -21,7 +21,15 @@ import {
 } from "./stateManager.js";
 import { broadcastRadioTransmission, playSpatialAngelCue, playBgmForAll, broadcastSound } from "./audioSystem.js";
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
-import { enqueueCityDestruction, findGroundY } from "./worldBuilder.js";
+import {
+  enqueueCityDestruction,
+  findGroundY,
+  retractCityUnderground,
+  emergeCityToSurface,
+  launchEvaFromCentralDogma,
+  returnEvasToCentralDogmaStands
+} from "./worldBuilder.js";
+import { damageEvaHull } from "./evaSystem.js";
 import {
   ritsukoPreBattleBriefing,
   ritsukoWeaknessDiscovered,
@@ -380,7 +388,7 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
     } catch {}
   }
 
-  // Signature Angel Attack every 4 seconds (80 ticks) — applies FAIR REAL DAMAGE to ALL players & ALL piloted EVAs!
+  // Signature Angel Attack every 4 seconds (80 ticks) — applies exact directional hit-zone damage (-60 Core / -40 Limb) to ALL piloted EVAs!
   let attacked = false;
   if (currentTick > 0 && currentTick % 80 === 0) {
     attacked = true;
@@ -388,7 +396,9 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
       ? "HYPER-POSITRON PARTICLE BEAM"
       : (enc.spec.id === "sachiel" ? "LIGHT-CROSS ENERGY BLAST" : `${enc.spec.name.toUpperCase()} SIGNATURE STRIKE`);
     broadcastSound("ngtimpact.sfx.at_field_deploy", { volume: 0.9, location: enc.location });
-    const baseEvaHit = enc.spec.is_hard_tier ? 48 : 32;
+    const hitZones = ["core", "leftArm", "rightArm", "leftLeg", "rightLeg"];
+    const hitZone = hitZones[Math.floor(currentTick / 80) % hitZones.length];
+    const zoneDmg = hitZone === "core" ? 60 : 40;
 
     for (const p of players) {
       const pLoc = p.location || { x: 0, y: 70, z: 0 };
@@ -396,35 +406,10 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
       if (dist <= (enc.spec.id === "ramiel" ? 64 : 42)) {
         const ps = getPilotState(p);
         if (ps.pilotingEvaId) {
-          // Real fair EVA Hull HP damage across EVERY player's EVA (NO invincible EVA #1!)
-          const evaId = ps.pilotingEvaId;
-          const wsHit = getWorldState();
-          wsHit.evaHullHp = wsHit.evaHullHp || {};
-          const curHull = typeof wsHit.evaHullHp[evaId] === "number" ? wsHit.evaHullHp[evaId] : 400;
-          const dmgHull = ps.atFieldActive ? Math.round(baseEvaHit * 0.5) : baseEvaHit;
-          const nextHull = Math.max(0, curHull - dmgHull);
-          wsHit.evaHullHp[evaId] = nextHull;
-          saveWorldState(wsHit);
-
-          const cond = { ...getEvaCondition(evaId) };
-          cond.structural = Math.max(0, Math.round((nextHull / 400) * 100));
-          saveEvaCondition(evaId, cond);
-
-          const pct = Math.round((nextHull / 400) * 100);
-          p.sendMessage(
-            `§c[${attackLabel}] §f${enc.spec.name} struck §b${evaId.replace("eva_unit_", "EVA-")}§f for §c-${dmgHull} EVA HP§f ` +
-            `${ps.atFieldActive ? "§7(A.T. Field -50%) " : ""}§8| §fHull: §e${nextHull}/400 (${pct}%)`
-          );
-
-          // Fair small pilot shock feedback when A.T. Field is down
-          if (!ps.atFieldActive && typeof p.applyDamage === "function") {
-            try { p.applyDamage(2); } catch {}
-          }
-
-          if (nextHull <= 0) {
-            recordEvaDefeatedInBattle(p, evaId, { structural: 75, legs: 55, arms: 50 }, currentTick);
-            wsHit.evaHullHp[evaId] = 100;
-            saveWorldState(wsHit);
+          // Exact 1000 HP directional hit-zone damage (-40 limb / -60 core), battle wear, 3D limb severing & Lilith EVA-01 Berserk!
+          const hitRes = damageEvaHull(p, ps.pilotingEvaId, zoneDmg, `${enc.spec.name} ${attackLabel}`, currentTick, hitZone);
+          if (hitRes && hitRes.destroyed) {
+            recordEvaDefeatedInBattle(p, ps.pilotingEvaId, { structural: 75, legs: 55, arms: 50 }, currentTick);
           }
         } else {
           p.sendMessage(`§c[${attackLabel}] §f${enc.spec.name} locked onto ${p.name}! §7(Board an EVA for armor protection!)`);
@@ -504,6 +489,15 @@ export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
   saveWorldState(ws);
   syncEncounterToWorldState();
   appendCampaignEvent("encounter_start", `${angelSpec.name} engaged (${activeEncounter.hp}/${maxHp} HP)`, ws.campaignClockTicks);
+
+  // PRE-BATTLE CITY RETRACTION + CENTRAL DOGMA ELEVATOR LAUNCH + PURE-BLACK GROUND UMBILICAL CABLES!
+  retractCityUnderground(dimension);
+  for (const p of onlinePlayers) {
+    const pState = getPilotState(p);
+    if (pState.pilotingEvaId && !pState.launchInProgress) {
+      launchEvaFromCentralDogma(p, pState.pilotingEvaId, dimension);
+    }
+  }
 
   // Spawn entity cleanly snapped to ground (or hover height for flying Angels)
   try {
@@ -786,6 +780,11 @@ export function completeAngelVictory(player, dimension, currentTick = 0) {
   const defeatedId = spec.id;
   activeEncounter = null;
   syncEncounterToWorldState();
+
+  // POST-BATTLE AUTOMATIC RETURN TO CENTRAL DOGMA STANDS (PRESERVING EXACT HP, WEAR & SEVERED 3D LIMBS!) + CITY RE-EMERGENCE!
+  returnEvasToCentralDogmaStands(targetDim);
+  emergeCityToSurface(targetDim);
+
   return { defeated: defeatedId, triggerInstrumentality: false, totalDefeated: ws.angelsDefeated.length };
 }
 

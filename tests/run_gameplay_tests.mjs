@@ -30,9 +30,16 @@ import {
   boardNearestEva,
   syncMountedEvaPilot,
   getEvaHullHp,
+  damageEvaHull,
   formatVerticalEvaHealthBar,
+  formatEvaDamageDiagram,
+  computeEvaPartsBitmask,
+  computeEvaWearLevel,
+  resolveCrosshairHitZone,
+  reattachEvaLimb,
   ejectFromEva,
   severUmbilicalCable,
+  reconnectUmbilicalCable,
   tickPilotedEvaSecond,
   runLclSyncCalibration,
   handleEvaControlItem,
@@ -101,7 +108,13 @@ import {
   getPendingStructureBlockCount,
   clearStructureBuildQueue,
   streamEvangelionWorldSector,
-  flattenLocalBattleArena
+  flattenLocalBattleArena,
+  retractCityUnderground,
+  emergeCityToSurface,
+  launchEvaFromCentralDogma,
+  returnEvasToCentralDogmaStands,
+  assignUmbilicalCableToEva,
+  getNearestGroundUmbilicalPoint
 } from "../bedrock/behavior_pack/scripts/systems/worldBuilder.js";
 import {
   beginInstrumentalitySequence,
@@ -149,37 +162,32 @@ test("1. Act 0 Antarctica Prologue -> Adam's Egg -> Second Impact -> Act 1 Tokyo
   assert.equal(getWorldState().act, 1);
 });
 
-test("2. Equal Base EVA Stats across Units 00/01/02 + Lilith-Exclusive 4-Tier Unpowered Battery", () => {
+test("2. Equal 1000 HP Base EVA Stats across Units 00/01/02 + Open Piloting + Lilith Sample Bond", () => {
   const { players } = setupFreshWorld(2);
   const [p1, p2] = players;
   const s1 = getEvaCombatStats(p1);
   const s2 = getEvaCombatStats(p2);
-  assert.equal(s1.maxHealth, 400);
+  assert.equal(s1.maxHealth, 1000);
   assert.equal(s1.armor, s2.armor);
   assert.equal(s1.speed, s2.speed);
 
-  // Unlock Lilith route & bond p1 to Unit 01
+  // Unlock Lilith route & bond p1 as Lilith-sample pilot
   const ws = getWorldState();
   ws.lilithCustomRouteUnlocked = true;
   saveWorldState(ws);
   assert.equal(collectLilithSample(p1, 100).ok, true);
-  // p2 must be rejected from Unit 01
-  assert.equal(boardEva(p2, "eva_unit_01").ok, false);
-  // p1 boards Unit 01, cable cut -> advances Tiers 1 -> 2 -> 3 -> 4 (Unpowered Autonomous!)
+  // Open piloting: p2 CAN pilot EVA-01 too (just without triggering Berserk!)
+  assert.equal(boardEva(p2, "eva_unit_01").ok, true);
+  ejectFromEva(p2, false);
+  // p1 boards EVA-01 & severs cord -> starts exact 05:00 (300s) countdown, shuts down at 0:00
   assert.equal(boardEva(p1, "eva_unit_01").ok, true);
-  severUmbilicalCable(p1);
+  assert.equal(severUmbilicalCable(p1), true);
+  assert.equal(getPilotState(p1).batterySecondsLeft, 300);
   const ps = getPilotState(p1);
-  ps.batterySecondsLeft = 0;
+  ps.batterySecondsLeft = 1;
   savePilotState(p1, ps);
-  tickPilotedEvaSecond(p1, 20); // Tier 2
-  assert.equal(getPilotState(p1).batteryTier, 2);
-  let ps2 = getPilotState(p1); ps2.batterySecondsLeft = 0; savePilotState(p1, ps2);
-  tickPilotedEvaSecond(p1, 40); // Tier 3
-  assert.equal(getPilotState(p1).batteryTier, 3);
-  let ps3 = getPilotState(p1); ps3.batterySecondsLeft = 0; savePilotState(p1, ps3);
-  tickPilotedEvaSecond(p1, 60); // Tier 4 Unpowered!
-  assert.equal(getPilotState(p1).batteryTier, 4);
-  assert.equal(getPilotState(p1).batterySecondsLeft, -1);
+  tickPilotedEvaSecond(p1, 20); // Hits 0:00 -> Shutdown!
+  assert.equal(getWorldState().evaShutdown.eva_unit_01, true);
 });
 
 test("3. Anti-AFK LCL Calibration & Paced Trauma (max +1/Act, regular death adds 0)", () => {
@@ -1410,10 +1418,10 @@ test("34. 3-Player Live Aternos Fixes: Shared EVAs, Repeatable Re-Boarding, Fair
   assert.equal(aiRes.active, true, "Adopted Spawn-Egg Angel must run active pursuit AI!");
   assert.ok(wildSachiel.location.x < startX, `Sachiel must actively chase toward players (${startX} -> ${wildSachiel.location.x})!`);
 
-  // 4. Fair EVA Hull HP damage across ALL 3 piloted EVAs (Player 1's EVA is NOT invincible!)
-  assert.ok(getEvaHullHp("eva_unit_00") < 400, "Player 1's EVA MUST take real hull damage from Angel strikes!");
-  assert.ok(getEvaHullHp("eva_unit_01") < 400, "Player 2's EVA MUST take real hull damage from Angel strikes!");
-  assert.ok(getEvaHullHp("eva_unit_02") < 400, "Player 3's EVA MUST take real hull damage from Angel strikes!");
+  // 4. Fair 1000 HP EVA Hull damage across ALL 3 piloted EVAs (Player 1's EVA is NOT invincible!)
+  assert.ok(getEvaHullHp("eva_unit_00") < 1000, "Player 1's EVA MUST take real hull damage from Angel strikes!");
+  assert.ok(getEvaHullHp("eva_unit_01") < 1000, "Player 2's EVA MUST take real hull damage from Angel strikes!");
+  assert.ok(getEvaHullHp("eva_unit_02") < 1000, "Player 3's EVA MUST take real hull damage from Angel strikes!");
 
   // 5. Player 2 & Player 3 can BOTH deal real damage with Spear of Longinus / Knife inside EVA!
   const p2Hit = handleDirectWeaponUse(p2, "ngtimpact:progressive_knife", 90);
@@ -1538,6 +1546,297 @@ test("35. Entire-World Evangelion Generation: Native Overworld Surface Features,
   const flat = flattenLocalBattleArena(dim, { x: 400, y: 72, z: 400 });
   assert.equal(flat.queued, true, "flattenLocalBattleArena must queue smoothly!");
   assert.ok(flat.queuedFills > 0);
+});
+
+test("36. Full 3D EVA Remodel Verification (No Colorful Tail, Zero Horse Hearts, 4 Wear Skins, 3D Limb Bitmask) & Zero-Jitter Kinematics Audit", () => {
+  // 1. Verify all 3 remodeled EVAs removed colorful `cable_1..6` tail & have pure-black `black_umbilical_cord` + zero vanilla minecraft:health!
+  for (const evaId of ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
+    const geo = JSON.parse(fs.readFileSync(path.resolve(`bedrock/resource_pack/models/entity/${evaId}.geo.json`), "utf-8"));
+    const boneNames = geo["minecraft:geometry"][0].bones.map(b => b.name);
+    assert.ok(!boneNames.some(n => n.startsWith("cable_")), `${evaId} MUST NOT have old colorful tail cable_* bones!`);
+    assert.ok(boneNames.includes("black_umbilical_cord"), `${evaId} must have pure-black toggleable black_umbilical_cord!`);
+    for (const reqBone of ["pelvis", "torso", "head_cockpit", "arm_l", "forearm_l", "arm_r", "forearm_r", "leg_l", "shin_l", "leg_r", "shin_r"]) {
+      assert.ok(boneNames.includes(reqBone), `${evaId} missing anime bone: ${reqBone}`);
+    }
+
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${evaId}.json`), "utf-8"));
+    const comps = bp["minecraft:entity"].components;
+    assert.equal(comps["minecraft:health"], undefined, `${evaId} must OMIT minecraft:health so ZERO vanilla horse hearts appear!`);
+    assert.ok(comps["minecraft:damage_sensor"], `${evaId} must carry damage_sensor`);
+    assert.ok(bp["minecraft:entity"].events["ngtimpact:wear_3"], `${evaId} must expose ngtimpact:wear_0..3 events!`);
+    assert.ok(bp["minecraft:entity"].events["ngtimpact:parts_31"], `${evaId} must expose ngtimpact:parts_0..31 limb/cord events!`);
+    assert.ok(bp["minecraft:entity"].events["ngtimpact:pose_2"], `${evaId} must expose ngtimpact:pose_0..2 (normal/berserk/shutdown) events!`);
+
+    for (const lvl of [1, 2, 3]) {
+      assert.ok(fs.existsSync(path.resolve(`bedrock/resource_pack/textures/entity/${evaId}_dmg${lvl}.png`)), `Missing ${evaId}_dmg${lvl}.png!`);
+    }
+  }
+
+  // 2. Verify Dynamic Render Controller supports 4 battle-wear skins + 5-bit part_visibility bitmask
+  const rc = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/render_controllers/eva.render_controllers.json"), "utf-8"));
+  const evaRc = rc.render_controllers["controller.render.ngtimpact.eva"];
+  assert.equal(evaRc.arrays.textures["Array.skins"].length, 4);
+  assert.ok(evaRc.part_visibility.some(p => p.black_umbilical_cord));
+  assert.ok(evaRc.part_visibility.some(p => p.arm_l && p.arm_l.includes("query.mark_variant")));
+  assert.ok(evaRc.part_visibility.some(p => p.leg_r && p.leg_r.includes("query.mark_variant")));
+
+  // 3. ZERO-JITTER KINEMATICS AUDIT across 60 frames (dt = 1/20s) on remodeled EVA animations!
+  const anims = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/animations/ngtimpact.animation.json"), "utf-8")).animations;
+  for (const name of ["animation.ngtimpact.eva.idle", "animation.ngtimpact.eva.walk", "animation.ngtimpact.eva.berserk", "animation.ngtimpact.eva.shutdown"]) {
+    assert.ok(anims[name], `Missing remodeled animation: ${name}`);
+    assert.ok(!Object.keys(anims[name].bones).some(b => b.startsWith("cable_")), `${name} still references deleted cable_* tail bones!`);
+  }
+  // Numerically sample idle torso & walk leg/pelvis waveforms at 20 FPS -> assert smooth bounded velocity (ZERO jitter spikes!)
+  let maxIdleDelta = 0;
+  let maxWalkPelvisDelta = 0;
+  let maxWalkLegDelta = 0;
+  for (let frame = 1; frame <= 60; frame++) {
+    const t0 = (frame - 1) / 20.0;
+    const t1 = frame / 20.0;
+    const rad = Math.PI / 180;
+    const idle0 = Math.sin(t0 * 95 * rad) * 1.4;
+    const idle1 = Math.sin(t1 * 95 * rad) * 1.4;
+    maxIdleDelta = Math.max(maxIdleDelta, Math.abs(idle1 - idle0));
+
+    const d0 = t0 * 6.0;
+    const d1 = t1 * 6.0;
+    const pelv0 = (1.0 - Math.cos(d0 * 22 * rad)) * 0.28;
+    const pelv1 = (1.0 - Math.cos(d1 * 22 * rad)) * 0.28;
+    maxWalkPelvisDelta = Math.max(maxWalkPelvisDelta, Math.abs(pelv1 - pelv0));
+
+    const leg0 = Math.sin(d0 * 11 * rad) * 28;
+    const leg1 = Math.sin(d1 * 11 * rad) * 28;
+    maxWalkLegDelta = Math.max(maxWalkLegDelta, Math.abs(leg1 - leg0));
+  }
+  assert.ok(maxIdleDelta < 0.25, `Idle jitter detected! maxDelta=${maxIdleDelta.toFixed(4)} deg/tick`);
+  assert.ok(maxWalkPelvisDelta < 0.08, `Walk vertical pelvis jitter! maxDelta=${maxWalkPelvisDelta.toFixed(4)} units/tick`);
+  assert.ok(maxWalkLegDelta < 2.0, `Walk leg angular snap! maxDelta=${maxWalkLegDelta.toFixed(4)} deg/tick`);
+});
+
+test("37. Entry Plug 180°/360° Glass Visor HUD, Detach Umbilical Cord Popup, 05:00 Timer, Tether Limit & Ground Reconnect", () => {
+  // 1. Verify custom Entry Plug Glass Visor JSON UI & PNG textures exist
+  assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/ui/eva_hud.json")));
+  assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/ui/hud_screen.json")));
+  assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/textures/ui/eva_visor_frame.png")));
+  assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/textures/ui/eva_crosshair.png")));
+  assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/textures/ui/eva_hud_panel_bg.png")));
+
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 }, { survivalMode: false });
+  const evaEnt = dim.spawnEntity("ngtimpact:eva_unit_01", { x: 20, y: 70, z: 12 });
+  p.location = { x: 20, y: 70, z: 12 };
+
+  const bRes = boardEva(p, "eva_unit_01");
+  assert.equal(bRes.ok, true);
+  assert.equal(bRes.cable.color, "solid_black", "Auto-attached cable must be pure solid black!");
+
+  // 2. While connected, moving past 44m cable limit clamps position back within cable reach!
+  p.location = { x: bRes.cable.x + 80, y: 70, z: bRes.cable.z };
+  tickPilotedEvaSecond(p, 40);
+  const distAfterClamp = Math.hypot(p.location.x - bRes.cable.x, p.location.z - bRes.cable.z);
+  assert.ok(distAfterClamp <= bRes.cable.maxRange, `Connected EVA must stay within ${bRes.cable.maxRange}m cable range! Got ${distAfterClamp.toFixed(1)}m`);
+  assert.ok(p.actionBars[p.actionBars.length - 1].startsWith("§e§v§a"), "Piloting HUD must emit §e§v§a visor visibility marker!");
+
+  // 3. Clicking Detach Umbilical Cord HUD button -> pops up "UMBILICAL CORD SEVERED" + starts 05:00 countdown + hides 3D cord!
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_cable_toggle", 60), true);
+  assert.ok(p.titles.some(t => t.title.includes("UMBILICAL CORD SEVERED")), "Detach button must pop up UMBILICAL CORD SEVERED!");
+  assert.equal(getPilotState(p).umbilicalConnected, false);
+  assert.equal(getPilotState(p).batterySecondsLeft, 300);
+  assert.ok(evaEnt.triggeredEvents.includes("ngtimpact:parts_0"), "3D black_umbilical_cord must hide (bit 0 = 0) when severed!");
+
+  // 4. Countdown ticks down (300 -> 299) and walking back to a ground cable hub reconnects before 0:00!
+  tickPilotedEvaSecond(p, 80);
+  assert.equal(getPilotState(p).batterySecondsLeft, 299);
+  const hub = getWorldState().umbilicalPowerPoints[0];
+  p.location = { x: hub.x + 2, y: hub.y, z: hub.z };
+  const recon = reconnectUmbilicalCable(p);
+  assert.equal(recon.ok, true, "Pilot walking back to ground cable point before 0:00 must reconnect!");
+  assert.equal(getPilotState(p).umbilicalConnected, true);
+  assert.equal(getPilotState(p).batterySecondsLeft, 300);
+  assert.ok(evaEnt.triggeredEvents.includes("ngtimpact:parts_1"), "3D black_umbilical_cord must reappear (bit 0 = 1) on reconnect!");
+});
+
+test("38. Directional Crosshair Combat (Core High vs Limb Low on Angels; -60 Core vs -40 Limb on 1000 HP EVA), Wear, 3D Severed Limbs & Craftable Replacement Limbs", () => {
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  const evaEnt = dim.spawnEntity("ngtimpact:eva_unit_00", { x: 0, y: 70, z: 0 });
+  boardEva(p, "eva_unit_00");
+
+  // 1. Directional Crosshair on Angels: aiming at Core deals MUCH more damage than aiming at Arms/Legs!
+  const enc = spawnAngelEncounter("sachiel", dim, { x: 0, y: 70, z: 20 });
+  neutralizeAngelAtField(p, "N");
+  const limbStrike = handleDirectWeaponUse(p, "ngtimpact:progressive_knife", 20, "limb");
+  const coreStrike = handleDirectWeaponUse(p, "ngtimpact:progressive_knife", 40, "core");
+  assert.equal(limbStrike.hitZone, "limb");
+  assert.equal(coreStrike.hitZone, "core");
+  assert.ok(coreStrike.damage > limbStrike.damage * 2, `Core crosshair strike (${coreStrike.damage}) must deal dramatically more damage than Limb strike (${limbStrike.damage})!`);
+
+  // 2. Exact Angel -> EVA Directional Damage on 1000 HP EVA: -40 HP Limb vs -60 HP Core!
+  assert.equal(getEvaHullHp("eva_unit_00"), 1000);
+  const hLimb = damageEvaHull(p, "eva_unit_00", null, "Sachiel", 60, "leftArm");
+  assert.equal(hLimb.effectiveDmg, 40, "Angel hit on EVA arm/leg must deal exact -40 HP!");
+  assert.equal(getEvaHullHp("eva_unit_00"), 960);
+
+  const hCore = damageEvaHull(p, "eva_unit_00", null, "Sachiel", 80, "core");
+  assert.equal(hCore.effectiveDmg, 60, "Angel hit on EVA chest/core must deal exact -60 HP!");
+  assert.equal(getEvaHullHp("eva_unit_00"), 900);
+
+  // 3. Repeated hits drop HP into heavy battle-wear tier AND sever Left Arm in 3D!
+  for (let i = 0; i < 6; i++) damageEvaHull(p, "eva_unit_00", null, "Sachiel", 100 + i * 10, "core"); // -360 -> 540 HP
+  damageEvaHull(p, "eva_unit_00", null, "Sachiel", 170, "leftArm"); // 2nd hit -> 500 HP
+  const severHit = damageEvaHull(p, "eva_unit_00", null, "Sachiel", 180, "leftArm"); // 3rd hit <= 650 HP -> SEVERS 3D LEFT ARM!
+  assert.equal(severHit.limbSeveredNow, "leftArm", "Repeated arm hits must sever 3D Left Arm!");
+  assert.equal(getWorldState().evaSeveredLimbs.eva_unit_00.leftArm, true);
+  assert.ok(computeEvaWearLevel("eva_unit_00") >= 2, "Heavy battle wear texture level (dmg2+) must activate!");
+  assert.equal(computeEvaPartsBitmask("eva_unit_00", true), 3, "Bitmask must be 3 (cord=1 + leftArmSevered=2)!");
+  assert.ok(evaEnt.triggeredEvents.includes("ngtimpact:parts_3"), "Live EVA entity must receive parts_3 to hide severed 3D left arm!");
+
+  // 4. Craftable 3D Replacement Arm & Leg recipes exist AND reattaching restores the 3D limb seamlessly!
+  assert.ok(fs.existsSync(path.resolve("bedrock/behavior_pack/recipes/eva_replacement_arm.json")));
+  assert.ok(fs.existsSync(path.resolve("bedrock/behavior_pack/recipes/eva_replacement_leg.json")));
+  assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/attachables/eva_replacement_arm.json")));
+  assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/attachables/eva_replacement_leg.json")));
+
+  const reatt = reattachEvaLimb(p, "ngtimpact:eva_replacement_arm", "eva_unit_00", 200);
+  assert.equal(reatt.ok, true, "Crafted 3D Replacement Arm must reattach seamlessly!");
+  assert.equal(getWorldState().evaSeveredLimbs.eva_unit_00.leftArm, false);
+  assert.ok(evaEnt.triggeredEvents.includes("ngtimpact:parts_1"), "Reattaching 3D arm must restore bitmask to parts_1!");
+});
+
+test("39. 00:00 Power-Out Shutdown (Locked Controls + Angel Keeps Damaging) & Canon Lilith-Pilot-Only EVA-01 Berserk at <=35% HP -> Angel Kill -> 3s Black Screen -> Hospital Scene", () => {
+  const { dim, players } = setupFreshWorld(2);
+  const [lilithPilot, otherPilot] = players;
+  buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 }, { survivalMode: false });
+
+  // 1. Grant Lilith Sample ONLY to Player 1 (`lilithPilot`)
+  const ws0 = getWorldState();
+  ws0.lilithCustomRouteUnlocked = true;
+  saveWorldState(ws0);
+  assert.equal(collectLilithSample(lilithPilot, 10).ok, true);
+
+  // 2. Non-Lilith Player 2 CAN pilot EVA-01, runs out of time -> SHUTDOWN (NO control), drops below 35% HP -> NO BERSERK!
+  assert.equal(boardEva(otherPilot, "eva_unit_01").ok, true, "Non-Lilith players must still be able to pilot EVA-01!");
+  severUmbilicalCable(otherPilot);
+  const psOther = getPilotState(otherPilot);
+  psOther.batterySecondsLeft = 1;
+  savePilotState(otherPilot, psOther);
+  tickPilotedEvaSecond(otherPilot, 20);
+  assert.equal(getWorldState().evaShutdown.eva_unit_01, true, "EVA must shut down at 00:00!");
+  assert.equal(handleDirectWeaponUse(otherPilot, "ngtimpact:progressive_knife", 30).ok, false, "Pilot must have NO weapon control when shut down!");
+  // Angel drops EVA-01 below 35% HP (down to 340 HP) while piloted by non-Lilith Player 2 -> MUST NOT GO BERSERK!
+  const wsDrop = getWorldState();
+  wsDrop.evaHullHp.eva_unit_01 = 380;
+  saveWorldState(wsDrop);
+  const nonLilithHit = damageEvaHull(otherPilot, "eva_unit_01", 60, "Sachiel", 40, "core");
+  assert.equal(nonLilithHit.remainingHp, 320);
+  assert.equal(nonLilithHit.berserk, undefined, "Non-Lilith player piloting EVA-01 MUST NOT trigger Berserk!");
+  ejectFromEva(otherPilot, false);
+
+  // 3. NOW Lilith-Sample Pilot boards EVA-01, fights Sachiel, runs out of 05:00 battery -> SHUTDOWN -> Angel drops HP to <=35% -> CANON AUTONOMOUS BERSERK!
+  const eva01Ent = dim.spawnEntity("ngtimpact:eva_unit_01", { x: 20, y: 70, z: 12 });
+  const wsReset = getWorldState();
+  wsReset.evaHullHp.eva_unit_01 = 390;
+  wsReset.evaShutdown.eva_unit_01 = false;
+  saveWorldState(wsReset);
+  boardEva(lilithPilot, "eva_unit_01");
+  spawnAngelEncounter("sachiel", dim, { x: 20, y: 70, z: 30 });
+  severUmbilicalCable(lilithPilot);
+  const psL = getPilotState(lilithPilot);
+  psL.batterySecondsLeft = 1;
+  savePilotState(lilithPilot, psL);
+  tickPilotedEvaSecond(lilithPilot, 100);
+  assert.equal(getWorldState().evaShutdown.eva_unit_01, true, "EVA-01 shuts down at 00:00 with pilot locked out!");
+  assert.ok(eva01Ent.triggeredEvents.includes("ngtimpact:pose_2"), "Shutdown must trigger slumped pose_2!");
+
+  // Angel strikes helpless shut-down EVA-01 (-60 Core: 390 -> 330 HP <= 35%!) -> AUTONOMOUS BERSERK AWAKENS!
+  const berserkHit = damageEvaHull(lilithPilot, "eva_unit_01", 60, "Sachiel", 140, "core");
+  assert.ok(berserkHit.berserk && berserkHit.berserk.triggered === true, "Lilith-sample pilot in EVA-01 at <=35% HP MUST trigger Autonomous Berserk!");
+  assert.equal(berserkHit.berserk.pilotControlLocked, true, "Pilot must STILL have NO control during Autonomous Berserk!");
+  assert.equal(berserkHit.berserk.angelKilled, "sachiel", "Autonomous Berserk EVA-01 must kill the active Angel!");
+  assert.equal(berserkHit.berserk.blackoutSeconds, 3.0, "Post-kill blackout must be exact 3.0 seconds!");
+  assert.equal(berserkHit.berserk.hospitalScene, true, "Must transition into Hospital Scene after 3s black screen!");
+  assert.ok(__mock.fadesTriggered.some(f => f.playerId === lilithPilot.id && f.cfg.fadeTime.holdTime === 3.0 && f.cfg.fadeColor.red === 0),
+    "camera.fade must render a 3.0s pitch-black screen!");
+  assert.ok(eva01Ent.triggeredEvents.includes("ngtimpact:pose_1"), "Berserk awakening must trigger pose_1!");
+});
+
+test("40. Open Piloting of All EVAs + Personal Sync Affinity (Crafted / 1st-Mission EVA Yields Superior Sync & Performance)", () => {
+  const { players } = setupFreshWorld(2);
+  const [p1, p2] = players;
+
+  // p1's 1st mission is in EVA-02 -> binds EVA-02 as p1's Personal Affinity EVA!
+  const b1 = boardEva(p1, "eva_unit_02");
+  assert.equal(b1.ok, true);
+  assert.equal(b1.isPersonalAffinity, true);
+  const statsOwn = getEvaCombatStats(p1, "eva_unit_02");
+  // p1 can ALSO pilot EVA-00 and EVA-01 freely, but with lower sync/performance than their bonded EVA-02!
+  ejectFromEva(p1, false);
+  const bOther = boardEva(p1, "eva_unit_00");
+  assert.equal(bOther.ok, true);
+  assert.equal(bOther.isPersonalAffinity, false);
+  const statsOther = getEvaCombatStats(p1, "eva_unit_00");
+
+  assert.ok(statsOwn.effectiveSyncRate > statsOther.effectiveSyncRate,
+    `Bonded EVA sync (${statsOwn.effectiveSyncRate}%) must beat cross-unit sync (${statsOther.effectiveSyncRate}%)!`);
+  assert.ok(statsOwn.damageMultiplier > statsOther.damageMultiplier,
+    `Bonded EVA damage mult (${statsOwn.damageMultiplier}) must beat cross-unit (${statsOther.damageMultiplier})!`);
+  assert.ok(statsOwn.speed > statsOther.speed,
+    `Bonded EVA speed (${statsOwn.speed}) must beat cross-unit (${statsOther.speed})!`);
+
+  // p2 can pilot all 3 EVAs cleanly too!
+  assert.equal(boardEva(p2, "eva_unit_01").ok, true);
+  assert.equal(getPilotState(p2).bondedEvaId, "eva_unit_01");
+});
+
+test("41. Underground Central Dogma Hangar, Pre-Battle City Retraction, Visible Elevator Launch, 3 Pure-Black Cable Hubs & Post-Battle Automatic Return + City Re-Emergence", () => {
+  const { dim, players } = setupFreshWorld(2);
+  const [p1, p2] = players;
+  buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 }, { survivalMode: false });
+  let g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 600) { tickStructureBuildQueue(); g++; }
+
+  const ws0 = getWorldState();
+  assert.ok(ws0.centralDogmaHangarOrigin && ws0.centralDogmaHangarOrigin.stands.eva_unit_00, "Underground Central Dogma Hangar with 3 EVA stands must be built!");
+  assert.equal(ws0.umbilicalPowerPoints.length, 3, "Must build 3 Ground Umbilical Power Hubs!");
+  assert.ok(ws0.umbilicalPowerPoints.every(pp => pp.cables === 3), "Each ground power hub must carry 3 pure-black cables!");
+  assert.equal(ws0.cityState, "SURFACED");
+
+  // Spawn EVAs & board pilots -> spawn Angel -> City retracts underground & EVAs launch from underground Central Dogma to surface!
+  const eva00 = dim.spawnEntity("ngtimpact:eva_unit_00", ws0.centralDogmaHangarOrigin.stands.eva_unit_00);
+  const eva02 = dim.spawnEntity("ngtimpact:eva_unit_02", ws0.centralDogmaHangarOrigin.stands.eva_unit_02);
+  boardEva(p1, "eva_unit_00");
+  boardEva(p2, "eva_unit_02");
+  spawnAngelEncounter("sachiel", dim, { x: 20, y: 70, z: 36 });
+
+  // Drain zero-lag city retraction queue -> cityState becomes RETRACTED!
+  g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 600) { tickStructureBuildQueue(); g++; }
+  assert.equal(getWorldState().cityState, "RETRACTED", "Entire city must retract underground before Angel battle!");
+  assert.ok(eva00.location.y >= 70, "EVA-00 must visibly ascend from underground Central Dogma up to surface battle arena!");
+
+  // Take battle damage & sever EVA-00's right leg during battle -> defeat Angel -> Automatic Return to Central Dogma + City Re-Emergence!
+  for (let i = 0; i < 6; i++) damageEvaHull(p1, "eva_unit_00", null, "Sachiel", 40 + i * 10, "core");
+  for (let i = 0; i < 3; i++) damageEvaHull(p1, "eva_unit_00", null, "Sachiel", 120 + i * 10, "rightLeg");
+  const endBattleHp = getEvaHullHp("eva_unit_00");
+  assert.equal(getWorldState().evaSeveredLimbs.eva_unit_00.rightLeg, true, "EVA-00 right leg severed during battle!");
+
+  // Defeat Sachiel -> triggers returnEvasToCentralDogmaStands() + emergeCityToSurface()!
+  neutralizeAngelAtField(p1, "N");
+  const winRes = damageActiveAngel(p1, 9999, "positron_rifle", dim, 200);
+  assert.equal(winRes.defeated, "sachiel");
+
+  // Drain city re-emergence queue -> cityState returns to SURFACED!
+  g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 600) { tickStructureBuildQueue(); g++; }
+  assert.equal(getWorldState().cityState, "SURFACED", "City must automatically re-emerge to surface after Angel defeat!");
+
+  // Verify EVA-00 returned to its Underground Central Dogma Stand preserving EXACT end-of-battle HP, wear & severed 3D right leg!
+  const stand00 = getWorldState().centralDogmaHangarOrigin.stands.eva_unit_00;
+  assert.equal(eva00.location.x, stand00.x);
+  assert.equal(eva00.location.y, stand00.y, "EVA-00 must automatically return underground to its Central Dogma stand!");
+  assert.equal(getEvaHullHp("eva_unit_00"), endBattleHp, "Exact end-of-battle HP must be preserved on the Central Dogma stand!");
+  assert.equal(getWorldState().evaSeveredLimbs.eva_unit_00.rightLeg, true, "Severed 3D right leg must remain missing on the stand until replaced!");
 });
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

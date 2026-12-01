@@ -13,10 +13,6 @@
           "story_entity"
         ]
       },
-      "minecraft:health": {
-        "value": 9999,
-        "max": 9999
-      },
       "minecraft:collision_box": {
         "width": 4.84,
         "height": 5.62
@@ -33,6 +29,10 @@
       },
       "minecraft:knockback_resistance": {
         "value": 1.0
+      },
+      "minecraft:health": {
+        "value": 9999,
+        "max": 9999
       },
       "minecraft:persistent": {},
       "minecraft:follow_range": {

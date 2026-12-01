@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:eva_armor_segment",
+    "ngtimpact:eva_armor_segment",
+    "ngtimpact:soul_matrix",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot"
+  ],
+  "result": {
+    "id": "ngtimpact:eva_replacement_leg",
+    "count": 1
+  }
+}

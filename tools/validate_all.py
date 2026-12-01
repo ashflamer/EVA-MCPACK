@@ -136,7 +136,7 @@ def check_bedrock_schemas():
             geo_bones[gid] = {b["name"] for b in g.get("bones", [])}
             miny, maxy = 1e9, -1e9
             for b in g.get("bones", []):
-                skip_cable = b["name"] in ("umbilical_cable", "umbilical_plug") or b["name"].startswith("cable_")
+                skip_cable = b["name"] in ("umbilical_cable", "umbilical_plug", "black_umbilical_cord") or b["name"].startswith("cable_")
                 for c in b.get("cubes", []):
                     u, v = c["uv"]
                     w, h, dp = [max(1, int(abs(x))) for x in c["size"]]

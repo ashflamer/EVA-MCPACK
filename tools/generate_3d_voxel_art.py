@@ -8,7 +8,9 @@ Outputs cleanly into BOTH Bedrock Edition (26.60) and Java Edition (26.3 GeckoLi
 
 import json
 import math
+import random
 import shutil
+import zlib
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -58,187 +60,186 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
                    trim: str, eye: str, head_style: str, numeral: str,
                    winged: bool = False, replica_spear: bool = False,
                    with_cable: bool = True, scale: float = 1.65):
+    """
+    FULL ANIME-ACCURATE EVANGELION 3D REMODEL (Crisp Blocky Style, 48-50 Blocks Tall):
+    - Authentic upright-athletic proportions (tall shoulder pylons, layered V-chest, narrow ribbed abdomen,
+      distinct EVA-00 cyclops / EVA-01 horned / EVA-02 quad-eye heads, clean mecha forearms & knee guards).
+    - NO colorful tail! Features ONLY a sleek matte-black dorsal Entry Plug socket + pure solid jet-black
+      umbilical power cord (`black_umbilical_cord`) that hides cleanly in 3D when detached!
+    - Clean `arm_l`/`forearm_l`, `arm_r`/`forearm_r`, `leg_l`/`shin_l`, `leg_r`/`shin_r` hierarchy so
+      severed arms/legs vanish cleanly in 3D via Render Controller `part_visibility` and reappear when reattached!
+    """
     geo_id = f"geometry.ngtimpact.{unit_id}"
-    # Giant-scale visible_bounds (covers full 48-53 block scaled EVA & wings with zero frustum-culling flicker!)
     m = VoxelModelBuilder(geo_id, tex_w=512, tex_h=512, vis_w=72, vis_h=80, vis_y=40)
     s = scale
 
-    # RAZOR-SHARP ANIME EVANGELION ANATOMY:
-    # Multi-plane angled V-tapered chest wedges, razor wasp-waist, blade pylons, wedge skull, pointed knee blades & splayed claws!
+    # --- 1. PELVIS & ATHLETIC HIP ARMOR ---
     m.bone("root", pivot=(0, 0, 0))
     m.bone("pelvis", "root", pivot=(0, 29 * s, 0))
-    # Narrow angular V-tapered pelvis + sharp angled hip-blade skirts
-    m.cube("pelvis", (-3.8 * s, 26 * s, -2.8 * s), (7.6 * s, 4.2 * s, 5.6 * s), secondary, "armor", accent=accent, trim=trim)
-    m.cube("pelvis", (-2.2 * s, 22.8 * s, -3.7 * s), (4.4 * s, 6.0 * s, 2.2 * s), primary, "armor_stripe", accent=accent, trim=trim, rotation=(-12, 0, 0), pivot=(0, 28 * s, -3 * s))
-    m.cube("pelvis", (-5.2 * s, 24.2 * s, -2.6 * s), (1.6 * s, 5.2 * s, 5.2 * s), primary, "armor", accent=accent, rotation=(6, 0, 22), pivot=(-4.0 * s, 29 * s, 0))
-    m.cube("pelvis", (3.6 * s, 24.2 * s, -2.6 * s), (1.6 * s, 5.2 * s, 5.2 * s), primary, "armor", accent=accent, rotation=(6, 0, -22), pivot=(4.0 * s, 29 * s, 0))
+    m.cube("pelvis", (-3.8 * s, 26.2 * s, -2.7 * s), (7.6 * s, 4.0 * s, 5.4 * s), secondary, "armor", accent=accent, trim=trim)
+    # Clean anime central codpiece & side hip armor skirts
+    m.cube("pelvis", (-2.0 * s, 23.4 * s, -3.4 * s), (4.0 * s, 5.6 * s, 2.0 * s), primary, "armor_stripe", accent=accent, trim=trim)
+    m.cube("pelvis", (-4.8 * s, 25.0 * s, -2.4 * s), (1.3 * s, 4.6 * s, 4.8 * s), primary, "armor", accent=accent, trim=trim, rotation=(0, 0, 12), pivot=(-3.8 * s, 29 * s, 0))
+    m.cube("pelvis", (3.5 * s, 25.0 * s, -2.4 * s), (1.3 * s, 4.6 * s, 4.8 * s), primary, "armor", accent=accent, trim=trim, rotation=(0, 0, -12), pivot=(3.8 * s, 29 * s, 0))
 
-    # Forward-hunched razor-thin segmented wasp-waist -> ANGLED MULTI-PLANE V-SHAPED THORAX!
-    m.bone("torso", "pelvis", pivot=(0, 30 * s, 0), rotation=(12 if head_style != "mp" else 15, 0, 0))
-    # 3 stepped tapering rib-restraint rings narrowing sharply toward the waist
-    m.cube("torso", (-2.5 * s, 29.8 * s, -2.1 * s), (5.0 * s, 4.2 * s, 4.2 * s), secondary, "flesh_blood" if head_style == "mp" else "ribs", accent=accent, trim=trim)
-    m.cube("torso", (-3.2 * s, 33.6 * s, -2.6 * s), (6.4 * s, 3.6 * s, 5.2 * s), primary, "ribs", accent=accent, trim=trim, rotation=(4, 0, 0), pivot=(0, 35 * s, 0))
-    m.cube("torso", (-4.1 * s, 36.8 * s, -3.1 * s), (8.2 * s, 3.6 * s, 6.2 * s), secondary, "ribs", accent=accent, trim=trim, rotation=(6, 0, 0), pivot=(0, 38 * s, 0))
-    # Core inner thorax spine + ANGLED SWEPT LEFT/RIGHT PECTORAL ARMOR WEDGES (breaks boxiness completely!)
-    m.cube("torso", (-5.6 * s, 40 * s, -4.0 * s), (11.2 * s, 9.5 * s, 8.2 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim)
-    m.cube("torso", (0.2 * s, 40.2 * s, -5.8 * s), (7.6 * s, 8.4 * s, 4.4 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim,
-           rotation=(-10, 18, -12), pivot=(0, 44 * s, -4 * s))
-    m.cube("torso", (-7.8 * s, 40.2 * s, -5.8 * s), (7.6 * s, 8.4 * s, 4.4 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim,
-           rotation=(-10, -18, 12), pivot=(0, 44 * s, -4 * s))
-    # Sharp projecting V-chevron sternum keel plate + Unit-01 iconic anime orange collarbone trim
-    m.cube("torso", (-4.6 * s, 41.2 * s, -6.4 * s), (9.2 * s, 6.4 * s, 2.0 * s), secondary if head_style != "mp" else "#DDD8D8",
-           "ribs" if head_style == "mp" else "armor", accent=accent, trim=trim, front_emblem="chest_v" if head_style != "mp" else None, eye_color=eye,
-           rotation=(-14, 0, 0), pivot=(0, 44 * s, -5 * s))
+    # --- 2. NARROW RIBBED ABDOMEN & LAYERED ANIME V-CHEST THORAX ---
+    m.bone("torso", "pelvis", pivot=(0, 30 * s, 0), rotation=(4 if head_style != "mp" else 14, 0, 0))
+    # 3 distinct stepped abdominal restraint rings (authentic lean Evangelion waist!)
+    m.cube("torso", (-2.6 * s, 30.0 * s, -2.2 * s), (5.2 * s, 3.8 * s, 4.4 * s), secondary, "flesh_blood" if head_style == "mp" else "ribs", accent=accent, trim=trim)
+    m.cube("torso", (-3.2 * s, 33.6 * s, -2.6 * s), (6.4 * s, 3.4 * s, 5.2 * s), "#14161E" if head_style == "eva01" else primary, "ribs", accent=accent, trim=trim)
+    m.cube("torso", (-4.0 * s, 36.8 * s, -3.0 * s), (8.0 * s, 3.4 * s, 6.0 * s), secondary, "ribs", accent=accent, trim=trim)
+
+    # Broad sculpted V-chest breastplate + recessed Core + unit-specific anime collarbone plating
+    m.cube("torso", (-5.8 * s, 40.0 * s, -4.0 * s), (11.6 * s, 9.2 * s, 8.0 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim)
+    # Left/right layered anime pectoral armor blocks (clean crisp bevels, NOT messy spikes!)
+    m.cube("torso", (0.4 * s, 40.8 * s, -5.4 * s), (6.2 * s, 7.6 * s, 3.2 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim,
+           rotation=(-6, 10, -4), pivot=(0, 44.5 * s, -4 * s))
+    m.cube("torso", (-6.6 * s, 40.8 * s, -5.4 * s), (6.2 * s, 7.6 * s, 3.2 * s), primary, "flesh_blood" if head_style == "mp" else "armor", accent=accent, trim=trim,
+           rotation=(-6, -10, 4), pivot=(0, 44.5 * s, -4 * s))
+    # Central chest sternum plate & embedded glowing Evangelion Core jewel
+    m.cube("torso", (-3.8 * s, 41.6 * s, -5.8 * s), (7.6 * s, 5.8 * s, 1.8 * s), secondary if head_style != "mp" else "#DDD8D8",
+           "ribs" if head_style == "mp" else "armor", accent=accent, trim=trim, front_emblem="chest_v" if head_style != "mp" else None, eye_color=eye)
+    m.cube("torso", (-1.5 * s, 43.0 * s, -6.2 * s), (3.0 * s, 3.0 * s, 1.0 * s), "#C81020", "core", accent="#FF4455")
+
     if head_style == "eva01":
-        # Authentic Anime Unit 01 warm amber-orange collar/pectoral trim bars
-        m.cube("torso", (-5.4 * s, 47.4 * s, -5.6 * s), (10.8 * s, 1.3 * s, 2.2 * s), "#FF8C1A", "armor", accent="#FFD24C", trim="#221038",
-               rotation=(-10, 0, 0), pivot=(0, 47.8 * s, -4.5 * s))
+        # Iconic EVA-01 amber-orange collarbone blocks + neon green V-chest bands
+        m.cube("torso", (-5.6 * s, 47.4 * s, -5.0 * s), (11.2 * s, 1.6 * s, 2.4 * s), "#FF8A18", "armor", accent="#FFD24C", trim="#1A0E2E")
+        m.cube("torso", (-4.4 * s, 40.2 * s, -5.6 * s), (8.8 * s, 1.2 * s, 1.6 * s), accent, "armor", trim=trim)
     elif head_style == "eva00":
-        # Authentic Anime Unit 00 crisp white collar breastplate bar
-        m.cube("torso", (-5.4 * s, 47.4 * s, -5.6 * s), (10.8 * s, 1.4 * s, 2.2 * s), "#F2F6FC", "armor", accent="#FFAA22", trim="#102848",
-               rotation=(-10, 0, 0), pivot=(0, 47.8 * s, -4.5 * s))
+        # Iconic EVA-00 crisp white collar armor yoke + amber telemetry vents
+        m.cube("torso", (-5.6 * s, 47.4 * s, -5.0 * s), (11.2 * s, 1.8 * s, 2.6 * s), "#F2F6FC", "armor", accent="#FFAA22", trim="#102848")
     elif head_style == "eva02":
-        # Authentic Anime Unit 02 crisp white/orange collar accent bar
-        m.cube("torso", (-5.4 * s, 47.4 * s, -5.6 * s), (10.8 * s, 1.3 * s, 2.2 * s), "#F4F4F8", "armor", accent="#F26419", trim="#2A080C",
-               rotation=(-10, 0, 0), pivot=(0, 47.8 * s, -4.5 * s))
-    if head_style == "mp":
-        # Exposed bloody skeletal ribcage + blazing crimson S2 Engine core
-        m.cube("torso", (-2.4 * s, 42.5 * s, -6.9 * s), (4.8 * s, 4.8 * s, 1.6 * s), "#CC0A18", "core", accent="#FF5533")
+        # Iconic EVA-02 white collar yoke + vivid orange chest chevron bars
+        m.cube("torso", (-5.6 * s, 47.4 * s, -5.0 * s), (11.2 * s, 1.6 * s, 2.4 * s), "#F4F4F8", "armor", accent="#F5681C", trim="#2A080C")
+    else:
         for ry in (35.5, 37.8, 40.0):
             m.cube("torso", (-4.4 * s, ry * s, -3.7 * s), (8.8 * s, 1.0 * s, 1.2 * s), "#E8E2DA", "bone")
-    # Sharp swept-back clavicle blades & jagged dorsal spine vertebrae fins!
-    m.cube("torso", (-4.4 * s, 48.2 * s, -0.5 * s), (8.8 * s, 4.0 * s, 7.6 * s), secondary, "armor_vent", accent=accent, trim=trim, rotation=(24, 0, 0), pivot=(0, 48.5 * s, 2 * s))
-    for i, vy in enumerate([47.0, 43.2, 39.4, 35.6, 32.0]):
-        m.cube("torso", (-1.0 * s, vy * s, 4.2 * s), (2.0 * s, 2.6 * s, 4.4 * s), accent if i == 0 else primary, "armor", trim=trim, rotation=(-30, 0, 0), pivot=(0, vy * s, 4.2 * s))
 
-    # NEEDLE-SHARP 3-STAGE TAPERED BLADE SHOULDER PYLONS (classic jagged Evangelion silhouette!)
-    for side, sx, rotz in [("l", 1, -13), ("r", -1, 13)]:
+    # Clean dorsal Entry Plug housing & armored spinal vertebrae along upper back
+    m.cube("torso", (-3.8 * s, 48.0 * s, -0.4 * s), (7.6 * s, 3.6 * s, 6.8 * s), secondary, "armor_vent", accent=accent, trim=trim, rotation=(14, 0, 0), pivot=(0, 48.5 * s, 2 * s))
+    for i, vy in enumerate([46.6, 43.2, 39.8, 36.4, 33.2]):
+        m.cube("torso", (-1.2 * s, vy * s, 3.8 * s), (2.4 * s, 2.4 * s, 2.6 * s), "#F0F2F6" if head_style == "eva00" else (accent if i == 0 else primary), "armor", trim=trim)
+
+    # --- 3. ICONIC ANIME TALL RECTANGULAR-WEDGE SHOULDER PYLONS ---
+    for side, sx, rotz in [("l", 1, -6), ("r", -1, 6)]:
         pname = f"shoulder_pylon_{side}"
-        m.bone(pname, "torso", pivot=(sx * 8.6 * s, 47.5 * s, 0), rotation=(6, sx * -10, rotz))
-        ox = (7.2 * s) if sx > 0 else (-10.6 * s)
-        # Lower armored pylon housing
-        m.cube(pname, (ox, 43.0 * s, -4.4 * s), (3.4 * s, 11.5 * s, 8.6 * s), primary, "armor", accent=accent, trim=trim, side_emblem=numeral, eye_color=eye)
-        # Mid tapered blade section angling sharply upward & backward
-        ox2 = (7.5 * s) if sx > 0 else (-10.3 * s)
-        m.cube(pname, (ox2, 54.0 * s, -3.6 * s), (2.8 * s, 9.0 * s, 6.4 * s), primary, "armor_stripe", accent=accent, trim=trim,
-               rotation=(-16, 0, 0), pivot=(sx * 8.8 * s, 54.5 * s, 0))
-        # Razor knife-tip crest blade jutting high above the skull!
-        ox3 = (7.9 * s) if sx > 0 else (-9.9 * s)
-        m.cube(pname, (ox3, 62.0 * s, -1.8 * s), (2.0 * s, 6.8 * s, 3.8 * s), accent, "armor_vent", trim=trim,
-               rotation=(-28, 0, 0), pivot=(sx * 8.8 * s, 62.0 * s, 0))
+        m.bone(pname, "torso", pivot=(sx * 8.2 * s, 47.5 * s, 0), rotation=(4, 0, rotz))
+        ox = (6.8 * s) if sx > 0 else (-10.0 * s)
+        # Main tall vertical pylon block with crisp anime unit numeral stencil
+        m.cube(pname, (ox, 44.0 * s, -4.0 * s), (3.2 * s, 14.5 * s, 7.8 * s), primary, "armor", accent=accent, trim=trim, side_emblem=numeral, eye_color=eye)
+        # Crisp white/green/orange vertical racing accent band along upper pylon
+        m.cube(pname, (ox + 0.2 * s, 58.0 * s, -3.5 * s), (2.8 * s, 6.5 * s, 6.4 * s), primary, "armor_stripe", accent=accent, trim=trim)
+        # Clean flat beveled anime top cap (housing progressive knife slot!)
+        m.cube(pname, (ox + 0.3 * s, 64.2 * s, -2.8 * s), (2.6 * s, 2.6 * s, 5.2 * s), secondary, "armor_vent", accent=accent, trim=trim)
 
-    # HUNCHED PREDATORY NECK & RAZOR-ANGULAR WEDGE ANIME SKULL PER UNIT!
-    m.bone("head_cockpit", "torso", pivot=(0, 49.5 * s, -2.5 * s), rotation=(-10, 0, 0))
-    m.cube("head_cockpit", (-1.7 * s, 48.5 * s, -3.4 * s), (3.4 * s, 4.8 * s, 4.8 * s), secondary, "ribs", trim=trim)
+    # --- 4. ICONIC ANIME HEADS PER UNIT (EVA-00 CYCLOPS / EVA-01 HORNED / EVA-02 QUAD-EYE) ---
+    m.bone("head_cockpit", "torso", pivot=(0, 49.5 * s, -1.8 * s), rotation=(-4, 0, 0))
+    m.cube("head_cockpit", (-1.8 * s, 48.8 * s, -2.6 * s), (3.6 * s, 4.4 * s, 4.6 * s), secondary, "ribs", trim=trim)
     if head_style == "eva01":
-        # Unit 01: razor-narrow angled wedge snout, fierce glowing yellow slit eyes, swept cheekbone blades, 3-tier curved horn & parted fanged Berserk jaw!
-        m.cube("head_cockpit", (-2.8 * s, 52.6 * s, -7.8 * s), (5.6 * s, 5.4 * s, 11.4 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva01_face", eye_color=eye)
-        # Sharp tapered crown wedge sloping backward
-        m.cube("head_cockpit", (-2.2 * s, 57.4 * s, -6.8 * s), (4.4 * s, 2.2 * s, 10.6 * s), primary, "armor", accent=accent, rotation=(-14, 0, 0), pivot=(0, 57.5 * s, -3 * s))
-        # Overhanging angry angled brow-visor hood
-        m.cube("head_cockpit", (-3.1 * s, 56.2 * s, -8.8 * s), (6.2 * s, 1.4 * s, 3.4 * s), accent, "armor", trim=trim, rotation=(18, 0, 0), pivot=(0, 56.5 * s, -7 * s))
-        # 3-tier curved razor forehead horn!
-        m.cube("head_cockpit", (-0.8 * s, 57.6 * s, -8.4 * s), (1.6 * s, 5.6 * s, 2.2 * s), accent, "armor", trim=trim, rotation=(-26, 0, 0), pivot=(0, 57.6 * s, -7.2 * s))
-        m.cube("head_cockpit", (-0.55 * s, 62.6 * s, -10.6 * s), (1.1 * s, 4.8 * s, 1.5 * s), "#C8FFCF", "armor", trim=trim, rotation=(-36, 0, 0), pivot=(0, 62.6 * s, -9.6 * s))
-        m.cube("head_cockpit", (-0.35 * s, 66.8 * s, -13.0 * s), (0.7 * s, 3.4 * s, 1.0 * s), "#EEFFF2", "plasma", trim=trim, rotation=(-44, 0, 0), pivot=(0, 66.8 * s, -12.2 * s))
-        # Razor swept-back cheekbone blades (dramatic triangular anime face silhouette!)
-        m.cube("head_cockpit", (2.6 * s, 52.8 * s, -4.5 * s), (1.0 * s, 4.6 * s, 9.2 * s), primary, "armor_stripe", accent=accent, rotation=(22, 18, -8), pivot=(2.8 * s, 54.5 * s, -2 * s))
-        m.cube("head_cockpit", (-3.6 * s, 52.8 * s, -4.5 * s), (1.0 * s, 4.6 * s, 9.2 * s), primary, "armor_stripe", accent=accent, rotation=(22, -18, 8), pivot=(-2.8 * s, 54.5 * s, -2 * s))
-        # Narrow angular hinged Berserk Jaw cracked open showing razor fangs!
-        m.bone("jaw", "head_cockpit", pivot=(0, 52.4 * s, -2 * s), rotation=(16, 0, 0))
-        m.cube("jaw", (-2.2 * s, 50.0 * s, -8.2 * s), (4.4 * s, 2.3 * s, 7.6 * s), primary, "armor", accent=accent, front_emblem="eva_teeth")
+        # EVA-01: Crisp purple helmet, glowing twin eyes, green brow band, iconic tall straight forehead horn & clean jaw!
+        m.cube("head_cockpit", (-2.9 * s, 52.8 * s, -7.2 * s), (5.8 * s, 5.4 * s, 10.6 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva01_face", eye_color=eye)
+        # Tapered upper helmet crown
+        m.cube("head_cockpit", (-2.3 * s, 57.8 * s, -6.4 * s), (4.6 * s, 2.0 * s, 9.6 * s), primary, "armor", accent=accent, trim=trim)
+        # Neon-green forehead brow band & iconic tall central horn!
+        m.cube("head_cockpit", (-3.1 * s, 56.4 * s, -7.8 * s), (6.2 * s, 1.2 * s, 2.6 * s), accent, "armor", trim=trim)
+        m.cube("head_cockpit", (-0.8 * s, 57.8 * s, -7.8 * s), (1.6 * s, 6.8 * s, 2.0 * s), primary, "armor_stripe", accent=accent, trim=trim, rotation=(-20, 0, 0), pivot=(0, 57.8 * s, -6.8 * s))
+        m.cube("head_cockpit", (-0.5 * s, 64.0 * s, -9.8 * s), (1.0 * s, 4.2 * s, 1.4 * s), accent, "armor", trim=trim, rotation=(-26, 0, 0), pivot=(0, 64.0 * s, -9.0 * s))
+        # Crisp side helmet cheek guards
+        m.cube("head_cockpit", (2.7 * s, 52.8 * s, -4.4 * s), (1.0 * s, 4.2 * s, 7.6 * s), primary, "armor_stripe", accent=accent, trim=trim)
+        m.cube("head_cockpit", (-3.7 * s, 52.8 * s, -4.4 * s), (1.0 * s, 4.2 * s, 7.6 * s), primary, "armor_stripe", accent=accent, trim=trim)
+        # Clean closed anime mechanical jaw (opens wide during Berserk animation!)
+        m.bone("jaw", "head_cockpit", pivot=(0, 52.6 * s, -1.8 * s), rotation=(2, 0, 0))
+        m.cube("jaw", (-2.3 * s, 50.4 * s, -7.4 * s), (4.6 * s, 2.2 * s, 6.8 * s), accent, "armor", trim=trim, front_emblem="eva_teeth")
     elif head_style == "eva00":
-        # Unit 00: razor-tapered prototype visor-hood, deep-set unblinking cyclops lens, dual swept sensor antennae
-        m.cube("head_cockpit", (-3.1 * s, 52.2 * s, -7.2 * s), (6.2 * s, 6.2 * s, 10.6 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva00_face", eye_color=eye)
-        m.cube("head_cockpit", (-1.2 * s, 58.0 * s, -6.2 * s), (2.4 * s, 2.6 * s, 9.5 * s), "#C2D0DE", "armor_vent", accent=accent, rotation=(-16, 0, 0), pivot=(0, 58 * s, -2 * s))
-        m.cube("head_cockpit", (2.8 * s, 53.0 * s, -4.0 * s), (0.9 * s, 4.4 * s, 8.0 * s), "#C2D0DE", "armor", trim=trim, rotation=(18, 16, 0), pivot=(3.0 * s, 55 * s, -2 * s))
-        m.cube("head_cockpit", (-3.7 * s, 53.0 * s, -4.0 * s), (0.9 * s, 4.4 * s, 8.0 * s), "#C2D0DE", "armor", trim=trim, rotation=(18, -16, 0), pivot=(-3.0 * s, 55 * s, -2 * s))
-        m.bone("jaw", "head_cockpit", pivot=(0, 52.0 * s, -2 * s))
-        m.cube("jaw", (-2.1 * s, 50.2 * s, -6.8 * s), (4.2 * s, 1.8 * s, 6.2 * s), "#B4C2D2", "armor", trim=trim)
+        # EVA-00: Sleek cobalt-blue prototype helmet with large glowing central cyclops optical lens & white crest!
+        m.cube("head_cockpit", (-3.1 * s, 52.4 * s, -6.8 * s), (6.2 * s, 6.0 * s, 10.0 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva00_face", eye_color=eye)
+        # White central forehead sensor ridge
+        m.cube("head_cockpit", (-1.4 * s, 58.0 * s, -6.0 * s), (2.8 * s, 2.2 * s, 9.0 * s), "#F2F6FC", "armor_vent", accent=accent, trim=trim)
+        # Side white acoustic ear pods
+        m.cube("head_cockpit", (2.9 * s, 53.2 * s, -3.6 * s), (1.0 * s, 3.8 * s, 5.6 * s), "#F2F6FC", "armor", trim=trim)
+        m.cube("head_cockpit", (-3.9 * s, 53.2 * s, -3.6 * s), (1.0 * s, 3.8 * s, 5.6 * s), "#F2F6FC", "armor", trim=trim)
+        m.bone("jaw", "head_cockpit", pivot=(0, 52.2 * s, -1.8 * s))
+        m.cube("jaw", (-2.2 * s, 50.4 * s, -6.4 * s), (4.4 * s, 1.8 * s, 5.8 * s), "#DDE4EE", "armor", trim=trim)
     elif head_style == "eva02":
-        # Unit 02: sharp swept crimson insectoid wedge helm, 4 glowing emerald eyes, pointed brow mandibles
-        m.cube("head_cockpit", (-3.0 * s, 52.4 * s, -7.8 * s), (6.0 * s, 6.0 * s, 11.0 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva02_face", eye_color=eye)
-        m.cube("head_cockpit", (-1.6 * s, 58.2 * s, -6.8 * s), (3.2 * s, 2.4 * s, 9.4 * s), accent, "armor", trim=trim, rotation=(-18, 0, 0), pivot=(0, 58.2 * s, -3 * s))
-        m.cube("head_cockpit", (2.8 * s, 53.6 * s, -5.8 * s), (1.0 * s, 2.8 * s, 9.2 * s), accent, "armor", rotation=(20, 18, -6), pivot=(2.9 * s, 54.5 * s, -2 * s))
-        m.cube("head_cockpit", (-3.8 * s, 53.6 * s, -5.8 * s), (1.0 * s, 2.8 * s, 9.2 * s), accent, "armor", rotation=(20, -18, 6), pivot=(-2.9 * s, 54.5 * s, -2 * s))
-        m.bone("jaw", "head_cockpit", pivot=(0, 52.2 * s, -2 * s))
-        m.cube("jaw", (-2.2 * s, 50.2 * s, -7.4 * s), (4.4 * s, 2.0 * s, 6.6 * s), "#DDDCE2", "armor", trim=trim)
+        # EVA-02: Sleek crimson aerodynamic helmet with 4 glowing emerald optical eyes & white cheek vents!
+        m.cube("head_cockpit", (-3.0 * s, 52.6 * s, -7.2 * s), (6.0 * s, 5.8 * s, 10.4 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva02_face", eye_color=eye)
+        # Swept-back orange/red crown crest
+        m.cube("head_cockpit", (-1.5 * s, 58.2 * s, -6.4 * s), (3.0 * s, 2.2 * s, 9.2 * s), secondary, "armor", accent=accent, trim=trim)
+        # Iconic white side cheek vents
+        m.cube("head_cockpit", (2.8 * s, 53.2 * s, -4.8 * s), (1.0 * s, 3.2 * s, 7.6 * s), "#F4F4F8", "armor_vent", trim=trim)
+        m.cube("head_cockpit", (-3.8 * s, 53.2 * s, -4.8 * s), (1.0 * s, 3.2 * s, 7.6 * s), "#F4F4F8", "armor_vent", trim=trim)
+        m.bone("jaw", "head_cockpit", pivot=(0, 52.4 * s, -1.8 * s))
+        m.cube("jaw", (-2.2 * s, 50.4 * s, -6.8 * s), (4.4 * s, 2.0 * s, 6.2 * s), "#F4F4F8", "armor", trim=trim)
     else:
-        # MP-EVA S2: Sleek 3-step tapered eyeless porcelain vulture-beak skull + HUGE bloody fanged grin!
+        # MP-EVA S2: Sleek eyeless porcelain skull + wide fanged grin
         m.cube("head_cockpit", (-2.9 * s, 53.0 * s, -10.0 * s), (5.8 * s, 5.0 * s, 14.2 * s), "#ECEAE6", "flesh_blood", accent="#9E0814", front_emblem="mp_grin", side_emblem="mp_grin")
         m.cube("head_cockpit", (-2.1 * s, 53.6 * s, -13.6 * s), (4.2 * s, 3.8 * s, 4.2 * s), "#F0EEEA", "bone", front_emblem="mp_grin", side_emblem="mp_grin")
-        m.cube("head_cockpit", (-2.0 * s, 57.4 * s, -9.0 * s), (4.0 * s, 2.0 * s, 12.6 * s), "#DFDCD6", "bone", rotation=(-10, 0, 0), pivot=(0, 57.5 * s, -4 * s))
+        m.cube("head_cockpit", (-2.0 * s, 57.4 * s, -9.0 * s), (4.0 * s, 2.0 * s, 12.6 * s), "#DFDCD6", "bone")
         m.bone("jaw", "head_cockpit", pivot=(0, 52.5 * s, -2.5 * s), rotation=(22, 0, 0))
         m.cube("jaw", (-2.5 * s, 50.0 * s, -12.6 * s), (5.0 * s, 2.4 * s, 13.0 * s), "#ECEAE6", "flesh_blood", front_emblem="eva_teeth", side_emblem="eva_teeth")
 
-    # LONG RAZOR-GAUNT ARMS WITH SHARP ELBOW SPURS, FOREARM BLADE FINS & 4 SPLAYED CLAWS!
+    # --- 5. CLEAN ARTICULATED ANIME ARMS & MECHA HANDS (SEVERABLE IN 3D!) ---
     for side, sx in [("l", 1), ("r", -1)]:
         aname = f"arm_{side}"
         fname = f"forearm_{side}"
-        m.bone(aname, "torso", pivot=(sx * 8.2 * s, 45.8 * s, 0), rotation=(-14, 0, sx * -9))
-        ux = (6.8 * s) if sx > 0 else (-9.8 * s)
-        m.cube(aname, (ux, 33 * s, -1.7 * s), (3.0 * s, 13.2 * s, 3.4 * s), secondary, "ribs", accent=accent, trim=trim)
-        # Sharp elbow blade spur jutting backward
-        m.cube(aname, (ux + 0.6 * s, 32.2 * s, 1.4 * s), (1.8 * s, 3.4 * s, 2.6 * s), accent, "armor", rotation=(32, 0, 0), pivot=(ux + 1.5 * s, 33 * s, 1.8 * s))
-        m.bone(fname, aname, pivot=(sx * 8.3 * s, 33 * s, 0), rotation=(-18, 0, 0))
-        m.cube(fname, (ux - (0.1 * s if sx < 0 else 0), 21 * s, -2.0 * s), (3.2 * s, 12.4 * s, 4.0 * s), primary, "armor_stripe", accent=accent, trim=trim)
-        # Razor outer forearm blade-fin
-        fin_x = (ux + 3.0 * s) if sx > 0 else (ux - 1.0 * s)
-        m.cube(fname, (fin_x, 22.5 * s, -0.8 * s), (1.0 * s, 10.5 * s, 2.8 * s), accent, "armor", rotation=(8, 0, sx * -10), pivot=(fin_x, 27 * s, 0))
-        # Gaunt palm + 4 razor splayed claws!
-        m.cube(fname, (ux + 0.3 * s, 17.6 * s, -1.8 * s), (2.6 * s, 3.5 * s, 3.6 * s), secondary, "armor_vent", trim=trim)
-        for ci, cz in enumerate([-1.7, -0.6, 0.5, 1.5]):
-            m.cube(fname, (ux + 0.6 * s, 13.4 * s, cz * s), (0.8 * s, 4.4 * s, 0.75 * s), "#D8DCE4" if head_style == "mp" else accent, "bone", rotation=(-24 + ci * 4, 0, sx * 6), pivot=(ux + 1.0 * s, 17.6 * s, cz * s))
+        m.bone(aname, "torso", pivot=(sx * 7.8 * s, 45.6 * s, 0), rotation=(-4, 0, sx * -5))
+        ux = (6.4 * s) if sx > 0 else (-9.6 * s)
+        # Shoulder ball-joint cap + clean bicep armor
+        m.cube(aname, (ux - 0.2 * s, 43.2 * s, -2.2 * s), (3.6 * s, 3.6 * s, 4.4 * s), primary, "armor", accent=accent, trim=trim)
+        m.cube(aname, (ux + 0.1 * s, 33.0 * s, -1.8 * s), (3.0 * s, 10.6 * s, 3.6 * s), secondary, "ribs", accent=accent, trim=trim)
+        # Clean elbow joint cap
+        m.cube(aname, (ux, 32.0 * s, -1.6 * s), (3.2 * s, 2.4 * s, 3.6 * s), primary, "armor", trim=trim)
+        # Articulated forearm gauntlet + wrist cuff + clean blocky mecha hand!
+        m.bone(fname, aname, pivot=(sx * 8.0 * s, 33.0 * s, 0), rotation=(-12, 0, 0))
+        m.cube(fname, (ux - 0.1 * s, 21.4 * s, -2.0 * s), (3.4 * s, 11.8 * s, 4.0 * s), primary, "armor_stripe", accent=accent, trim=trim)
+        # Crisp forearm wrist cuff ring
+        m.cube(fname, (ux - 0.2 * s, 20.6 * s, -2.1 * s), (3.6 * s, 1.6 * s, 4.2 * s), accent, "armor", trim=trim)
+        # Clean blocky anime mecha hand (palm + joined fingers + thumb — NOT monster claws!)
+        m.cube(fname, (ux + 0.2 * s, 17.2 * s, -1.7 * s), (2.8 * s, 3.6 * s, 3.4 * s), secondary, "armor_vent", trim=trim)
+        m.cube(fname, (ux + 0.4 * s, 14.2 * s, -1.5 * s), (2.4 * s, 3.2 * s, 2.8 * s), primary, "armor", trim=trim)
+        m.cube(fname, (ux + (0.0 if sx > 0 else 2.2) * s, 15.6 * s, -2.4 * s), (1.0 * s, 2.2 * s, 1.2 * s), accent, "armor", trim=trim)
         if replica_spear and side == "r":
-            m.bone("replica_spear", fname, pivot=(-8.3 * s, 18.5 * s, -1 * s), rotation=(76, 0, 0))
+            m.bone("replica_spear", fname, pivot=(-8.0 * s, 18.5 * s, -1 * s), rotation=(76, 0, 0))
             m.cube("replica_spear", (-9.2 * s, -12 * s, -2 * s), (1.5 * s, 54 * s, 1.5 * s), "#3A3F4A", "armor", accent="#88101C", trim="#16181F")
             m.cube("replica_spear", (-10.6 * s, 40 * s, -2.2 * s), (4.4 * s, 14 * s, 2.2 * s), "#788090", "armor", accent="#CC1426")
             m.cube("replica_spear", (-10.6 * s, -22 * s, -2.2 * s), (4.4 * s, 12 * s, 2.2 * s), "#788090", "armor", accent="#CC1426")
 
-    # LONG TAPERED CRANE LEGS WITH POINTED KNEE BLADE SPIKES & SLEEK TALON FEET!
+    # --- 6. LONG ATHLETIC ANIME LEGS WITH PROTRUDING KNEE GUARDS & MECHA BOOTS (SEVERABLE IN 3D!) ---
     for side, sx in [("l", 1), ("r", -1)]:
         lname = f"leg_{side}"
         sname = f"shin_{side}"
-        m.bone(lname, "pelvis", pivot=(sx * 3.1 * s, 26.8 * s, 0), rotation=(-8, 0, sx * -3))
-        lx = (1.2 * s) if sx > 0 else (-4.7 * s)
-        m.cube(lname, (lx, 14.0 * s, -2.2 * s), (3.5 * s, 13.5 * s, 4.5 * s), primary, "armor", accent=accent, trim=trim)
-        m.bone(sname, lname, pivot=(sx * 3.1 * s, 14.0 * s, -0.5 * s), rotation=(10, 0, 0))
-        # Sharp forward-jutting triangular knee spike blade!
-        m.cube(sname, (lx + 0.4 * s, 11.4 * s, -4.4 * s), (2.7 * s, 5.2 * s, 2.4 * s), accent, "armor", trim=trim, rotation=(-24, 0, 0), pivot=(lx + 1.7 * s, 14.0 * s, -3 * s))
-        # Tapered upper & lower shin armor
-        m.cube(sname, (lx + 0.2 * s, 6.2 * s, -2.1 * s), (3.1 * s, 8.0 * s, 4.2 * s), primary, "armor_stripe", accent=accent, trim=trim)
-        m.cube(sname, (lx + 0.45 * s, 1.8 * s, -1.7 * s), (2.6 * s, 4.8 * s, 3.4 * s), secondary, "ribs", accent=accent, trim=trim)
-        # Sleek sharp angled talon boot
-        m.cube(sname, (lx + 0.1 * s, 0, -5.2 * s), (3.3 * s, 2.3 * s, 8.2 * s), secondary, "armor_vent", accent=accent, trim=trim)
+        m.bone(lname, "pelvis", pivot=(sx * 3.1 * s, 26.8 * s, 0), rotation=(-3, 0, 0))
+        lx = (1.1 * s) if sx > 0 else (-4.7 * s)
+        # Sculpted anime armored thigh
+        m.cube(lname, (lx, 14.0 * s, -2.2 * s), (3.6 * s, 13.4 * s, 4.6 * s), primary, "armor", accent=accent, trim=trim)
+        m.bone(sname, lname, pivot=(sx * 3.1 * s, 14.0 * s, -0.4 * s), rotation=(4, 0, 0))
+        # Iconic protruding blocky-angular Evangelion knee armor guard!
+        m.cube(sname, (lx + 0.2 * s, 11.8 * s, -3.6 * s), (3.2 * s, 4.4 * s, 2.0 * s), primary, "armor_stripe", accent=accent, trim=trim)
+        m.cube(sname, (lx + 0.5 * s, 15.6 * s, -3.4 * s), (2.6 * s, 1.6 * s, 1.4 * s), accent, "armor", trim=trim)
+        # Long sleek tapered shin + ankle cuff
+        m.cube(sname, (lx + 0.2 * s, 5.8 * s, -2.1 * s), (3.2 * s, 8.4 * s, 4.2 * s), primary, "armor_stripe", accent=accent, trim=trim)
+        m.cube(sname, (lx + 0.4 * s, 2.0 * s, -1.8 * s), (2.8 * s, 4.2 * s, 3.6 * s), secondary, "ribs", accent=accent, trim=trim)
+        # Sleek armored Evangelion mecha boot
+        m.cube(sname, (lx + 0.1 * s, 0, -4.8 * s), (3.4 * s, 2.4 * s, 7.6 * s), secondary, "armor_vent", accent=accent, trim=trim)
 
-    # 6-SEGMENT ARTICULATED 3D UMBILICAL CABLE CHAIN ON DORSAL SOCKET!
+    # --- 7. SLEEK MATTE-BLACK DORSAL UMBILICAL SOCKET + PURE SOLID BLACK POWER CORD (NO COLORFUL TAIL!) ---
     if with_cable:
-        m.bone("umbilical_socket", "torso", pivot=(0, 39 * s, 5.2 * s))
-        m.cube("umbilical_socket", (-2.2 * s, 36.5 * s, 4.4 * s), (4.4 * s, 4.8 * s, 3.2 * s), "#222630", "armor_vent", accent="#FFAA00", trim="#101218")
-        parent_b = "umbilical_socket"
-        cy = 38 * s
-        cz = 7.4 * s
-        for seg in range(1, 7):
-            cname = f"cable_{seg}"
-            m.bone(cname, parent_b, pivot=(0, cy, cz))
-            seg_len = 6.2 * s
-            ang = 32 - seg * 4
-            m.cube(cname, (-1.5 * s, cy - seg_len, cz - 1.5 * s), (3.0 * s, seg_len + 0.6 * s, 3.0 * s),
-                   "#181B22", "cable", accent="#FFB800" if seg % 2 == 1 else "#00C8FF",
-                   rotation=(ang, 0, 0), pivot=(0, cy, cz))
-            rad = math.radians(ang)
-            cy -= seg_len * math.cos(rad)
-            cz += seg_len * math.sin(rad)
-            parent_b = cname
+        m.bone("umbilical_socket", "torso", pivot=(0, 39 * s, 4.4 * s))
+        m.cube("umbilical_socket", (-2.0 * s, 36.8 * s, 3.8 * s), (4.0 * s, 4.4 * s, 2.2 * s), "#0D0E12", "armor", accent="#181A20", trim="#08080C")
+        # Pure solid jet-black power cord dropping cleanly to the ground socket — hidden in 3D when detached!
+        m.bone("black_umbilical_cord", "umbilical_socket", pivot=(0, 38.0 * s, 5.8 * s))
+        m.cube("black_umbilical_cord", (-1.1 * s, 20.0 * s, 5.2 * s), (2.2 * s, 18.5 * s, 2.2 * s), "#09090D", "armor", accent="#0F1016", trim="#050508",
+               rotation=(18, 0, 0), pivot=(0, 38.0 * s, 5.8 * s))
+        m.cube("black_umbilical_cord", (-1.1 * s, 0.5 * s, 10.6 * s), (2.2 * s, 20.5 * s, 2.2 * s), "#09090D", "armor", accent="#0F1016", trim="#050508",
+               rotation=(10, 0, 0), pivot=(0, 20.5 * s, 11.4 * s))
 
-    # RAZOR-FEATHERED JAGGED VULTURE ANGEL WINGS FOR MP-EVA S2 (stepped sweeping primary blades, NOT flat rectangles!)
+    # RAZOR-FEATHERED ANGEL WINGS FOR MP-EVA S2
     if winged:
         for side, sx in [("l", 1), ("r", -1)]:
             w1 = f"wing_{side}_inner"
             w2 = f"wing_{side}_outer"
             m.bone(w1, "torso", pivot=(sx * 4.5 * s, 45 * s, 4.5 * s), rotation=(14, sx * -18, sx * -20))
             ox1 = (3.5 * s) if sx > 0 else (-22.5 * s)
-            # Swept skeletal wing spar + stepped sharp feather blades
             m.cube(w1, (ox1, 43.5 * s, 4.2 * s), (19 * s, 3.2 * s, 2.2 * s), "#EAE6E0", "bone", accent="#9E0A18")
             for fi in range(4):
                 fx = (4.5 + fi * 4.4) * s if sx > 0 else (-8.0 - fi * 4.4) * s
@@ -887,7 +888,186 @@ def build_3d_weapons():
     m.cube("rightitem", (-0.7, 5, -1.8), (1.4, 18, 3.6), "#FFB700", "plasma", accent="#FFF4B0")
     weapons["at_field_blade"] = (m.to_geo_json(), m.img)
 
+    # 6. 3D EVA Replacement Arm (matches remodeled EVA arm/forearm/gauntlet/hand seamlessly!)
+    m = VoxelModelBuilder("geometry.ngtimpact.weapon_eva_replacement_arm", 128, 128, 3, 3, 1.5)
+    m.bone("rightitem", pivot=(0, 0, 0))
+    m.cube("rightitem", (-1.8, 9.0, -2.0), (3.6, 3.4, 4.0), "#4D2488", "armor", accent="#48FF28", trim="#14161E")
+    m.cube("rightitem", (-1.5, 2.0, -1.7), (3.0, 7.2, 3.4), "#161B2A", "ribs", accent="#48FF28", trim="#0B0E18")
+    m.cube("rightitem", (-1.7, -7.2, -1.9), (3.4, 9.4, 3.8), "#4D2488", "armor_stripe", accent="#48FF28", trim="#14161E")
+    m.cube("rightitem", (-1.8, -8.2, -2.0), (3.6, 1.2, 4.0), "#48FF28", "armor", trim="#0B0E18")
+    m.cube("rightitem", (-1.4, -11.4, -1.6), (2.8, 3.2, 3.2), "#161B2A", "armor_vent", trim="#0B0E18")
+    weapons["eva_replacement_arm"] = (m.to_geo_json(), m.img)
+
+    # 7. 3D EVA Replacement Leg (matches remodeled EVA thigh/knee guard/shin/mecha boot seamlessly!)
+    m = VoxelModelBuilder("geometry.ngtimpact.weapon_eva_replacement_leg", 128, 128, 3, 3, 1.5)
+    m.bone("rightitem", pivot=(0, 0, 0))
+    m.cube("rightitem", (-1.8, 4.0, -2.2), (3.6, 8.8, 4.4), "#4D2488", "armor", accent="#48FF28", trim="#14161E")
+    m.cube("rightitem", (-1.6, 1.8, -3.4), (3.2, 3.8, 1.8), "#4D2488", "armor_stripe", accent="#48FF28", trim="#14161E")
+    m.cube("rightitem", (-1.6, -5.8, -2.0), (3.2, 7.8, 4.0), "#4D2488", "armor_stripe", accent="#48FF28", trim="#14161E")
+    m.cube("rightitem", (-1.4, -9.2, -1.7), (2.8, 3.6, 3.4), "#161B2A", "ribs", accent="#48FF28", trim="#0B0E18")
+    m.cube("rightitem", (-1.7, -11.4, -4.4), (3.4, 2.2, 6.8), "#161B2A", "armor_vent", accent="#48FF28", trim="#0B0E18")
+    weapons["eva_replacement_leg"] = (m.to_geo_json(), m.img)
+
     return weapons
+
+
+def generate_battle_wear_textures(base_img: Image.Image, uid: str):
+    """Generates 3 progressive visible battle-wear texture variants (dmg1..dmg3) deterministically per EVA."""
+    rng = random.Random(zlib.crc32(uid.encode()))
+    w, h = base_img.size
+    for level in (1, 2, 3):
+        worn = base_img.copy()
+        draw = ImageDraw.Draw(worn, "RGBA")
+        scorch_count = 34 * level
+        crack_count = 24 * level
+        # Battle scorch & plasma burn patches on painted armor regions
+        for _ in range(scorch_count):
+            cx = rng.randint(8, w - 9)
+            cy = rng.randint(8, h - 9)
+            px = worn.getpixel((cx, cy))
+            if px[3] < 200:
+                continue
+            rx = rng.randint(3, 6 + level * 4)
+            ry = rng.randint(2, 5 + level * 3)
+            alpha = 70 + level * 36
+            draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(16, 14, 18, alpha))
+            if level >= 2:
+                draw.ellipse([cx - max(1, rx // 2), cy - max(1, ry // 2), cx + max(1, rx // 2), cy + max(1, ry // 2)],
+                             fill=(38, 22, 18, 95 + level * 25))
+        # Sharp armor scratches, structural cracks & critical exposed crimson muscle/sparks
+        for _ in range(crack_count):
+            x0 = rng.randint(6, w - 7)
+            y0 = rng.randint(6, h - 7)
+            if worn.getpixel((x0, y0))[3] < 200:
+                continue
+            pts = [(x0, y0)]
+            cx, cy = x0, y0
+            for _seg in range(3 + level):
+                cx = max(2, min(w - 3, cx + rng.randint(-12, 12)))
+                cy = max(2, min(h - 3, cy + rng.randint(-10, 10)))
+                pts.append((cx, cy))
+            draw.line(pts, fill=(10, 8, 12, 215), width=max(1, level))
+            if level >= 2:
+                # Bright sheared metal edge beside crack
+                pts2 = [(p[0] + 1, p[1] + 1) for p in pts]
+                draw.line(pts2, fill=(195, 205, 220, 130), width=1)
+            if level == 3:
+                # Critical torn armor exposing dark crimson EVA bio-muscle & orange spark glow
+                draw.line(pts[:3], fill=(145, 16, 26, 210), width=2)
+                ex, ey = pts[-1]
+                draw.rectangle([ex - 1, ey - 1, ex + 1, ey + 1], fill=(255, 140, 30, 220))
+        worn.save(BRP / f"textures/entity/{uid}_dmg{level}.png")
+        worn.save(JRES / f"textures/entity/{uid}_dmg{level}.png")
+
+
+def generate_entry_plug_hud_textures():
+    """Creates crisp 180/360-degree Entry Plug Glass Visor HUD PNGs inspired by sci-fi tactical cockpit HUDs."""
+    ui_dir = BRP / "textures/ui"
+    ui_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Translucent Entry Plug 360° Curved Glass Visor Frame (512x288 RGBA, totally unobstructed center!)
+    w, h = 512, 288
+    visor = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(visor, "RGBA")
+    # Subtle dark smoked-glass peripheral vignette bands along outer edges ONLY
+    for i in range(18):
+        a = int((18 - i) * 4.2)
+        d.rectangle([0, i, w - 1, i], fill=(6, 14, 24, a))
+        d.rectangle([0, h - 1 - i, w - 1, h - 1 - i], fill=(6, 14, 24, a))
+    for i in range(28):
+        a = int((28 - i) * 3.8)
+        d.rectangle([i, 0, i, h - 1], fill=(6, 16, 28, a))
+        d.rectangle([w - 1 - i, 0, w - 1 - i, h - 1], fill=(6, 16, 28, a))
+    # Curved 360° panoramic Entry Plug inner glass telemetry arcs (left & right peripheral arcs)
+    d.arc([-70, 26, 118, h - 26], start=-68, end=68, fill=(0, 212, 255, 155), width=2)
+    d.arc([-80, 36, 108, h - 36], start=-60, end=60, fill=(255, 138, 28, 110), width=1)
+    d.arc([w - 118, 26, w + 70, h - 26], start=112, end=248, fill=(0, 212, 255, 155), width=2)
+    d.arc([w - 108, 36, w + 80, h - 36], start=120, end=240, fill=(255, 138, 28, 110), width=1)
+    # Crisp Evangelion Entry Plug corner telemetry brackets + subtle top/bottom horizon rails
+    teal = (0, 224, 255, 195)
+    amber = (255, 154, 34, 190)
+    # Top & bottom subtle holographic cockpit canopy lines
+    d.line([(68, 14), (178, 14)], fill=teal, width=1)
+    d.line([(w - 178, 14), (w - 68, 14)], fill=teal, width=1)
+    d.line([(84, h - 14), (206, h - 14)], fill=amber, width=1)
+    d.line([(w - 206, h - 14), (w - 84, h - 14)], fill=amber, width=1)
+    # Corner L-brackets
+    for (cx, cy, dx, dy) in [(12, 12, 1, 1), (w - 13, 12, -1, 1), (12, h - 13, 1, -1), (w - 13, h - 13, -1, -1)]:
+        d.line([(cx, cy), (cx + dx * 28, cy)], fill=amber, width=2)
+        d.line([(cx, cy), (cx, cy + dy * 20)], fill=amber, width=2)
+    # Subtle glass specular reflection streaks in far corners
+    d.line([(16, 42), (44, 18)], fill=(180, 240, 255, 48), width=2)
+    d.line([(w - 44, 18), (w - 16, 42)], fill=(180, 240, 255, 48), width=2)
+    # Left & right subtle range-tick scales on the curved glass
+    for ty in range(64, h - 64, 14):
+        tick_len = 8 if (ty // 14) % 2 == 0 else 4
+        d.line([(18, ty), (18 + tick_len, ty)], fill=(0, 216, 255, 125), width=1)
+        d.line([(w - 18 - tick_len, ty), (w - 18, ty)], fill=(0, 216, 255, 125), width=1)
+    visor.save(ui_dir / "eva_visor_frame.png")
+
+    # 2. Precision Evangelion Weapon Target Crosshair (128x128 RGBA)
+    cw, ch = 128, 128
+    ch_img = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(ch_img, "RGBA")
+    cx, cy = 64, 64
+    # Outer tactical lock-on corner brackets (inspired by sci-fi HUD reference)
+    br = 34
+    bl = 12
+    c_cyan = (0, 232, 255, 225)
+    c_amber = (255, 136, 24, 235)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            bx, by = cx + sx * br, cy + sy * br
+            cd.line([(bx, by), (bx - sx * bl, by)], fill=c_cyan, width=2)
+            cd.line([(bx, by), (bx, by - sy * bl)], fill=c_cyan, width=2)
+    # Inner hexagonal AT-Field target ring
+    pts = []
+    for k in range(6):
+        ang = math.radians(k * 60 - 30)
+        pts.append((cx + math.cos(ang) * 18, cy + math.sin(ang) * 18))
+    pts.append(pts[0])
+    cd.line(pts, fill=c_amber, width=2)
+    # Cardinal directional hit-zone ticks
+    cd.line([(cx - 28, cy), (cx - 10, cy)], fill=c_cyan, width=2)
+    cd.line([(cx + 10, cy), (cx + 28, cy)], fill=c_cyan, width=2)
+    cd.line([(cx, cy - 28), (cx, cy - 10)], fill=c_cyan, width=2)
+    cd.line([(cx, cy + 10), (cx, cy + 28)], fill=c_cyan, width=2)
+    # Center precision dot
+    cd.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=(255, 64, 48, 255))
+    ch_img.save(ui_dir / "eva_crosshair.png")
+
+    # 2b. Custom dark smoked-glass HUD panel background (avoids vanilla textures/ui/Black reference!)
+    pbg = Image.new("RGBA", (64, 64), (8, 16, 28, 165))
+    pd = ImageDraw.Draw(pbg, "RGBA")
+    pd.rectangle([0, 0, 63, 63], outline=(0, 212, 255, 190), width=1)
+    pd.line([(0, 0), (14, 0)], fill=(255, 148, 30, 230), width=2)
+    pd.line([(50, 63), (63, 63)], fill=(255, 148, 30, 230), width=2)
+    pbg.save(ui_dir / "eva_hud_panel_bg.png")
+
+    # 3. Crisp 32x32 Inventory Icons for Craftable 3D Replacement EVA Arm & Leg (Bedrock + Java)
+    brp_items = BRP / "textures/items"
+    jres_items = JRES / "textures/item"
+    brp_items.mkdir(parents=True, exist_ok=True)
+    jres_items.mkdir(parents=True, exist_ok=True)
+
+    arm_ic = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    ad = ImageDraw.Draw(arm_ic, "RGBA")
+    ad.rectangle([10, 3, 22, 10], fill=(77, 36, 136, 255), outline=(20, 22, 30, 255))
+    ad.rectangle([12, 10, 20, 17], fill=(24, 28, 42, 255), outline=(72, 255, 40, 255))
+    ad.rectangle([11, 17, 21, 26], fill=(77, 36, 136, 255), outline=(20, 22, 30, 255))
+    ad.rectangle([11, 24, 21, 26], fill=(72, 255, 40, 255))
+    ad.rectangle([12, 26, 20, 30], fill=(32, 36, 48, 255), outline=(20, 22, 30, 255))
+    arm_ic.save(brp_items / "eva_replacement_arm.png")
+    arm_ic.save(jres_items / "eva_replacement_arm.png")
+
+    leg_ic = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(leg_ic, "RGBA")
+    ld.rectangle([11, 2, 21, 12], fill=(77, 36, 136, 255), outline=(20, 22, 30, 255))
+    ld.rectangle([9, 10, 20, 16], fill=(72, 255, 40, 255), outline=(20, 22, 30, 255))
+    ld.rectangle([12, 16, 20, 25], fill=(77, 36, 136, 255), outline=(20, 22, 30, 255))
+    ld.rectangle([8, 25, 22, 30], fill=(28, 32, 46, 255), outline=(72, 255, 40, 255))
+    leg_ic.save(brp_items / "eva_replacement_leg.png")
+    leg_ic.save(jres_items / "eva_replacement_leg.png")
 
 
 def write_bedrock_attachables(weapon_ids):
@@ -915,8 +1095,8 @@ def write_java_3d_item_models(weapons: dict):
     cm = VoxelModelBuilder("geometry.ngtimpact.item_umbilical_cable_segment", 64, 64, 2, 2, 1)
     cm.bone("rightitem", pivot=(0, 0, 0))
     for i in range(4):
-        cm.cube("rightitem", (-2, -8 + i * 4, -2), (4, 4, 4), "#1C2028", "cable",
-                accent="#FFB800" if i % 2 == 0 else "#00C8FF")
+        cm.cube("rightitem", (-2, -8 + i * 4, -2), (4, 4, 4), "#090A0E", "armor",
+                accent="#12141C", trim="#050508")
     all_3d["umbilical_cable_segment"] = (cm.to_geo_json(), cm.img)
     (JRES / "textures/entity").mkdir(parents=True, exist_ok=True)
     cm.img.save(JRES / "textures/entity/weapon_umbilical_cable_segment.png")
@@ -1002,40 +1182,33 @@ def build_all_animations():
     return {
         "format_version": "1.10.0",
         "animations": {
-            # --- EVAs (multi-joint walk, idle, punch/slash attack, berserk roar, cable sway, MP-EVA flight!) ---
+            # --- EVAs (zero-jitter multi-joint walk, idle, attack, berserk roar, shutdown slump, pure-black cord sway!) ---
             "animation.ngtimpact.eva.idle": {
                 "loop": True,
                 "bones": {
-                    "torso": {"rotation": ["math.sin(query.anim_time * 110) * 1.8", 0, 0]},
-                    "head_cockpit": {"rotation": ["math.sin(query.anim_time * 110 - 30) * 2.2", "query.target_y_rotation * 0.4", 0]},
-                    "arm_l": {"rotation": ["math.sin(query.anim_time * 110) * 4 - 6", 0, 6]},
-                    "forearm_l": {"rotation": ["-18 + math.sin(query.anim_time * 110) * 3", 0, 0]},
-                    "arm_r": {"rotation": ["-math.sin(query.anim_time * 110) * 4 - 6", 0, -6]},
-                    "forearm_r": {"rotation": ["-18 - math.sin(query.anim_time * 110) * 3", 0, 0]},
-                    "cable_1": {"rotation": ["math.sin(query.anim_time * 90) * 5", 0, "math.cos(query.anim_time * 75) * 4"]},
-                    "cable_2": {"rotation": ["math.sin(query.anim_time * 90 - 40) * 7", 0, "math.cos(query.anim_time * 75 - 40) * 6"]},
-                    "cable_3": {"rotation": ["math.sin(query.anim_time * 90 - 80) * 9", 0, "math.cos(query.anim_time * 75 - 80) * 7"]},
-                    "cable_4": {"rotation": ["math.sin(query.anim_time * 90 - 120) * 10", 0, "math.cos(query.anim_time * 75 - 120) * 8"]},
-                    "cable_5": {"rotation": ["math.sin(query.anim_time * 90 - 160) * 12", 0, "math.cos(query.anim_time * 75 - 160) * 9"]},
-                    "cable_6": {"rotation": ["math.sin(query.anim_time * 90 - 200) * 14", 0, "math.cos(query.anim_time * 75 - 200) * 10"]}
+                    "torso": {"rotation": ["math.sin(query.anim_time * 95) * 1.4", 0, 0]},
+                    "head_cockpit": {"rotation": ["math.sin(query.anim_time * 95 - 30) * 1.6", "math.clamp(query.target_y_rotation * 0.35, -35, 35)", 0]},
+                    "arm_l": {"rotation": ["math.sin(query.anim_time * 95) * 3.0 - 4", 0, 4]},
+                    "forearm_l": {"rotation": ["-14 + math.sin(query.anim_time * 95) * 2.0", 0, 0]},
+                    "arm_r": {"rotation": ["-math.sin(query.anim_time * 95) * 3.0 - 4", 0, -4]},
+                    "forearm_r": {"rotation": ["-14 - math.sin(query.anim_time * 95) * 2.0", 0, 0]},
+                    "black_umbilical_cord": {"rotation": ["math.sin(query.anim_time * 70) * 2.5", 0, "math.cos(query.anim_time * 60) * 2.0"]}
                 }
             },
             "animation.ngtimpact.eva.walk": {
                 "loop": True,
                 "bones": {
-                    "pelvis": {"position": [0, "(1.0 - math.cos(query.modified_distance_moved * 22)) * 0.35 * math.min(1.0, query.modified_move_speed)", 0]},
-                    "torso": {"rotation": ["5 * math.min(1.0, query.modified_move_speed) + math.sin(query.modified_distance_moved * 22) * 1.6 * math.min(1.0, query.modified_move_speed)", "math.sin(query.modified_distance_moved * 11) * 5 * math.min(1.0, query.modified_move_speed)", 0]},
-                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 11) * 32 * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "shin_l": {"rotation": ["math.max(0, -math.cos(query.modified_distance_moved * 11) * 28) * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 11) * 32 * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "shin_r": {"rotation": ["math.max(0, math.cos(query.modified_distance_moved * 11) * 28) * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "arm_l": {"rotation": ["-math.sin(query.modified_distance_moved * 11) * 26 * math.min(1.0, query.modified_move_speed)", 0, 8]},
-                    "forearm_l": {"rotation": ["-22 - math.max(0, math.sin(query.modified_distance_moved * 11) * 14) * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "arm_r": {"rotation": ["math.sin(query.modified_distance_moved * 11) * 26 * math.min(1.0, query.modified_move_speed)", 0, -8]},
-                    "forearm_r": {"rotation": ["-22 - math.max(0, -math.sin(query.modified_distance_moved * 11) * 14) * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "cable_1": {"rotation": ["16 + math.sin(query.modified_distance_moved * 11) * 8 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 11) * 6 * math.min(1.0, query.modified_move_speed)"]},
-                    "cable_3": {"rotation": ["12 + math.sin(query.modified_distance_moved * 11 - 60) * 12 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 11 - 60) * 10 * math.min(1.0, query.modified_move_speed)"]},
-                    "cable_5": {"rotation": ["8 + math.sin(query.modified_distance_moved * 11 - 120) * 14 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 11 - 120) * 12 * math.min(1.0, query.modified_move_speed)"]}
+                    "pelvis": {"position": [0, "(1.0 - math.cos(query.modified_distance_moved * 22)) * 0.28 * math.min(1.0, query.modified_move_speed)", 0]},
+                    "torso": {"rotation": ["4 * math.min(1.0, query.modified_move_speed) + math.sin(query.modified_distance_moved * 22) * 1.2 * math.min(1.0, query.modified_move_speed)", "math.sin(query.modified_distance_moved * 11) * 4 * math.min(1.0, query.modified_move_speed)", 0]},
+                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 11) * 28 * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "shin_l": {"rotation": ["math.max(0, -math.cos(query.modified_distance_moved * 11) * 24) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 11) * 28 * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "shin_r": {"rotation": ["math.max(0, math.cos(query.modified_distance_moved * 11) * 24) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "arm_l": {"rotation": ["-math.sin(query.modified_distance_moved * 11) * 22 * math.min(1.0, query.modified_move_speed)", 0, 6]},
+                    "forearm_l": {"rotation": ["-18 - math.max(0, math.sin(query.modified_distance_moved * 11) * 12) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "arm_r": {"rotation": ["math.sin(query.modified_distance_moved * 11) * 22 * math.min(1.0, query.modified_move_speed)", 0, -6]},
+                    "forearm_r": {"rotation": ["-18 - math.max(0, -math.sin(query.modified_distance_moved * 11) * 12) * math.min(1.0, query.modified_move_speed)", 0, 0]},
+                    "black_umbilical_cord": {"rotation": ["8 + math.sin(query.modified_distance_moved * 11) * 4 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 11) * 3 * math.min(1.0, query.modified_move_speed)"]}
                 }
             },
             "animation.ngtimpact.eva.attack": {
@@ -1055,6 +1228,18 @@ def build_all_animations():
                     "jaw": {"rotation": ["28 + (0.5 - 0.5 * math.cos(query.anim_time * 140)) * 18", 0, 0]},
                     "arm_l": {"rotation": ["-38 + math.sin(query.anim_time * 120) * 10", 0, 20]},
                     "arm_r": {"rotation": ["-38 - math.sin(query.anim_time * 120) * 10", 0, -20]}
+                }
+            },
+            "animation.ngtimpact.eva.shutdown": {
+                "loop": True,
+                "bones": {
+                    "pelvis": {"position": [0, -3.2, 0]},
+                    "torso": {"rotation": [24, 0, 0]},
+                    "head_cockpit": {"rotation": [28, 0, 0]},
+                    "arm_l": {"rotation": [12, 0, 4]},
+                    "forearm_l": {"rotation": [-4, 0, 0]},
+                    "arm_r": {"rotation": [12, 0, -4]},
+                    "forearm_r": {"rotation": [-4, 0, 0]}
                 }
             },
             "animation.ngtimpact.mp_eva.fly": {
@@ -1272,7 +1457,8 @@ def build_all_animation_controllers():
                         "blend_transition": 0.25,
                         "animations": ["idle"],
                         "transitions": [
-                            {"berserk": "query.health < (query.max_health * 0.25)"},
+                            {"shutdown": "query.skin_id == 2"},
+                            {"berserk": "query.skin_id == 1"},
                             {"attack": "variable.attack_time > 0.0"},
                             {"walk": "query.ground_speed > 0.18"}
                         ]
@@ -1281,7 +1467,8 @@ def build_all_animation_controllers():
                         "blend_transition": 0.22,
                         "animations": ["walk"],
                         "transitions": [
-                            {"berserk": "query.health < (query.max_health * 0.25)"},
+                            {"shutdown": "query.skin_id == 2"},
+                            {"berserk": "query.skin_id == 1"},
                             {"attack": "variable.attack_time > 0.0"},
                             {"idle": "query.ground_speed < 0.08"}
                         ]
@@ -1297,7 +1484,15 @@ def build_all_animation_controllers():
                         "blend_transition": 0.22,
                         "animations": ["berserk", "walk"],
                         "transitions": [
-                            {"idle": "query.health >= (query.max_health * 0.28)"}
+                            {"idle": "query.skin_id != 1"}
+                        ]
+                    },
+                    "shutdown": {
+                        "blend_transition": 0.30,
+                        "animations": ["shutdown"],
+                        "transitions": [
+                            {"berserk": "query.skin_id == 1"},
+                            {"idle": "query.skin_id == 0"}
                         ]
                     }
                 }
@@ -1381,7 +1576,12 @@ def main():
         uid = cfg[0]
         geo, tex = build_eva_unit(*cfg)
         save_entity_asset(uid, geo, tex)
+        if uid in ("eva_unit_00", "eva_unit_01", "eva_unit_02"):
+            generate_battle_wear_textures(tex, uid)
         previews.append((uid, geo, tex))
+
+    # --- 1B. ENTRY PLUG 180/360-DEGREE GLASS VISOR HUD PNGs ---
+    generate_entry_plug_hud_textures()
 
     # --- 2. ALL 10 INDIVIDUALLY SCULPTED ANGELS ---
     angel_builders = [

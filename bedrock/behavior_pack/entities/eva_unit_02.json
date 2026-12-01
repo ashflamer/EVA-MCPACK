@@ -14,16 +14,12 @@
           "eva_unit_02"
         ]
       },
-      "minecraft:health": {
-        "value": 400,
-        "max": 400
-      },
       "minecraft:collision_box": {
-        "width": 2.23,
-        "height": 7.09
+        "width": 1.83,
+        "height": 6.89
       },
       "minecraft:scale": {
-        "value": 6.8
+        "value": 7.1
       },
       "minecraft:movement": {
         "value": 0.58
@@ -34,6 +30,23 @@
       },
       "minecraft:knockback_resistance": {
         "value": 1.0
+      },
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "all",
+            "deals_damage": "no"
+          }
+        ]
+      },
+      "minecraft:variant": {
+        "value": 0
+      },
+      "minecraft:mark_variant": {
+        "value": 1
+      },
+      "minecraft:skin_id": {
+        "value": 0
       },
       "minecraft:persistent": {},
       "minecraft:follow_range": {
@@ -68,7 +81,7 @@
           {
             "position": [
               0.0,
-              5.53,
+              5.37,
               -0.35
             ],
             "rotate_rider_by": 0,
@@ -79,6 +92,1644 @@
       "minecraft:nameable": {
         "always_show": true,
         "allow_name_tag_renaming": false
+      }
+    },
+    "component_groups": {
+      "wear_0": {
+        "minecraft:variant": {
+          "value": 0
+        }
+      },
+      "wear_1": {
+        "minecraft:variant": {
+          "value": 1
+        }
+      },
+      "wear_2": {
+        "minecraft:variant": {
+          "value": 2
+        }
+      },
+      "wear_3": {
+        "minecraft:variant": {
+          "value": 3
+        }
+      },
+      "pose_0": {
+        "minecraft:skin_id": {
+          "value": 0
+        }
+      },
+      "pose_1": {
+        "minecraft:skin_id": {
+          "value": 1
+        }
+      },
+      "pose_2": {
+        "minecraft:skin_id": {
+          "value": 2
+        }
+      },
+      "parts_0": {
+        "minecraft:mark_variant": {
+          "value": 0
+        }
+      },
+      "parts_1": {
+        "minecraft:mark_variant": {
+          "value": 1
+        }
+      },
+      "parts_2": {
+        "minecraft:mark_variant": {
+          "value": 2
+        }
+      },
+      "parts_3": {
+        "minecraft:mark_variant": {
+          "value": 3
+        }
+      },
+      "parts_4": {
+        "minecraft:mark_variant": {
+          "value": 4
+        }
+      },
+      "parts_5": {
+        "minecraft:mark_variant": {
+          "value": 5
+        }
+      },
+      "parts_6": {
+        "minecraft:mark_variant": {
+          "value": 6
+        }
+      },
+      "parts_7": {
+        "minecraft:mark_variant": {
+          "value": 7
+        }
+      },
+      "parts_8": {
+        "minecraft:mark_variant": {
+          "value": 8
+        }
+      },
+      "parts_9": {
+        "minecraft:mark_variant": {
+          "value": 9
+        }
+      },
+      "parts_10": {
+        "minecraft:mark_variant": {
+          "value": 10
+        }
+      },
+      "parts_11": {
+        "minecraft:mark_variant": {
+          "value": 11
+        }
+      },
+      "parts_12": {
+        "minecraft:mark_variant": {
+          "value": 12
+        }
+      },
+      "parts_13": {
+        "minecraft:mark_variant": {
+          "value": 13
+        }
+      },
+      "parts_14": {
+        "minecraft:mark_variant": {
+          "value": 14
+        }
+      },
+      "parts_15": {
+        "minecraft:mark_variant": {
+          "value": 15
+        }
+      },
+      "parts_16": {
+        "minecraft:mark_variant": {
+          "value": 16
+        }
+      },
+      "parts_17": {
+        "minecraft:mark_variant": {
+          "value": 17
+        }
+      },
+      "parts_18": {
+        "minecraft:mark_variant": {
+          "value": 18
+        }
+      },
+      "parts_19": {
+        "minecraft:mark_variant": {
+          "value": 19
+        }
+      },
+      "parts_20": {
+        "minecraft:mark_variant": {
+          "value": 20
+        }
+      },
+      "parts_21": {
+        "minecraft:mark_variant": {
+          "value": 21
+        }
+      },
+      "parts_22": {
+        "minecraft:mark_variant": {
+          "value": 22
+        }
+      },
+      "parts_23": {
+        "minecraft:mark_variant": {
+          "value": 23
+        }
+      },
+      "parts_24": {
+        "minecraft:mark_variant": {
+          "value": 24
+        }
+      },
+      "parts_25": {
+        "minecraft:mark_variant": {
+          "value": 25
+        }
+      },
+      "parts_26": {
+        "minecraft:mark_variant": {
+          "value": 26
+        }
+      },
+      "parts_27": {
+        "minecraft:mark_variant": {
+          "value": 27
+        }
+      },
+      "parts_28": {
+        "minecraft:mark_variant": {
+          "value": 28
+        }
+      },
+      "parts_29": {
+        "minecraft:mark_variant": {
+          "value": 29
+        }
+      },
+      "parts_30": {
+        "minecraft:mark_variant": {
+          "value": 30
+        }
+      },
+      "parts_31": {
+        "minecraft:mark_variant": {
+          "value": 31
+        }
+      }
+    },
+    "events": {
+      "ngtimpact:wear_0": {
+        "remove": {
+          "component_groups": [
+            "wear_1",
+            "wear_2",
+            "wear_3"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "wear_0"
+          ]
+        }
+      },
+      "ngtimpact:wear_1": {
+        "remove": {
+          "component_groups": [
+            "wear_0",
+            "wear_2",
+            "wear_3"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "wear_1"
+          ]
+        }
+      },
+      "ngtimpact:wear_2": {
+        "remove": {
+          "component_groups": [
+            "wear_0",
+            "wear_1",
+            "wear_3"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "wear_2"
+          ]
+        }
+      },
+      "ngtimpact:wear_3": {
+        "remove": {
+          "component_groups": [
+            "wear_0",
+            "wear_1",
+            "wear_2"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "wear_3"
+          ]
+        }
+      },
+      "ngtimpact:pose_0": {
+        "remove": {
+          "component_groups": [
+            "pose_1",
+            "pose_2"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "pose_0"
+          ]
+        }
+      },
+      "ngtimpact:pose_1": {
+        "remove": {
+          "component_groups": [
+            "pose_0",
+            "pose_2"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "pose_1"
+          ]
+        }
+      },
+      "ngtimpact:pose_2": {
+        "remove": {
+          "component_groups": [
+            "pose_0",
+            "pose_1"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "pose_2"
+          ]
+        }
+      },
+      "ngtimpact:parts_0": {
+        "remove": {
+          "component_groups": [
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_0"
+          ]
+        }
+      },
+      "ngtimpact:parts_1": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_1"
+          ]
+        }
+      },
+      "ngtimpact:parts_2": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_2"
+          ]
+        }
+      },
+      "ngtimpact:parts_3": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_3"
+          ]
+        }
+      },
+      "ngtimpact:parts_4": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_4"
+          ]
+        }
+      },
+      "ngtimpact:parts_5": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_5"
+          ]
+        }
+      },
+      "ngtimpact:parts_6": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_6"
+          ]
+        }
+      },
+      "ngtimpact:parts_7": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_7"
+          ]
+        }
+      },
+      "ngtimpact:parts_8": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_8"
+          ]
+        }
+      },
+      "ngtimpact:parts_9": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_9"
+          ]
+        }
+      },
+      "ngtimpact:parts_10": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_10"
+          ]
+        }
+      },
+      "ngtimpact:parts_11": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_11"
+          ]
+        }
+      },
+      "ngtimpact:parts_12": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_12"
+          ]
+        }
+      },
+      "ngtimpact:parts_13": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_13"
+          ]
+        }
+      },
+      "ngtimpact:parts_14": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_14"
+          ]
+        }
+      },
+      "ngtimpact:parts_15": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_15"
+          ]
+        }
+      },
+      "ngtimpact:parts_16": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_16"
+          ]
+        }
+      },
+      "ngtimpact:parts_17": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_17"
+          ]
+        }
+      },
+      "ngtimpact:parts_18": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_18"
+          ]
+        }
+      },
+      "ngtimpact:parts_19": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_19"
+          ]
+        }
+      },
+      "ngtimpact:parts_20": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_20"
+          ]
+        }
+      },
+      "ngtimpact:parts_21": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_21"
+          ]
+        }
+      },
+      "ngtimpact:parts_22": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_22"
+          ]
+        }
+      },
+      "ngtimpact:parts_23": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_23"
+          ]
+        }
+      },
+      "ngtimpact:parts_24": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_24"
+          ]
+        }
+      },
+      "ngtimpact:parts_25": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_25"
+          ]
+        }
+      },
+      "ngtimpact:parts_26": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_26"
+          ]
+        }
+      },
+      "ngtimpact:parts_27": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_28",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_27"
+          ]
+        }
+      },
+      "ngtimpact:parts_28": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_29",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_28"
+          ]
+        }
+      },
+      "ngtimpact:parts_29": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_30",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_29"
+          ]
+        }
+      },
+      "ngtimpact:parts_30": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_31"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_30"
+          ]
+        }
+      },
+      "ngtimpact:parts_31": {
+        "remove": {
+          "component_groups": [
+            "parts_0",
+            "parts_1",
+            "parts_2",
+            "parts_3",
+            "parts_4",
+            "parts_5",
+            "parts_6",
+            "parts_7",
+            "parts_8",
+            "parts_9",
+            "parts_10",
+            "parts_11",
+            "parts_12",
+            "parts_13",
+            "parts_14",
+            "parts_15",
+            "parts_16",
+            "parts_17",
+            "parts_18",
+            "parts_19",
+            "parts_20",
+            "parts_21",
+            "parts_22",
+            "parts_23",
+            "parts_24",
+            "parts_25",
+            "parts_26",
+            "parts_27",
+            "parts_28",
+            "parts_29",
+            "parts_30"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "parts_31"
+          ]
+        }
       }
     }
   }

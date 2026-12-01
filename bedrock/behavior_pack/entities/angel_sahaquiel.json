@@ -15,10 +15,6 @@
           "flying"
         ]
       },
-      "minecraft:health": {
-        "value": 1350,
-        "max": 1350
-      },
       "minecraft:collision_box": {
         "width": 6.31,
         "height": 1.15
@@ -35,6 +31,10 @@
       },
       "minecraft:knockback_resistance": {
         "value": 1.0
+      },
+      "minecraft:health": {
+        "value": 1350,
+        "max": 1350
       },
       "minecraft:persistent": {},
       "minecraft:follow_range": {
