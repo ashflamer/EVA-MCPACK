@@ -115,10 +115,10 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
         for ry in (35.5, 37.8, 40.0):
             m.cube("torso", (-4.4 * s, ry * s, -3.7 * s), (8.8 * s, 1.0 * s, 1.2 * s), "#E8E2DA", "bone")
 
-    # Clean dorsal Entry Plug housing & armored spinal vertebrae along upper back
-    m.cube("torso", (-3.8 * s, 48.0 * s, -0.4 * s), (7.6 * s, 3.6 * s, 6.8 * s), secondary, "armor_vent", accent=accent, trim=trim, rotation=(14, 0, 0), pivot=(0, 48.5 * s, 2 * s))
-    for i, vy in enumerate([46.6, 43.2, 39.8, 36.4, 33.2]):
-        m.cube("torso", (-1.2 * s, vy * s, 3.8 * s), (2.4 * s, 2.4 * s, 2.6 * s), "#F0F2F6" if head_style == "eva00" else (accent if i == 0 else primary), "armor", trim=trim)
+    # Clean flush dorsal Entry Plug housing & armored spinal vertebrae along upper back
+    m.cube("torso", (-3.2 * s, 47.0 * s, -0.6 * s), (6.4 * s, 2.4 * s, 5.2 * s), secondary, "armor_vent", accent=accent, trim=trim, rotation=(-6, 0, 0), pivot=(0, 48.0 * s, 2.0 * s))
+    for i, vy in enumerate([46.2, 43.0, 39.8, 36.6, 33.4]):
+        m.cube("torso", (-1.2 * s, vy * s, 3.6 * s), (2.4 * s, 2.4 * s, 2.2 * s), "#F0F2F6" if head_style == "eva00" else (accent if i == 0 else primary), "armor", trim=trim)
 
     # --- 3. ICONIC ANIME TALL RECTANGULAR-WEDGE SHOULDER PYLONS ---
     for side, sx, rotz in [("l", 1, -6), ("r", -1, 6)]:
@@ -222,16 +222,33 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
         # Sleek armored Evangelion mecha boot
         m.cube(sname, (lx + 0.1 * s, 0, -4.8 * s), (3.4 * s, 2.4 * s, 7.6 * s), secondary, "armor_vent", accent=accent, trim=trim)
 
-    # --- 7. SLEEK MATTE-BLACK DORSAL UMBILICAL SOCKET + PURE SOLID BLACK POWER CORD (NO COLORFUL TAIL!) ---
+    # --- 7. SLEEK MATTE-BLACK DORSAL UMBILICAL SOCKET + CONTINUOUS PURE-BLACK POWER CORD (ALL EVAs, ZERO CLIPPING!) ---
     if with_cable:
-        m.bone("umbilical_socket", "torso", pivot=(0, 39 * s, 4.4 * s))
-        m.cube("umbilical_socket", (-2.0 * s, 36.8 * s, 3.8 * s), (4.0 * s, 4.4 * s, 2.2 * s), "#0D0E12", "armor", accent="#181A20", trim="#08080C")
-        # Pure solid jet-black power cord dropping cleanly to the ground socket — hidden in 3D when detached!
-        m.bone("black_umbilical_cord", "umbilical_socket", pivot=(0, 38.0 * s, 5.8 * s))
-        m.cube("black_umbilical_cord", (-1.1 * s, 20.0 * s, 5.2 * s), (2.2 * s, 18.5 * s, 2.2 * s), "#09090D", "armor", accent="#0F1016", trim="#050508",
-               rotation=(18, 0, 0), pivot=(0, 38.0 * s, 5.8 * s))
-        m.cube("black_umbilical_cord", (-1.1 * s, 0.5 * s, 10.6 * s), (2.2 * s, 20.5 * s, 2.2 * s), "#09090D", "armor", accent="#0F1016", trim="#050508",
-               rotation=(10, 0, 0), pivot=(0, 20.5 * s, 11.4 * s))
+        # Flush matte-black umbilical receptacle mounted cleanly on mid-back spine
+        m.bone("umbilical_socket", "torso", pivot=(0, 39.2 * s, 4.2 * s))
+        m.cube("umbilical_socket", (-2.0 * s, 37.0 * s, 3.6 * s), (4.0 * s, 4.4 * s, 2.2 * s), "#0D0E12", "armor", accent="#1A1D24", trim="#06070A")
+        # Pure solid matte-black umbilical plug + smooth rear-curving power cord (completely BEHIND EVA +Z, zero leg overlap!)
+        # Hidden cleanly in 3D via Render Controller bit 0 when detached!
+        m.bone("black_umbilical_cord", "umbilical_socket", pivot=(0, 39.2 * s, 5.8 * s))
+        # Industrial black plug collar & horizontal rear strain-relief neck extending cleanly backward (+Z)
+        m.cube("black_umbilical_cord", (-1.6 * s, 37.6 * s, 5.4 * s), (3.2 * s, 3.2 * s, 2.4 * s), "#0B0C10", "armor", accent="#16181F", trim="#050508")
+        m.cube("black_umbilical_cord", (-1.2 * s, 38.0 * s, 7.4 * s), (2.4 * s, 2.4 * s, 2.4 * s), "#08090C", "armor", accent="#12141A", trim="#040406")
+        # Continuous trigonometric catenary chain curving strictly BACKWARD (+Z) from (y=39.2, z=9.2) to ground (y=0.5, z=22.7)
+        # Note: negative X-rotation swings downward cubes (-Y) strictly backward (+Z): y' = -L*cos(rx), z' = -L*sin(rx) > 0!
+        cy, cz = 39.2, 9.2
+        for seg_len, rx_deg in [(13.5, -28.0), (14.2, -18.0), (14.0, -12.0)]:
+            m.cube(
+                "black_umbilical_cord",
+                (-1.05 * s, (cy - seg_len) * s, (cz - 1.05) * s),
+                (2.1 * s, (seg_len + 0.9) * s, 2.1 * s),
+                "#08090D", "armor", accent="#111319", trim="#040406",
+                rotation=(rx_deg, 0, 0), pivot=(0, cy * s, cz * s),
+            )
+            rad = math.radians(rx_deg)
+            cy = cy - seg_len * math.cos(rad)
+            cz = cz - seg_len * math.sin(rad)
+        # Heavy matte-black ground cable trailing cleanly backward along the floor behind the EVA
+        m.cube("black_umbilical_cord", (-1.05 * s, 0.2 * s, (cz - 1.0) * s), (2.1 * s, 2.1 * s, 6.2 * s), "#08090D", "armor", accent="#111319", trim="#040406")
 
     # RAZOR-FEATHERED ANGEL WINGS FOR MP-EVA S2
     if winged:
@@ -1450,7 +1467,7 @@ def build_all_animations():
                     "forearm_l": {"rotation": ["-18 - math.max(0, math.sin(query.modified_distance_moved * 11) * 12) * math.min(1.0, query.modified_move_speed)", 0, 0]},
                     "arm_r": {"rotation": ["math.sin(query.modified_distance_moved * 11) * 22 * math.min(1.0, query.modified_move_speed)", 0, -6]},
                     "forearm_r": {"rotation": ["-18 - math.max(0, -math.sin(query.modified_distance_moved * 11) * 12) * math.min(1.0, query.modified_move_speed)", 0, 0]},
-                    "black_umbilical_cord": {"rotation": ["8 + math.sin(query.modified_distance_moved * 11) * 4 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 11) * 3 * math.min(1.0, query.modified_move_speed)"]}
+                    "black_umbilical_cord": {"rotation": ["-6 + math.sin(query.modified_distance_moved * 11) * 3 * math.min(1.0, query.modified_move_speed)", 0, "math.cos(query.modified_distance_moved * 11) * 2.5 * math.min(1.0, query.modified_move_speed)"]}
                 }
             },
             "animation.ngtimpact.eva.attack": {
