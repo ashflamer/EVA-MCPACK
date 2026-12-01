@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:glass",
+    "minecraft:glass",
+    "minecraft:glass"
+  ],
+  "result": {
+    "id": "ngtimpact:empty_sample_vial",
+    "count": 2
+  }
+}

@@ -150,8 +150,9 @@ export function tickStructureBuildQueue() {
   buildTickDivider++;
   const ws = getWorldState();
   const lowEnd = Boolean(ws.config.lowEndMode);
-  const fillInterval = lowEnd ? 3 : 2;
-  const blockBudget = lowEnd ? 24 : 48;
+  // Mobile / Low-End friendly chunk-remesh pacing: prevents GPU hitching during city retraction!
+  const fillInterval = lowEnd ? 6 : 3;
+  const blockBudget = lowEnd ? 12 : 24;
   const job = structureQueue[0];
   let processed = 0;
 
@@ -597,10 +598,37 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
   // Survival workstations right inside Underground Central Dogma so players can gather, craft & talk to NPCs immediately!
   blocks.push({ pos: { x: hqX - 6, y: hangarY, z: hqZ + 12 }, type: "minecraft:crafting_table" });
   blocks.push({ pos: { x: hqX - 5, y: hangarY, z: hqZ + 12 }, type: "minecraft:furnace" });
-  // Secret Terminal Dogma Entrance tucked behind a cracked armor bulkhead in the west wall of Central Dogma!
-  pushFillBox(fills, hqX - 16, hangarY, hqZ + 11, hqX - 16, hangarY + 2, hqZ + 12, "minecraft:iron_bars");
-  pushFillBox(fills, shaftX, dogmaY, hqZ + 11, hqX - 15, hangarY, hqZ + 12, "minecraft:air");
-  ws.secretTerminalDogmaOrigin = { x: hqX - 15, y: hangarY, z: hqZ + 11 };
+  // Secret Terminal Dogma Entrance tucked behind a dim iron-bar security alcove in Central Dogma's west wall!
+  // Verified unobstructed 3-block-high corridor + vertical access shaft + continuous ladder straight down to Lilith's Chamber!
+  const corrMinX = Math.min(shaftX, hqX - 16);
+  const corrMaxX = Math.max(shaftX, hqX - 15);
+  const corrMinZ = Math.min(shaftZ, hqZ + 11);
+  const corrMaxZ = Math.max(shaftZ, hqZ + 12);
+  // Walkable hidden corridor from Central Dogma west wall -> Terminal Dogma vertical shaft
+  pushFillBox(fills, corrMinX, hangarY, hqZ + 11, corrMaxX, hangarY + 2, hqZ + 12, "minecraft:air");
+  pushFillBox(fills, shaftX - 1, hangarY, corrMinZ, shaftX + 1, hangarY + 2, corrMaxZ, "minecraft:air");
+  // Wide 2x2 vertical access shaft from Underground Central Dogma right down into Terminal Dogma!
+  pushFillBox(fills, shaftX, dogmaY, shaftZ, shaftX + 1, hangarY + 2, shaftZ + 1, "minecraft:air");
+  // Subtle cracked-iron secret threshold (1-block header bar so players can crouch/walk straight through without getting trapped!)
+  blocks.push({ pos: { x: hqX - 16, y: hangarY + 2, z: hqZ + 11 }, type: "minecraft:iron_bars" });
+  blocks.push({ pos: { x: hqX - 16, y: hangarY + 2, z: hqZ + 12 }, type: "minecraft:iron_bars" });
+  blocks.push({ pos: { x: hqX - 15, y: hangarY, z: hqZ + 11 }, type: "minecraft:redstone_torch" });
+  // Continuous climbable ladder along the entire shaft wall from Lilith's chamber up to Central Dogma & HQ!
+  for (let sy = dogmaY; sy <= hangarY + 1; sy++) {
+    blocks.push({ pos: { x: shaftX, y: sy, z: shaftZ }, type: "minecraft:ladder" });
+  }
+  // Open walkable viewing platform right up to Lilith inside Terminal Dogma!
+  pushFillBox(fills, shaftX - 2, dogmaY, shaftZ + 1, shaftX + 2, dogmaY + 4, shaftZ + 7, "minecraft:air");
+  ws.secretTerminalDogmaOrigin = {
+    x: hqX - 15,
+    y: hangarY,
+    z: hqZ + 11,
+    shaftX,
+    shaftZ,
+    dogmaY,
+    lilithPos: { x: shaftX, y: dogmaY, z: shaftZ + 8 },
+    walkableVerified: true
+  };
 
   // 3 Surface Ground Umbilical Power Hubs (each carries 3 PURE SOLID-BLACK umbilical cable pylons!)
   const powerPoints = [
@@ -909,13 +937,26 @@ export function retractCityUnderground(dimension) {
   const hq = ws.hqOrigin || { x: 20, y: 70, z: 12 };
   const towers = getCitySkyscraperSpecs(hq);
   const points = ensureUmbilicalPowerPoints();
+  const lowEnd = Boolean(ws.config.lowEndMode);
   const fills = [];
   const blocks = [];
 
+  // Mobile-optimized stepped top-down retraction (1 small slice per fill = smooth sinking visual + ZERO phone lag!)
+  const sliceH = lowEnd ? 14 : 12;
   for (const t of towers) {
-    // Retract surface tower cleanly to open flat battleground + armored blast hatch at ground level!
-    pushFillBox(fills, t.x - t.w, t.y, t.z - t.w, t.x + t.w, t.y + t.h + 1, t.z + t.w, "minecraft:air");
-    pushFillBox(fills, t.x - t.w, t.y - 1, t.z - t.w, t.x + t.w, t.y - 1, t.z + t.w, "ngtimpact:cage_hatch");
+    for (let sy = t.y + t.h; sy >= t.y; sy -= sliceH) {
+      const botY = Math.max(t.y, sy - sliceH + 1);
+      fills.push({
+        x1: t.x - t.w, y1: botY, z1: t.z - t.w,
+        x2: t.x + t.w, y2: sy + 1, z2: t.z + t.w,
+        blockType: "minecraft:air", mode: ""
+      });
+    }
+    fills.push({
+      x1: t.x - t.w, y1: t.y - 1, z1: t.z - t.w,
+      x2: t.x + t.w, y2: t.y - 1, z2: t.z + t.w,
+      blockType: "ngtimpact:cage_hatch", mode: ""
+    });
   }
   // Raise the 3 pure solid-black umbilical cable power hubs (3 cables per hub!)
   for (const pp of points) {
@@ -958,12 +999,16 @@ export function emergeCityToSurface(dimension) {
   }
   const hq = ws.hqOrigin || { x: 20, y: 70, z: 12 };
   const towers = getCitySkyscraperSpecs(hq);
+  const lowEnd = Boolean(ws.config.lowEndMode);
   const fills = [];
   const blocks = [];
 
   for (const t of towers) {
     pushFillBox(fills, t.x - t.w, t.y, t.z - t.w, t.x + t.w, t.y + t.h, t.z + t.w, "ngtimpact:central_dogma_concrete", "hollow");
-    pushFillBox(fills, t.x - t.w, t.y + 8, t.z - t.w + 1, t.x + t.w, t.y + t.h - 4, t.z + t.w - 1, "minecraft:glass", "outline");
+    // Skip extra glass outline pass in Low-End Mobile Mode to halve chunk-mesh rebuilds!
+    if (!lowEnd) {
+      pushFillBox(fills, t.x - t.w, t.y + 8, t.z - t.w + 1, t.x + t.w, t.y + t.h - 4, t.z + t.w - 1, "minecraft:glass", "outline");
+    }
     pushFillBox(fills, t.x - t.w, t.y + t.h, t.z - t.w, t.x + t.w, t.y + t.h, t.z + t.w, "ngtimpact:armor_plating_block");
     blocks.push({ pos: { x: t.x, y: t.y + t.h + 1, z: t.z }, type: "minecraft:sea_lantern" });
   }

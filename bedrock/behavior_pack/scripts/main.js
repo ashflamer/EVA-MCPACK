@@ -19,7 +19,7 @@ import {
   savePilotState
 } from "./systems/stateManager.js";
 import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber, buildNervHqAndTokyo2, streamEvangelionWorldSector } from "./systems/worldBuilder.js";
-import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, syncMountedEvaPilot, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration, trainWithDummySystem } from "./systems/evaSystem.js";
+import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, syncMountedEvaPilot, syncPilotHeldWeaponToEva, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration, trainWithDummySystem } from "./systems/evaSystem.js";
 import { spawnAngelEncounter, damageActiveAngel, getActiveEncounter, ensureActiveEncounterForNearbyAngels, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
@@ -161,6 +161,7 @@ export function useEmptyVialOnSampleTarget(player, targetEntity, currentTick = 0
 }
 
 const DIRECT_WEAPONS = new Set([
+  "ngtimpact:at_field_emitter",
   "ngtimpact:progressive_knife",
   "ngtimpact:pallet_rifle",
   "ngtimpact:positron_rifle",
@@ -394,7 +395,7 @@ export function initializeThirdImpactPack() {
         const eq = attacker.getComponent("minecraft:equippable");
         const held = eq && typeof eq.getEquipment === "function" ? eq.getEquipment("Mainhand") : null;
         const heldId = held?.typeId;
-        if (heldId === "ngtimpact:progressive_knife" || heldId === "ngtimpact:at_field_blade" || heldId === "ngtimpact:spear_of_longinus") {
+        if (heldId && DIRECT_WEAPONS.has(heldId)) {
           const res = handleDirectWeaponUse(attacker, heldId, tickCounter);
           if (res && res.triggerInstrumentality) {
             beginInstrumentalitySequence(tickCounter, { autoPromptUI: true });
@@ -524,6 +525,7 @@ export function initializeThirdImpactPack() {
     if (tickCounter % 10 === 0) {
       for (const p of world.getAllPlayers()) {
         syncMountedEvaPilot(p);
+        syncPilotHeldWeaponToEva(p, tickCounter);
       }
     }
 

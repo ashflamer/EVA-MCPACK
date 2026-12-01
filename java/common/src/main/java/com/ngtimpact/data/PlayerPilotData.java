@@ -45,6 +45,10 @@ public final class PlayerPilotData {
     public int batterySecondsLeft = 300;
     public int atFieldCharge = 100;
     public boolean atFieldActive = false;
+    public int atFieldRemainingSec = 0; // 2 minutes (120s) active duration
+    public int atFieldCooldownSec = 0;  // 15s cooldown
+    public boolean proneSniperActive = false; // Strictly EVA-00 Positron Sniper prone stance
+    public int longinusCooldownSec = 0; // 60s recoil lockout after Spear of Longinus
 
     public final Set<String> specialities = new LinkedHashSet<>();
     public final Map<String, Integer> npcBonds = new HashMap<>();

@@ -24,6 +24,7 @@
         "attack": "animation.ngtimpact.eva.attack",
         "berserk": "animation.ngtimpact.eva.berserk",
         "shutdown": "animation.ngtimpact.eva.shutdown",
+        "prone_sniper": "animation.ngtimpact.eva.prone_sniper",
         "ctrl": "controller.animation.ngtimpact.eva"
       },
       "scripts": {

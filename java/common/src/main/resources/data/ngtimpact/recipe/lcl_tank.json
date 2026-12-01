@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:bakelite_composite",
+    "ngtimpact:bakelite_composite",
+    "ngtimpact:bakelite_composite"
+  ],
+  "result": {
+    "id": "ngtimpact:lcl_tank",
+    "count": 1
+  }
+}

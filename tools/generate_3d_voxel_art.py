@@ -204,6 +204,61 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
             m.cube("replica_spear", (-10.6 * s, 40 * s, -2.2 * s), (4.4 * s, 14 * s, 2.2 * s), "#788090", "armor", accent="#CC1426")
             m.cube("replica_spear", (-10.6 * s, -22 * s, -2.2 * s), (4.4 * s, 12 * s, 2.2 * s), "#788090", "armor", accent="#CC1426")
 
+        # --- PLAYABLE EVA HELD 3D WEAPON BONES (TOGGLED LIVE BY PILOT'S HELD HAND ITEM!) ---
+        if with_cable and side == "r":
+            hx, hy, hz = -8.0 * s, 16.0 * s, -1.6 * s
+            # 1. Progressive Knife (PKN-01C) — sleek dark hilt + glowing orange-edged blade
+            m.bone("eva_wpn_knife", fname, pivot=(hx, hy, hz))
+            m.cube("eva_wpn_knife", (hx - 0.8 * s, hy - 1.2 * s, hz - 3.0 * s), (1.6 * s, 2.2 * s, 5.2 * s), "#262A34", "armor", trim="#111318")
+            m.cube("eva_wpn_knife", (hx - 0.45 * s, hy - 0.8 * s, hz - 12.5 * s), (0.9 * s, 2.0 * s, 9.8 * s), "#C8D0DC", "armor_stripe", accent="#FF7A18", trim="#586070")
+            m.cube("eva_wpn_knife", (hx - 0.35 * s, hy - 0.5 * s, hz - 15.0 * s), (0.7 * s, 1.4 * s, 2.8 * s), "#FF8C24", "glow", trim="#C8D0DC")
+
+            # 2. NERV Pallet Rifle — authentic military bullpup EVA assault rifle
+            m.bone("eva_wpn_pallet", fname, pivot=(hx, hy, hz))
+            m.cube("eva_wpn_pallet", (hx - 1.2 * s, hy - 1.4 * s, hz - 14.0 * s), (2.4 * s, 3.6 * s, 18.0 * s), "#2B303A", "armor_vent", accent="#464E5C", trim="#14171D")
+            m.cube("eva_wpn_pallet", (hx - 0.7 * s, hy - 0.3 * s, hz - 22.0 * s), (1.4 * s, 1.6 * s, 8.5 * s), "#1A1E26", "armor", trim="#0D0F14")
+            m.cube("eva_wpn_pallet", (hx - 0.8 * s, hy + 2.2 * s, hz - 10.0 * s), (1.6 * s, 1.4 * s, 7.5 * s), "#3B424F", "armor", accent="#00E5FF", trim="#161920")
+            m.cube("eva_wpn_pallet", (hx - 0.9 * s, hy - 4.2 * s, hz - 3.2 * s), (1.8 * s, 3.0 * s, 3.4 * s), "#3D4452", "armor", trim="#1B1F27")
+
+            # 3. Colossal Positron Sniper Rifle (EVA-00 Prone/"Sleeping" Sniper Stance!)
+            m.bone("eva_wpn_positron", fname, pivot=(hx, hy, hz))
+            m.cube("eva_wpn_positron", (hx - 1.5 * s, hy - 1.8 * s, hz - 14.0 * s), (3.0 * s, 4.4 * s, 19.0 * s), "#263042", "armor_stripe", accent="#00D8FF", trim="#111622")
+            m.cube("eva_wpn_positron", (hx - 0.9 * s, hy - 0.8 * s, hz - 34.0 * s), (1.8 * s, 2.4 * s, 20.5 * s), "#1B2230", "armor_vent", accent="#38E4FF", trim="#0D1119")
+            m.cube("eva_wpn_positron", (hx - 1.1 * s, hy + 1.8 * s, hz - 24.0 * s), (2.2 * s, 1.4 * s, 12.0 * s), "#38E4FF", "glow", trim="#142030")
+            m.cube("eva_wpn_positron", (hx - 1.3 * s, hy - 2.6 * s, hz - 35.5 * s), (2.6 * s, 4.0 * s, 2.2 * s), "#FFB830", "glow", trim="#263042")
+
+            # 4. Crimson Spear of Longinus — twisted twin-pronged divine lance
+            m.bone("eva_wpn_spear", fname, pivot=(hx, hy, hz))
+            m.cube("eva_wpn_spear", (hx - 0.8 * s, hy - 0.8 * s, hz - 20.0 * s), (1.6 * s, 1.6 * s, 40.0 * s), "#9E0D1B", "armor_stripe", accent="#E52034", trim="#4E060D")
+            m.cube("eva_wpn_spear", (hx - 2.0 * s, hy - 0.7 * s, hz - 32.0 * s), (1.2 * s, 1.4 * s, 13.0 * s), "#C81428", "glow", trim="#5A0810")
+            m.cube("eva_wpn_spear", (hx + 0.8 * s, hy - 0.7 * s, hz - 32.0 * s), (1.2 * s, 1.4 * s, 13.0 * s), "#C81428", "glow", trim="#5A0810")
+
+    # --- 5b. 3D GLOWING OCTAGONAL A.T. FIELD BARRIER (EXPANDS IN FRONT OF EVA WHEN ACTIVE!) ---
+    if with_cable:
+        m.bone("eva_at_field_shield", "torso", pivot=(0, 36.0 * s, -15.5 * s))
+        # Outer orange-gold glowing octagonal ring (8 crisp segments around forward shield plane)
+        for seg_idx in range(8):
+            ang = seg_idx * 45.0
+            m.cube(
+                "eva_at_field_shield",
+                (-6.2 * s, 48.5 * s, -16.2 * s),
+                (12.4 * s, 2.2 * s, 1.4 * s),
+                "#FF941A", "glow", accent="#FFD147", trim="#D94E00",
+                rotation=(0, 0, ang), pivot=(0, 36.0 * s, -15.5 * s)
+            )
+        # Middle concentric luminous ring
+        for seg_idx in range(8):
+            ang = seg_idx * 45.0 + 22.5
+            m.cube(
+                "eva_at_field_shield",
+                (-3.8 * s, 43.2 * s, -15.6 * s),
+                (7.6 * s, 1.4 * s, 1.0 * s),
+                "#FFD24C", "glow", accent="#FFF2A6", trim="#FF7A00",
+                rotation=(0, 0, ang), pivot=(0, 36.0 * s, -15.5 * s)
+            )
+        # Bright inner core diamond of the A.T. Field
+        m.cube("eva_at_field_shield", (-2.6 * s, 33.4 * s, -15.3 * s), (5.2 * s, 5.2 * s, 0.8 * s), "#FFF0A0", "glow", accent="#FF9A1F", rotation=(0, 0, 45), pivot=(0, 36.0 * s, -15.5 * s))
+
     # --- 6. LONG ATHLETIC ANIME LEGS WITH PROTRUDING KNEE GUARDS & MECHA BOOTS (SEVERABLE IN 3D!) ---
     for side, sx in [("l", 1), ("r", -1)]:
         lname = f"leg_{side}"
@@ -1451,7 +1506,8 @@ def build_all_animations():
                     "forearm_l": {"rotation": ["-14 + math.sin(query.anim_time * 95) * 2.0", 0, 0]},
                     "arm_r": {"rotation": ["-math.sin(query.anim_time * 95) * 3.0 - 4", 0, -4]},
                     "forearm_r": {"rotation": ["-14 - math.sin(query.anim_time * 95) * 2.0", 0, 0]},
-                    "black_umbilical_cord": {"rotation": ["math.sin(query.anim_time * 70) * 2.5", 0, "math.cos(query.anim_time * 60) * 2.0"]}
+                    "black_umbilical_cord": {"rotation": ["math.sin(query.anim_time * 70) * 2.5", 0, "math.cos(query.anim_time * 60) * 2.0"]},
+                    "eva_at_field_shield": {"rotation": [0, 0, "query.anim_time * 18"], "scale": ["1.0 + math.sin(query.anim_time * 140) * 0.04", "1.0 + math.sin(query.anim_time * 140) * 0.04", 1.0]}
                 }
             },
             "animation.ngtimpact.eva.walk": {
@@ -1499,6 +1555,23 @@ def build_all_animations():
                     "forearm_l": {"rotation": [-4, 0, 0]},
                     "arm_r": {"rotation": [12, 0, -4]},
                     "forearm_r": {"rotation": [-4, 0, 0]}
+                }
+            },
+            # EVA-00 Exclusive Prone / "Sleeping" Positron Sniper Position!
+            "animation.ngtimpact.eva.prone_sniper": {
+                "loop": True,
+                "bones": {
+                    "pelvis": {"position": [0, -21.0, 0], "rotation": [78, 0, 0]},
+                    "torso": {"rotation": [4, 0, 0]},
+                    "head_cockpit": {"rotation": [-68, "math.clamp(query.target_y_rotation * 0.25, -20, 20)", 0]},
+                    "leg_l": {"rotation": [6, 0, 6]},
+                    "shin_l": {"rotation": [8, 0, 0]},
+                    "leg_r": {"rotation": [6, 0, -6]},
+                    "shin_r": {"rotation": [8, 0, 0]},
+                    "arm_r": {"rotation": [-74, 14, -8]},
+                    "forearm_r": {"rotation": [-12, 0, 0]},
+                    "arm_l": {"rotation": [-68, -22, 12]},
+                    "forearm_l": {"rotation": [-24, 0, 0]}
                 }
             },
             "animation.ngtimpact.mp_eva.fly": {
@@ -1718,6 +1791,7 @@ def build_all_animation_controllers():
                         "transitions": [
                             {"shutdown": "query.skin_id == 2"},
                             {"berserk": "query.skin_id == 1"},
+                            {"prone_sniper": "query.skin_id == 3"},
                             {"attack": "variable.attack_time > 0.0"},
                             {"walk": "query.ground_speed > 0.18"}
                         ]
@@ -1728,8 +1802,18 @@ def build_all_animation_controllers():
                         "transitions": [
                             {"shutdown": "query.skin_id == 2"},
                             {"berserk": "query.skin_id == 1"},
+                            {"prone_sniper": "query.skin_id == 3"},
                             {"attack": "variable.attack_time > 0.0"},
                             {"idle": "query.ground_speed < 0.08"}
+                        ]
+                    },
+                    "prone_sniper": {
+                        "blend_transition": 0.25,
+                        "animations": ["prone_sniper"],
+                        "transitions": [
+                            {"shutdown": "query.skin_id == 2"},
+                            {"berserk": "query.skin_id == 1"},
+                            {"idle": "query.skin_id != 3"}
                         ]
                     },
                     "attack": {

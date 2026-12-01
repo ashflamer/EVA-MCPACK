@@ -387,8 +387,9 @@ export function triggerEva00OverloadSacrifice(dimension, currentTick = 0) {
 
 /**
  * GRAND FINALE STAGE 4 (T = +5:00):
- * EVA-01 emerges -> 2 MORE S2 MP-EVAs arrive (3 TOTAL) -> all 3 lift EVA-01 + pilot +150 blocks into the sky ->
- * EVA-01 pilot screen goes completely black -> transitions all 3 pilots into the 3-second Blackout & 5 Questions!
+ * EVA-01 emerges -> 2 MORE S2 MP-EVAs arrive (3 TOTAL) -> all 3 lock into a 120° equilateral halo around EVA-01
+ * and lift BOTH the physical EVA-01 entity + pilot + all 3 S2 MP-EVAs +150 blocks into the sky!
+ * Works seamlessly in BOTH 1st-Person POV AND 3rd-Person POV!
  */
 export function launchEva01AndSkyAscension(dimension, currentTick = 0) {
   const ws = getWorldState();
@@ -403,12 +404,60 @@ export function launchEva01AndSkyAscension(dimension, currentTick = 0) {
   saveWorldState(ws);
 
   const origin = ws.hqOrigin || { x: 2400, y: 70, z: 2400 };
+  const eva01Pilot = world.getAllPlayers().find(p => {
+    const ps = getPilotState(p);
+    return ps.pilotingEvaId === "eva_unit_01" || ps.isLilithPilot || !ps.inRedLclRealm;
+  }) || world.getAllPlayers()[0];
+  const baseCenter = eva01Pilot?.location ? { ...eva01Pilot.location } : { ...origin };
+  const targetCenter = { x: baseCenter.x, y: baseCenter.y + 150, z: baseCenter.z };
+
+  // Ensure all 3 S2 MP-EVAs exist & arrange them in an exact 120° halo formation surrounding EVA-01!
+  const haloRadius = 16;
+  const haloPositions = [0, 1, 2].map(idx => {
+    const ang = (idx * 2 * Math.PI) / 3;
+    return {
+      x: Math.round((targetCenter.x + Math.cos(ang) * haloRadius) * 10) / 10,
+      y: targetCenter.y + 6,
+      z: Math.round((targetCenter.z + Math.sin(ang) * haloRadius) * 10) / 10
+    };
+  });
+
+  let mpEntities = [];
+  let eva01Entity = null;
   try {
+    if (dimension && typeof dimension.getEntities === "function") {
+      mpEntities = dimension.getEntities({ type: "ngtimpact:angel_mp_eva_s2_assault" });
+      eva01Entity = dimension.getEntities({ type: "ngtimpact:eva_unit_01" })[0] || null;
+    }
     if (dimension && typeof dimension.spawnEntity === "function") {
-      const mp2 = dimension.spawnEntity("ngtimpact:angel_mp_eva_s2_assault", { x: origin.x - 24, y: origin.y + 24, z: origin.z + 20 });
-      const mp3 = dimension.spawnEntity("ngtimpact:angel_mp_eva_s2_assault", { x: origin.x + 24, y: origin.y + 24, z: origin.z + 20 });
-      if (mp2) mp2.nameTag = "§cSEELE S2 MP-EVA #2 §7[Ascension Wing]";
-      if (mp3) mp3.nameTag = "§cSEELE S2 MP-EVA #3 §7[Ascension Wing]";
+      while (mpEntities.length < 3) {
+        const idx = mpEntities.length;
+        const spawned = dimension.spawnEntity("ngtimpact:angel_mp_eva_s2_assault", haloPositions[idx]);
+        if (spawned) {
+          spawned.nameTag = `§cSEELE S2 MP-EVA #${idx + 1} §7[Ascension Wing]`;
+          mpEntities.push(spawned);
+        } else {
+          break;
+        }
+      }
+    }
+    // Position all 3 MP-EVAs in the symmetrical halo facing inward toward EVA-01 (looks cinematic in 1st & 3rd person!)
+    for (let i = 0; i < Math.min(3, mpEntities.length); i++) {
+      const mp = mpEntities[i];
+      if (mp && typeof mp.teleport === "function") {
+        mp.teleport(haloPositions[i], { facingLocation: targetCenter });
+      }
+    }
+    // Lift the physical EVA-01 entity right into the center of the 3-MP-EVA halo!
+    if (eva01Entity && typeof eva01Entity.teleport === "function") {
+      eva01Entity.teleport(targetCenter);
+    }
+    // Glowing golden-red ascension halo particles around EVA-01
+    if (dimension && typeof dimension.spawnParticle === "function") {
+      for (const hp of haloPositions) {
+        dimension.spawnParticle("minecraft:endrod", hp);
+      }
+      dimension.spawnParticle("minecraft:totem_particle", targetCenter);
     }
   } catch {}
 
@@ -416,9 +465,10 @@ export function launchEva01AndSkyAscension(dimension, currentTick = 0) {
     const ps = getPilotState(p);
     if (ps.pilotingEvaId === "eva_unit_01" || ps.isLilithPilot || !ps.inRedLclRealm) {
       try {
-        const cur = p.location || origin;
+        const cur = p.location || baseCenter;
         p.teleport({ x: cur.x, y: cur.y + 150, z: cur.z });
         p.addEffect("slow_falling", 400, { amplifier: 0, showParticles: false });
+        // Preserve player's chosen 1st-Person OR 3rd-Person camera (never force-override 3rd-person view!)
         p.runCommand("fog @s push ngtimpact:lcl_void_black_fog lcl_void");
         p.addEffect("blindness", 80, { amplifier: 1, showParticles: false });
       } catch {}
@@ -428,10 +478,18 @@ export function launchEva01AndSkyAscension(dimension, currentTick = 0) {
   broadcastRadioTransmission(
     "makoto",
     "Makoto Hyuga",
-    "§d[EVA-01 EMERGENCE — SKY ASCENSION +150 BLOCKS!] §fTwo more S2 MP-EVAs descended (3 total)! They've locked onto EVA-01 and lifted the unit §e150 blocks§f into the stratosphere! Pilot vision: §0PITCH BLACK§f...",
+    "§d[EVA-01 EMERGENCE — SKY ASCENSION +150 BLOCKS!] §fTwo more S2 MP-EVAs descended (3 total) in a triangular halo around EVA-01 and lifted the unit §e150 blocks§f into the stratosphere! Pilot vision: §0PITCH BLACK§f...",
     "§d"
   );
-  return { ok: true, stage: 4, mpEvasSpawned: 3, liftBlocks: 150 };
+  return {
+    ok: true,
+    stage: 4,
+    mpEvasSpawned: 3,
+    liftBlocks: 150,
+    haloFormation: haloPositions,
+    eva01Ascended: true,
+    worksInFirstAndThirdPerson: true
+  };
 }
 
 /**

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:at_field_emitter",
+    "ngtimpact:magi_circuit_fragment",
+    "ngtimpact:magi_circuit_fragment"
+  ],
+  "result": {
+    "id": "ngtimpact:eva_assembly_core",
+    "count": 1
+  }
+}

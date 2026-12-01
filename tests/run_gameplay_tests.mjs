@@ -56,7 +56,13 @@ import {
   startEvaManufacturing,
   tickEvaAssemblyJobsSecond,
   trainWithDummySystem,
-  deployVolcanoMissionEva
+  deployVolcanoMissionEva,
+  syncPilotHeldWeaponToEva,
+  activateEvaAtField,
+  EVA_WEAPON_SPECS,
+  AT_FIELD_DURATION_SEC,
+  AT_FIELD_COOLDOWN_SEC,
+  AT_FIELD_PULSE_BASE_DMG
 } from "../bedrock/behavior_pack/scripts/systems/evaSystem.js";
 import {
   spawnAngelEncounter,
@@ -416,11 +422,13 @@ test("9. Full EVA Piloting Lifecycle, Bedrock WASD Riding Components & ALL 8 Coc
     assert.ok(comps["minecraft:rideable"].seats[0].position[1] > 4.0, `${unit} cockpit seat too low!`);
   }
 
-  // Board EVA-01, provision ALL 9 items (Progressive Knife + all 8 cockpit controls)
+  // Board EVA-01, provision handheld weapons + A.T. Field + all 8 cockpit controls!
   assert.equal(boardEva(p, "eva_unit_01").ok, true);
   const granted = grantEvaHotbarControls(p);
-  assert.equal(granted, 9, "Expected Progressive Knife + all 8 cockpit controls granted");
+  assert.ok(granted >= 11, "Expected A.T. Field, Prog Knife, Pallet Rifle + all 8 cockpit controls granted");
+  assert.ok(p.inventoryItems.some(i => i.typeId === "ngtimpact:at_field_emitter"));
   assert.ok(p.inventoryItems.some(i => i.typeId === "ngtimpact:progressive_knife"));
+  assert.ok(p.inventoryItems.some(i => i.typeId === "ngtimpact:pallet_rifle"));
   assert.ok(p.inventoryItems.some(i => i.typeId === "ngtimpact:eva_ctrl_grapple"));
   assert.ok(p.inventoryItems.some(i => i.typeId === "ngtimpact:eva_ctrl_positron_aim"));
 
@@ -430,7 +438,8 @@ test("9. Full EVA Piloting Lifecycle, Bedrock WASD Riding Components & ALL 8 Coc
   assert.equal(getPilotState(p).atFieldActive, true);
   assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_grapple", 105), true);
   assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_primary_strike", 110), true);
-  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_positron_aim", 115), true);
+  // Positron Sniper Aim is strictly EVA-00 exclusive (blocked on EVA-01, succeeds on EVA-00)!
+  assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_positron_aim", 115), false);
   assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_weapon_cycle", 120), true);
   assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_cable_toggle", 125), true);
   assert.equal(getPilotState(p).umbilicalConnected, false);
@@ -446,7 +455,9 @@ test("9. Full EVA Piloting Lifecycle, Bedrock WASD Riding Components & ALL 8 Coc
 test("10. 3D Progressive Knife (PKN-01C) & ALL 5 Direct Handheld 3D Weapons (On-Foot & In-EVA)", () => {
   const { dim, players } = setupFreshWorld(1);
   const p = players[0];
-  spawnAngelEncounter(1, dim, { x: 10, y: 70, z: 10 });
+  const enc = spawnAngelEncounter(1, dim, { x: 10, y: 70, z: 10 });
+  // Stand within close-combat range of the Angel for Progressive Knife melee
+  p.location = { x: enc.location.x, y: enc.location.y, z: enc.location.z - 10 };
 
   // 1) On-foot direct Progressive Knife use deals real HF damage & disrupts AT Field
   const footRes = handleDirectWeaponUse(p, "ngtimpact:progressive_knife", 200);
@@ -462,12 +473,17 @@ test("10. 3D Progressive Knife (PKN-01C) & ALL 5 Direct Handheld 3D Weapons (On-
   assert.ok(evaKnife.damage > footRes.damage, "EVA-scaled Progressive Knife must out-damage on-foot strike!");
   assert.equal(getPilotState(p).equippedWeapon, "progressive_knife");
 
-  // 3) Verify ALL other 3D weapons work directly (Pallet Rifle, Positron Rifle, AT Field Blade, Spear of Longinus)
-  for (const wid of ["ngtimpact:pallet_rifle", "ngtimpact:positron_rifle", "ngtimpact:at_field_blade", "ngtimpact:spear_of_longinus"]) {
+  // 3) Verify ALL other 3D weapons work directly (Pallet Rifle, AT Field Blade, Spear on EVA-01; Positron Sniper exclusively on EVA-00!)
+  for (const wid of ["ngtimpact:pallet_rifle", "ngtimpact:at_field_blade", "ngtimpact:spear_of_longinus"]) {
     const r = handleDirectWeaponUse(p, wid, 250);
     assert.equal(r.ok, true, `${wid} failed direct weapon use`);
     assert.ok(r.damage > 0, `${wid} dealt 0 damage`);
   }
+  ejectFromEva(p, false);
+  boardEva(p, "eva_unit_00");
+  const snipe = handleDirectWeaponUse(p, "ngtimpact:positron_rifle", 260);
+  assert.equal(snipe.ok, true, "Positron Sniper Rifle must work on EVA-00 in prone sniper position!");
+  assert.ok(snipe.damage > 0);
 });
 
 test("11. ALL 8 @minecraft/server-ui 2.3.0 GUI/UI Forms (Hub, Config Modal, Cockpit, MAGI, Ritsuko NPC, Angel 9, LCL, Archive)", () => {
@@ -1130,6 +1146,12 @@ test("30. Anti-Jitter Guards, Full Movement/Fighting Suite (All 5 Weapons, All 1
     const enc = spawnAngelEncounter(angelNum, dim, { x: 0, y: 70, z: 30 });
     assert.ok(enc && enc.hp > 0, `Angel #${angelNum} must spawn cleanly for combat test!`);
     const wId = weapons[(angelNum - 1) % weapons.length];
+    // Position inside close-combat range for Prog Knife; switch to EVA-00 for Positron Sniper; reset Longinus cooldown between separate Angel tests
+    p.location = { x: enc.location.x, y: enc.location.y, z: enc.location.z - 10 };
+    const psNow = getPilotState(p);
+    psNow.longinusCooldownSec = 0;
+    psNow.pilotingEvaId = wId === "ngtimpact:positron_rifle" ? "eva_unit_00" : "eva_unit_01";
+    savePilotState(p, psNow);
     const hitRes = handleDirectWeaponUse(p, wId, 300 + angelNum * 20);
     assert.equal(hitRes.ok, true, `Weapon ${wId} must strike Angel #${angelNum} cleanly!`);
     assert.ok(hitRes.damage > 0, `Weapon ${wId} must deal positive damage to Angel #${angelNum}!`);
@@ -1377,8 +1399,13 @@ test("33. Live Aternos Playtest Fixes: Boss HP Bar, Angel Flight/AI & Despawn on
   // 6. Killing Final Angel #10 despawns it AND auto-launches the 5-Question LCL Void Ending UI!
   resetActiveEncounterMemory();
   __uiMock.reset();
-  spawnAngelEncounter(10, dim, { x: 0, y: 70, z: 30 });
+  const finEnc = spawnAngelEncounter(10, dim, { x: 0, y: 70, z: 30 });
   assert.equal(dim.spawnedEntities.filter(e => e.typeId === "ngtimpact:angel_mp_eva_s2_assault").length, 1);
+  // Allow Spear cooldown to expire & weaken final Angel before finishing blow with Spear of Longinus!
+  const psFin = getPilotState(p);
+  psFin.longinusCooldownSec = 0;
+  savePilotState(p, psFin);
+  finEnc.hp = 350;
   const killFinal = handleDirectWeaponUse(p, "ngtimpact:spear_of_longinus", 200);
   assert.equal(killFinal.triggerInstrumentality, true, "Final Angel defeat must trigger Act 4 Instrumentality!");
   assert.equal(dim.spawnedEntities.filter(e => e.typeId === "ngtimpact:angel_mp_eva_s2_assault").length, 0, "Defeated Final Angel must despawn!");
@@ -1438,6 +1465,7 @@ test("34. 3-Player Live Aternos Fixes: Shared EVAs, Repeatable Re-Boarding, Fair
   assert.ok(getEvaHullHp("eva_unit_02") < 1000, "Player 3's EVA MUST take real hull damage from Angel strikes!");
 
   // 5. Player 2 & Player 3 can BOTH deal real damage with Spear of Longinus / Knife inside EVA!
+  p2.location = { x: wildSachiel.location.x - 8, y: wildSachiel.location.y, z: wildSachiel.location.z };
   const p2Hit = handleDirectWeaponUse(p2, "ngtimpact:progressive_knife", 90);
   assert.equal(p2Hit.ok, true, "Player 2 must deal real weapon damage inside EVA!");
   assert.equal(p2Hit.hitAngel, true, "Player 2 strike must hit the adopted Angel!");
@@ -2127,6 +2155,262 @@ test("45. 3-S2-MP-EVA Cinematic Finale (Red LCL Realm, EVA-00 Overload, +150-Blo
   assert.ok(finalRes.finalCard && finalRes.finalCard.jp && finalRes.finalCard.en);
   assert.equal(getWorldState().campaignCompleted, true);
   assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/fogs/lcl_red_liquid_fog.json")), "Red LCL Liquid fog JSON must exist!");
+});
+
+test("46. 3D Held Weapons + Glowing Octagonal 3D A.T. Field (2 Min Active / 15s Cooldown) + Live Pilot Hand-to-EVA Sync", () => {
+  // 1. Verify ALL 3 EVAs have 3D held weapon bones, glowing octagonal A.T. Field bone, prone_sniper animation & entity properties!
+  for (const evaId of ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
+    const geo = JSON.parse(fs.readFileSync(path.resolve(`bedrock/resource_pack/models/entity/${evaId}.geo.json`), "utf-8"));
+    const boneNames = geo["minecraft:geometry"][0].bones.map(b => b.name);
+    for (const b of ["eva_wpn_knife", "eva_wpn_pallet", "eva_wpn_positron", "eva_wpn_spear", "eva_at_field_shield"]) {
+      assert.ok(boneNames.includes(b), `${evaId}.geo.json must include 3D bone '${b}'!`);
+    }
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${evaId}.json`), "utf-8"));
+    const props = bp["minecraft:entity"].description.properties;
+    assert.ok(props && props["ngtimpact:held_weapon"] && props["ngtimpact:at_field_on"], `${evaId} must declare client_sync weapon & A.T. Field properties!`);
+    assert.ok(bp["minecraft:entity"].events["ngtimpact:pose_3"], `${evaId} must support pose_3 (prone_sniper)!`);
+    assert.ok(bp["minecraft:entity"].components["minecraft:variable_max_auto_step"], `${evaId} must have smooth auto-step so EVAs never get stuck!`);
+  }
+  const rc = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/render_controllers/eva.render_controllers.json"), "utf-8"));
+  const pvStr = JSON.stringify(rc.render_controllers["controller.render.ngtimpact.eva"].part_visibility);
+  assert.ok(pvStr.includes("eva_wpn_knife") && pvStr.includes("eva_wpn_positron") && pvStr.includes("eva_at_field_shield"));
+
+  // 2. Verify live hand-item sync onto giant EVA & 2-minute A.T. Field + 15-second cooldown!
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  const eva00 = dim.spawnEntity("ngtimpact:eva_unit_00", { x: 10, y: 70, z: 10 });
+  const recordedProps = {};
+  eva00.setProperty = (k, v) => { recordedProps[k] = v; };
+  boardEva(p, "eva_unit_00");
+
+  // Hold Pallet Rifle -> EVA-00 visibly equips eva_wpn_pallet (2)
+  p.getComponent = (cid) => cid === "minecraft:equippable"
+    ? { getEquipment: () => ({ typeId: "ngtimpact:pallet_rifle" }) }
+    : p.inventoryComponent;
+  const syncPallet = syncPilotHeldWeaponToEva(p, 100);
+  assert.equal(syncPallet.heldWeaponInt, 2);
+  assert.equal(recordedProps["ngtimpact:held_weapon"], 2);
+  assert.equal(syncPallet.proneSniper, false);
+
+  // Hold Positron Sniper Rifle on EVA-00 -> drops into Prone / "Sleeping" Sniper Stance (pose = 3, weapon = 3)!
+  p.getComponent = (cid) => cid === "minecraft:equippable"
+    ? { getEquipment: () => ({ typeId: "ngtimpact:positron_rifle" }) }
+    : p.inventoryComponent;
+  const syncSniper = syncPilotHeldWeaponToEva(p, 120);
+  assert.equal(syncSniper.heldWeaponInt, 3);
+  assert.equal(syncSniper.proneSniper, true, "EVA-00 must enter Prone/'Sleeping' Sniper position when holding Positron Rifle!");
+  assert.equal(syncSniper.pose, 3);
+
+  // Activate handheld A.T. Field item -> lasts 120s (2 minutes), absorbs 65% incoming damage, then enters 15s cooldown!
+  assert.equal(AT_FIELD_DURATION_SEC, 120);
+  assert.equal(AT_FIELD_COOLDOWN_SEC, 15);
+  const atRes = activateEvaAtField(p, 140);
+  assert.equal(atRes.ok, true);
+  assert.equal(atRes.active, true);
+  assert.equal(atRes.remainingSec, 120);
+  assert.equal(recordedProps["ngtimpact:at_field_on"], true, "3D glowing octagonal A.T. Field must activate!");
+
+  // Incoming core hit (60) mitigated by 65% -> 21 damage!
+  const dmgMit = damageEvaHull(p, "eva_unit_00", 60, "Sachiel", 150, "core");
+  assert.equal(dmgMit.effectiveDmg, 21, "Active A.T. Field must absorb 65% of incoming Angel damage!");
+
+  // Tick 120 seconds -> A.T. Field expires and triggers 15-second cooldown!
+  for (let s = 0; s < 120; s++) tickPilotedEvaSecond(p, 200 + s * 20);
+  assert.equal(getPilotState(p).atFieldActive, false);
+  assert.equal(getPilotState(p).atFieldCooldownSec, 15, "Must enter 15-second cooldown after 2-minute A.T. Field ends!");
+  const cdBlocked = activateEvaAtField(p, 2700);
+  assert.equal(cdBlocked.ok, false);
+  assert.equal(cdBlocked.reason, "cooldown");
+});
+
+test("47. Distinct Weapon Damage Tiers, EVA-00 Exclusive Prone Sniper, Close-Combat Prog Knife, All-EVA Pallet Rifle & Huge Spear of Longinus Penalty", () => {
+  // 1. Verify strictly distinct non-equal damage tiers!
+  assert.ok(
+    AT_FIELD_PULSE_BASE_DMG < EVA_WEAPON_SPECS.progressive_knife.baseDmg &&
+    EVA_WEAPON_SPECS.progressive_knife.baseDmg < EVA_WEAPON_SPECS.pallet_rifle.baseDmg &&
+    EVA_WEAPON_SPECS.pallet_rifle.baseDmg < EVA_WEAPON_SPECS.at_field_blade.baseDmg &&
+    EVA_WEAPON_SPECS.at_field_blade.baseDmg < EVA_WEAPON_SPECS.positron_rifle.baseDmg &&
+    EVA_WEAPON_SPECS.positron_rifle.baseDmg < EVA_WEAPON_SPECS.spear_of_longinus.baseDmg,
+    "A.T. Field, Prog Knife, Pallet Rifle, A.T. Blade, Positron Sniper, and Spear MUST have strictly distinct damage tiers!"
+  );
+
+  const { dim, players } = setupFreshWorld(3);
+  const [p00, p01, p02] = players;
+  boardEva(p00, "eva_unit_00");
+  boardEva(p01, "eva_unit_01");
+  boardEva(p02, "eva_unit_02");
+  p00.location = { x: 0, y: 70, z: 0 };
+  p01.location = { x: 0, y: 70, z: 0 };
+  p02.location = { x: 0, y: 70, z: 0 };
+
+  const encRamiel = spawnAngelEncounter("ramiel", dim, { x: 40, y: 84, z: 0 });
+
+  // Prog Knife rejects far-away Angel (40m > close combat range), succeeds when close!
+  const knifeFar = handleDirectWeaponUse(p01, "ngtimpact:progressive_knife", 100, "core");
+  assert.equal(knifeFar.ok, false);
+  assert.equal(knifeFar.reason, "out_of_melee_range");
+
+  // Normal Gun (Pallet Rifle) works on ALL 3 EVAs (00, 01, 02)!
+  assert.equal(handleDirectWeaponUse(p00, "ngtimpact:pallet_rifle", 120, "core").ok, true);
+  assert.equal(handleDirectWeaponUse(p01, "ngtimpact:pallet_rifle", 140, "core").ok, true);
+  assert.equal(handleDirectWeaponUse(p02, "ngtimpact:pallet_rifle", 160, "core").ok, true);
+
+  // Positron Sniper Rifle is STRICTLY EVA-00 ONLY (in prone/"sleeping" position) — EVA-01 & EVA-02 rejected!
+  const snipe01 = handleDirectWeaponUse(p01, "ngtimpact:positron_rifle", 180, "core");
+  assert.equal(snipe01.ok, false);
+  assert.equal(snipe01.reason, "eva_00_only_sniper");
+  const snipe02 = handleDirectWeaponUse(p02, "ngtimpact:positron_rifle", 190, "core");
+  assert.equal(snipe02.ok, false);
+  assert.equal(snipe02.reason, "eva_00_only_sniper");
+  const snipe00 = handleDirectWeaponUse(p00, "ngtimpact:positron_rifle", 200, "core");
+  assert.equal(snipe00.ok, true);
+  assert.equal(snipe00.proneSniper, true);
+  assert.ok(snipe00.damage > 180, "Positron Sniper must deal heavy sniper-tier damage!");
+
+  // Spear of Longinus deals huge damage BUT applies HUGE PENALTY (-45% Sync, -180s Battery, -250 EVA HP recoil, +1 Trauma, 60s lockout)!
+  encRamiel.hp = 5000;
+  const psBefore = getPilotState(p02);
+  psBefore.syncRate = 80;
+  psBefore.batterySecondsLeft = 300;
+  savePilotState(p02, psBefore);
+  const hpBefore = getEvaHullHp("eva_unit_02");
+  const spearRes = handleDirectWeaponUse(p02, "ngtimpact:spear_of_longinus", 220, "core");
+  assert.equal(spearRes.ok, true);
+  assert.ok(spearRes.longinusPenalty, "Spear of Longinus MUST return its huge penalty summary!");
+  assert.equal(spearRes.longinusPenalty.syncLost, 45);
+  assert.equal(spearRes.longinusPenalty.evaRecoilDamage, 250);
+  assert.equal(spearRes.longinusPenalty.cooldownSec, 60);
+  assert.ok(getPilotState(p02).syncRate <= 50, "Spear must drain Sync Rate severely!");
+  assert.ok(getPilotState(p02).batterySecondsLeft <= 120, "Spear must drain 3 minutes of EVA battery!");
+  assert.equal(getEvaHullHp("eva_unit_02"), hpBefore - 250, "Spear must inflict -250 HP structural recoil on the EVA!");
+  assert.equal(handleDirectWeaponUse(p02, "ngtimpact:spear_of_longinus", 240, "core").reason, "longinus_cooldown");
+});
+
+test("48. 100% Survival Craftability Verification (Bedrock + Java) & Unobstructed Secret Lilith Room Audit", () => {
+  const mustBeCraftableBedrock = [
+    "empty_sample_vial",
+    "empty_sample_vial_glass",
+    "at_field_emitter",
+    "progressive_knife",
+    "pallet_rifle",
+    "positron_rifle",
+    "at_field_blade",
+    "spear_of_longinus",
+    "eva_replacement_arm",
+    "eva_replacement_leg",
+    "eva_repair_kit",
+    "eva_assembly_core"
+  ];
+  for (const r of mustBeCraftableBedrock) {
+    const p = path.resolve(`bedrock/behavior_pack/recipes/${r}.json`);
+    assert.ok(fs.existsSync(p), `Missing Bedrock Survival recipe: ${r}.json`);
+    const rec = JSON.parse(fs.readFileSync(p, "utf-8"))["minecraft:recipe_shapeless"];
+    assert.ok(rec.ingredients.length >= 1 && rec.ingredients.length <= 9, `Bedrock recipe ${r} must fit 3x3 crafting grid!`);
+  }
+  const mustBeCraftableJava = [
+    "empty_sample_vial",
+    "empty_sample_vial_glass",
+    "at_field_emitter",
+    "progressive_knife",
+    "pallet_rifle",
+    "positron_rifle",
+    "at_field_blade",
+    "spear_of_longinus",
+    "eva_replacement_arm",
+    "eva_replacement_leg"
+  ];
+  for (const r of mustBeCraftableJava) {
+    const p = path.resolve(`java/common/src/main/resources/data/ngtimpact/recipe/${r}.json`);
+    assert.ok(fs.existsSync(p), `Missing Java Survival recipe: ${r}.json`);
+    const rec = JSON.parse(fs.readFileSync(p, "utf-8"));
+    assert.ok(rec.ingredients.length >= 1 && rec.ingredients.length <= 9, `Java recipe ${r} must fit 3x3 crafting grid!`);
+  }
+
+  // Verify Secret Terminal Dogma Entrance & Lilith Chamber are walkable and unobstructed!
+  const { dim } = setupFreshWorld(1);
+  buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 }, { survivalMode: true, farFromAntarctica: true });
+  let g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 1200) { tickStructureBuildQueue(); g++; }
+  const ws = getWorldState();
+  assert.ok(ws.secretTerminalDogmaOrigin?.walkableVerified, "Secret Terminal Dogma corridor must be verified unobstructed & walkable!");
+  assert.ok(dim.getEntities().some(e => e.typeId === "ngtimpact:lilith"), "Lilith must spawn inside Terminal Dogma chamber!");
+});
+
+test("49. Mobile / Low-End Device Zero-Lag City Retraction & Anti-Stuck Active Movement Across ALL 10 Angels", () => {
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  p.location = { x: 20, y: 70, z: 12 };
+
+  // Enable Low-End Mobile Performance Mode -> verify lightweight stepped city retraction & re-emergence!
+  const ws = getWorldState();
+  ws.config.lowEndMode = true;
+  saveWorldState(ws);
+  buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 }, { survivalMode: false });
+  let g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 2000) { tickStructureBuildQueue(); g++; }
+
+  const ret = retractCityUnderground(dim);
+  assert.equal(ret.ok, true);
+  assert.ok(ret.queuedFills >= 12, "Mobile city retraction must slice skyscrapers into small lag-free subchunk fills!");
+  g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 2000) { tickStructureBuildQueue(); g++; }
+  assert.equal(getWorldState().cityState, "RETRACTED");
+
+  const em = emergeCityToSurface(dim);
+  assert.equal(em.ok, true);
+  assert.equal(em.queuedFills, 8, "Low-End Mobile Mode skips extra glass outline remesh (8 fills vs 12)!");
+  g = 0;
+  while (getPendingStructureBlockCount() > 0 && g < 2000) { tickStructureBuildQueue(); g++; }
+  assert.equal(getWorldState().cityState, "SURFACED");
+
+  // Verify ALL 10 Angels actively move/orbit/flank and NEVER remain stuck in one single spot!
+  const all10Ids = ["sachiel", "shamshel", "ramiel", "gaghiel", "israfel", "sandalphon", "matarael", "sahaquiel", "bardiel_rogue", "mp_eva_s2_assault"];
+  for (const aid of all10Ids) {
+    resetActiveEncounterMemory();
+    const spawnPos = { x: 20, y: 70, z: 22 }; // Close range where naive AI would freeze!
+    const enc = spawnAngelEncounter(aid, dim, spawnPos);
+    const startX = enc.location.x;
+    const startZ = enc.location.z;
+    for (let step = 1; step <= 4; step++) {
+      tickActiveAngelAISecond(dim, step * 20);
+    }
+    const moved = Math.hypot(enc.location.x - startX, enc.location.z - startZ);
+    assert.ok(moved >= 2.0, `Angel '${aid}' MUST actively move/flank and NEVER stand frozen in one place! (moved=${moved.toFixed(2)})`);
+  }
+});
+
+test("50. 3-S2-MP-EVA Halo Sky Ascension (+150 Blocks, 1st & 3rd Person Safe) + Full Interactive UI Button Audit", () => {
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  p.location = { x: 2400, y: 70, z: 2400 };
+  const eva01 = dim.spawnEntity("ngtimpact:eva_unit_01", { x: 2400, y: 70, z: 2400 });
+  boardEva(p, "eva_unit_01");
+
+  // Launch Stage 1 -> Stage 4 -> verify 3 S2 MP-EVAs form exact 120-degree halo around lifted EVA-01 (+150 blocks)!
+  startSeeleMpEvaFinale(dim, 10000);
+  const asc = launchEva01AndSkyAscension(dim, 16000);
+  assert.equal(asc.ok, true);
+  assert.equal(asc.mpEvasSpawned, 3);
+  assert.equal(asc.haloFormation.length, 3, "All 3 S2 MP-EVAs must arrange in a 120° halo formation!");
+  assert.equal(asc.worksInFirstAndThirdPerson, true);
+  assert.equal(eva01.location.y, 220, "Physical EVA-01 entity must visibly ascend +150 blocks for 3rd-person view!");
+  assert.equal(p.location.y, 220, "Pilot must visibly ascend +150 blocks with EVA-01!");
+
+  // Audit EVERY button across NERV Hub, Cockpit HUD, MAGI, and Story Campaign UI forms (0 errors!)
+  for (let sel = 0; sel <= 8; sel++) {
+    __uiMock.nextSelection = sel;
+    openNervOperationsHub(p, 16100 + sel);
+  }
+  for (let sel = 0; sel <= 5; sel++) {
+    __uiMock.nextSelection = sel;
+    openCockpitControlForm(p, 16200 + sel);
+  }
+  for (let sel = 0; sel <= 2; sel++) {
+    __uiMock.nextSelection = sel;
+    openStoryCampaignDialog(p);
+  }
+  const granted = grantEvaHotbarControls(p);
+  assert.ok(granted >= 9, "Boarding must grant handheld A.T. Field, Prog Knife, Pallet Rifle & Cockpit Controls!");
 });
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

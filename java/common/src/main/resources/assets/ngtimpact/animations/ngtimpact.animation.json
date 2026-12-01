@@ -52,6 +52,18 @@
             0,
             "math.cos(query.anim_time * 60) * 2.0"
           ]
+        },
+        "eva_at_field_shield": {
+          "rotation": [
+            0,
+            0,
+            "query.anim_time * 18"
+          ],
+          "scale": [
+            "1.0 + math.sin(query.anim_time * 140) * 0.04",
+            "1.0 + math.sin(query.anim_time * 140) * 0.04",
+            1.0
+          ]
         }
       }
     },
@@ -288,6 +300,93 @@
         "forearm_r": {
           "rotation": [
             -4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.ngtimpact.eva.prone_sniper": {
+      "loop": true,
+      "bones": {
+        "pelvis": {
+          "position": [
+            0,
+            -21.0,
+            0
+          ],
+          "rotation": [
+            78,
+            0,
+            0
+          ]
+        },
+        "torso": {
+          "rotation": [
+            4,
+            0,
+            0
+          ]
+        },
+        "head_cockpit": {
+          "rotation": [
+            -68,
+            "math.clamp(query.target_y_rotation * 0.25, -20, 20)",
+            0
+          ]
+        },
+        "leg_l": {
+          "rotation": [
+            6,
+            0,
+            6
+          ]
+        },
+        "shin_l": {
+          "rotation": [
+            8,
+            0,
+            0
+          ]
+        },
+        "leg_r": {
+          "rotation": [
+            6,
+            0,
+            -6
+          ]
+        },
+        "shin_r": {
+          "rotation": [
+            8,
+            0,
+            0
+          ]
+        },
+        "arm_r": {
+          "rotation": [
+            -74,
+            14,
+            -8
+          ]
+        },
+        "forearm_r": {
+          "rotation": [
+            -12,
+            0,
+            0
+          ]
+        },
+        "arm_l": {
+          "rotation": [
+            -68,
+            -22,
+            12
+          ]
+        },
+        "forearm_l": {
+          "rotation": [
+            -24,
             0,
             0
           ]

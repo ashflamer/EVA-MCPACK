@@ -51,6 +51,21 @@
         },
         {
           "shin_r": "math.mod(math.floor(query.mark_variant / 16), 2) == 0"
+        },
+        {
+          "eva_wpn_knife": "query.property('ngtimpact:held_weapon') == 1"
+        },
+        {
+          "eva_wpn_pallet": "query.property('ngtimpact:held_weapon') == 2"
+        },
+        {
+          "eva_wpn_positron": "query.property('ngtimpact:held_weapon') == 3"
+        },
+        {
+          "eva_wpn_spear": "query.property('ngtimpact:held_weapon') == 4"
+        },
+        {
+          "eva_at_field_shield": "query.property('ngtimpact:at_field_on')"
         }
       ]
     }
