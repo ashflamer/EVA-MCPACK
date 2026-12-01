@@ -1030,31 +1030,59 @@ export function tickPilotedEvaSecond(player, tickCount) {
     }
   }
 
-  // Render Entry Plug 360° Glass Visor HUD (`§e§v§a` activates ui/eva_hud.json glass bezel + crosshair + corner panels!)
+  // Render Entry Plug 360° Glass Visor HUD — real dynamic pixel-art graphical bars driven via invisible hex tokens!
   const unitSpec = SPEC.evas.units.find(u => u.id === evaId);
   const unitCode = evaId.replace("eva_unit_", "EVA-");
   const stats = getEvaCombatStats(player, evaId);
   const timerStr = `${String(Math.floor(ps.batterySecondsLeft / 60)).padStart(2, "0")}:${String(ps.batterySecondsLeft % 60).padStart(2, "0")}`;
-  const powerStr = ps.berserkAutonomous
-    ? "§4§lBERSERK-AUTO"
-    : (nowShutdown
-      ? "§4SHUTDOWN 00:00"
-      : (ps.umbilicalConnected ? "§aUMBILICAL [44m]" : `§cBATT ${timerStr}`));
-  const atStr = ps.atFieldActive ? `§6AT:ON(${ps.atFieldCharge}%)` : `§eAT:${ps.atFieldCharge}%`;
-  const aimInfo = resolveCrosshairHitZone(player, activeEnc?.location);
-  const dmgDiagram = formatEvaDamageDiagram(evaId);
-  const colorPrefix = unitSpec && unitSpec.id === "eva_unit_00" ? "§9" : (unitSpec && unitSpec.id === "eva_unit_02" ? "§c" : "§b");
+  const hpNow = getEvaHullHp(evaId);
+  const hpPct = Math.max(0, Math.min(100, Math.round((hpNow / EVA_MAX_HULL_HP) * 100)));
+  const hexMap = "0123456789a";
+  const hpSeg = Math.max(0, Math.min(10, Math.round((hpNow / EVA_MAX_HULL_HP) * 10)));
+  const unitTok = ps.berserkAutonomous
+    ? "§1§c"
+    : (evaId === "eva_unit_00" ? "§1§0" : (evaId === "eva_unit_02" ? "§1§2" : "§1§1"));
+  const hpTok = `§2§${hexMap[hpSeg]}`;
+  let pwrTok = "§3§f";
+  if (ps.berserkAutonomous) {
+    pwrTok = "§3§c";
+  } else if (nowShutdown || ps.batterySecondsLeft <= 0) {
+    pwrTok = "§3§e";
+  } else if (!ps.umbilicalConnected) {
+    const battSeg = Math.max(0, Math.min(10, Math.ceil((ps.batterySecondsLeft / 300) * 10)));
+    pwrTok = `§3§${hexMap[battSeg]}`;
+  }
+  let bossTok = "";
+  let bossShort = "";
+  if (activeEnc && activeEnc.hp > 0) {
+    const bMax = Math.max(1, activeEnc.maxHp || 1000);
+    const bSeg = Math.max(0, Math.min(10, Math.ceil((activeEnc.hp / bMax) * 10)));
+    const bPct = Math.max(0, Math.min(100, Math.round((activeEnc.hp / bMax) * 100)));
+    bossTok = `§4§${hexMap[bSeg]}`;
+    bossShort = ` §8▪ §c${(activeEnc.name || "ANGEL").toUpperCase()} ${bPct}%`;
+  }
+  const sev = getWorldState().evaSeveredLimbs?.[evaId] || {};
+  const hasSeveredLimb = Boolean(sev.leftArm || sev.rightArm || sev.leftLeg || sev.rightLeg);
+  const statusTok = nowShutdown
+    ? "§5§4"
+    : (hasSeveredLimb ? "§5§c" : (ps.umbilicalConnected ? "§5§a" : "§5§e"));
 
-  const vBar = formatVerticalEvaHealthBar(evaId);
-  const verticalStack =
-    `§e§v§a§8┃${vBar.levels[0]}§8┃ ${colorPrefix}[${unitCode} VISOR] §fSYNC:${stats.effectiveSyncRate}%${stats.isPersonalAffinity ? "§a★" : ""} §8| ${powerStr} §8| ${atStr}\n` +
-    `§8┃${vBar.levels[1]}§8┃ §fHP: ${vBar.col}${vBar.hp}/${vBar.maxHp} (${vBar.pct}%) §8| ${dmgDiagram}\n` +
-    `§8┃${vBar.levels[2]}§8┃ §b⊕ ${aimInfo.label} §8| ${activeEnc && activeEnc.hp > 0 ? formatAngelBossBar(activeEnc) : "§7SCANNING CITY ARENA"}`;
+  const hudPrefix = `§e§v§a${unitTok}${hpTok}${pwrTok}${bossTok}${statusTok}§r`;
+  const aimInfo = resolveCrosshairHitZone(player, activeEnc?.location);
+  const hpCol = hpPct >= 70 ? "§a" : (hpPct >= 40 ? "§e" : "§c");
+  const colorPrefix = unitSpec && unitSpec.id === "eva_unit_00" ? "§9" : (unitSpec && unitSpec.id === "eva_unit_02" ? "§c" : "§d");
+  const powerShort = ps.berserkAutonomous
+    ? "§4§lBERSERK 400%"
+    : (nowShutdown
+      ? "§4§l00:00 LOCKOUT"
+      : (ps.umbilicalConnected ? "§b⚡INF" : `§6🔋${timerStr}`));
+  const aimShort = aimInfo.zone === "core" ? "§c⊕CORE" : "§e⊕LIMB";
+  const sleekTicker = `${hudPrefix}${colorPrefix}${unitCode} §8▪ ${hpCol}${hpNow} HP §8▪ ${powerShort} §8▪ §fSYNC ${stats.effectiveSyncRate}%${stats.isPersonalAffinity ? "§a★" : ""} §8▪ ${aimShort}${bossShort}`;
 
   if (ws.blackoutRemainingSec > 0 && !(ps.isLilithPilot && evaId === "eva_unit_01")) {
-    player.onScreenDisplay.setActionBar("§e§v§a§8[HUD OFFLINE — BLACKOUT ACTIVE — USE ILLUMINATION FLARES]");
+    player.onScreenDisplay.setActionBar(`${hudPrefix}§8[HUD OFFLINE — BLACKOUT ACTIVE — USE ILLUMINATION FLARES]`);
   } else {
-    player.onScreenDisplay.setActionBar(verticalStack);
+    player.onScreenDisplay.setActionBar(sleekTicker);
   }
 
   if (tickCount % 60 === 0) {

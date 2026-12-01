@@ -960,8 +960,121 @@ def generate_battle_wear_textures(base_img: Image.Image, uid: str):
         worn.save(JRES / f"textures/entity/{uid}_dmg{level}.png")
 
 
+def _draw_pixel_text(img: Image.Image, x: int, y: int, text: str, color, shadow=(6, 10, 18, 220), scale: int = 1):
+    """Crisp 3x5 / 4x5 Minecraft-style bitmap pixel font for NERV HUD micro-labels."""
+    FONT = {
+        "A": ["010", "101", "111", "101", "101"],
+        "B": ["110", "101", "110", "101", "110"],
+        "C": ["011", "100", "100", "100", "011"],
+        "D": ["110", "101", "101", "101", "110"],
+        "E": ["111", "100", "110", "100", "111"],
+        "F": ["111", "100", "110", "100", "100"],
+        "G": ["011", "100", "101", "101", "011"],
+        "H": ["101", "101", "111", "101", "101"],
+        "I": ["111", "010", "010", "010", "111"],
+        "K": ["101", "101", "110", "101", "101"],
+        "L": ["100", "100", "100", "100", "111"],
+        "M": ["101", "111", "111", "101", "101"],
+        "N": ["110", "101", "101", "101", "101"],
+        "O": ["010", "101", "101", "101", "010"],
+        "P": ["110", "101", "110", "100", "100"],
+        "R": ["110", "101", "110", "101", "101"],
+        "S": ["011", "100", "010", "001", "110"],
+        "T": ["111", "010", "010", "010", "010"],
+        "U": ["101", "101", "101", "101", "111"],
+        "V": ["101", "101", "101", "101", "010"],
+        "W": ["101", "101", "111", "111", "101"],
+        "X": ["101", "101", "010", "101", "101"],
+        "Y": ["101", "101", "010", "010", "010"],
+        "0": ["111", "101", "101", "101", "111"],
+        "1": ["010", "110", "010", "010", "111"],
+        "2": ["110", "001", "010", "100", "111"],
+        "3": ["110", "001", "010", "001", "110"],
+        "4": ["101", "101", "111", "001", "001"],
+        "5": ["111", "100", "110", "001", "110"],
+        "6": ["011", "100", "111", "101", "111"],
+        "7": ["111", "001", "010", "010", "010"],
+        "8": ["111", "101", "111", "101", "111"],
+        "9": ["111", "101", "111", "001", "110"],
+        "-": ["000", "000", "111", "000", "000"],
+        ":": ["000", "010", "000", "010", "000"],
+        "%": ["101", "001", "010", "100", "101"],
+        "!": ["010", "010", "010", "000", "010"],
+        ".": ["000", "000", "000", "000", "010"],
+        " ": ["00", "00", "00", "00", "00"],
+    }
+    px = img.load()
+    W, H = img.size
+    cx = x
+    for ch in text.upper():
+        glyph = FONT.get(ch, FONT[" "])
+        gw = len(glyph[0])
+        for ry, row in enumerate(glyph):
+            for rx, bit in enumerate(row):
+                if bit != "1":
+                    continue
+                if shadow is not None:
+                    for sy in range(scale):
+                        for sx in range(scale):
+                            tx, ty = cx + rx * scale + sx + scale, y + ry * scale + sy + scale
+                            if 0 <= tx < W and 0 <= ty < H:
+                                px[tx, ty] = shadow
+                for sy in range(scale):
+                    for sx in range(scale):
+                        tx, ty = cx + rx * scale + sx, y + ry * scale + sy
+                        if 0 <= tx < W and 0 <= ty < H:
+                            px[tx, ty] = color
+        cx += (gw + 1) * scale
+
+
+def _draw_beveled_nerv_frame(d: ImageDraw.ImageDraw, w: int, h: int, accent, danger: bool = False):
+    """Chunky Minecraft-pixel beveled steel NERV chassis with Evangelion MAGI corner accents."""
+    # Outer obsidian pixel border
+    d.rectangle([0, 0, w - 1, h - 1], fill=(11, 16, 28, 224), outline=(5, 8, 14, 255))
+    # Beveled inner metallic rim (Minecraft pixel highlight top/left, shadow bottom/right)
+    d.line([(1, 1), (w - 2, 1)], fill=(48, 66, 94, 235))
+    d.line([(1, 1), (1, h - 2)], fill=(42, 58, 84, 235))
+    d.line([(1, h - 2), (w - 2, h - 2)], fill=(18, 24, 38, 245))
+    d.line([(w - 2, 1), (w - 2, h - 2)], fill=(18, 24, 38, 245))
+    # Subtle NERV scanline texture inside frame
+    for sy in range(3, h - 3, 2):
+        d.line([(2, sy), (w - 3, sy)], fill=(15, 23, 38, 95))
+    # Evangelion anime diagonal caution chevrons along bottom bevel if danger (never overlaps top text!)
+    if danger:
+        for sx in range(w - 42, w - 6, 6):
+            d.line([(sx, h - 4), (sx + 3, h - 2)], fill=(255, 58, 72, 235), width=2)
+    # Glowing NERV corner brackets (top-left & bottom-right)
+    d.line([(0, 0), (14, 0)], fill=accent, width=2)
+    d.line([(0, 0), (0, 8)], fill=accent, width=2)
+    d.line([(w - 15, h - 1), (w - 1, h - 1)], fill=accent, width=2)
+    d.line([(w - 1, h - 9), (w - 1, h - 1)], fill=accent, width=2)
+
+
+def _draw_segmented_pixel_bar(d: ImageDraw.ImageDraw, x0: int, y0: int, seg_count: int, filled: int,
+                              seg_w: int, seg_h: int, gap: int, fill_hi, fill_mid, fill_lo,
+                              empty_bg=(16, 22, 34, 235)):
+    """Draws chunky Minecraft-meets-Evangelion beveled pixel bar segments."""
+    total_w = seg_count * seg_w + (seg_count - 1) * gap + 4
+    # Recessed pixel trough
+    d.rectangle([x0 - 2, y0 - 2, x0 + total_w - 3, y0 + seg_h + 1], fill=(5, 8, 15, 245), outline=(34, 48, 72, 240))
+    for i in range(seg_count):
+        sx = x0 + i * (seg_w + gap)
+        if i < filled:
+            d.rectangle([sx, y0, sx + seg_w - 1, y0 + seg_h - 1], fill=fill_mid)
+            # Top pixel highlight (Minecraft sheen!)
+            d.rectangle([sx, y0, sx + seg_w - 1, y0 + 2], fill=fill_hi)
+            # Bottom bevel shadow
+            d.rectangle([sx, y0 + seg_h - 3, sx + seg_w - 1, y0 + seg_h - 1], fill=fill_lo)
+            # Left crisp highlight pixel
+            d.line([(sx, y0), (sx, y0 + seg_h - 2)], fill=fill_hi)
+        else:
+            d.rectangle([sx, y0, sx + seg_w - 1, y0 + seg_h - 1], fill=empty_bg)
+            d.line([(sx, y0), (sx + seg_w - 1, y0)], fill=(10, 14, 24, 240))
+
+
 def generate_entry_plug_hud_textures():
-    """Creates crisp 180/360-degree Entry Plug Glass Visor HUD PNGs inspired by sci-fi tactical cockpit HUDs."""
+    """Creates crisp 180/360-degree Entry Plug Glass Visor HUD PNGs + dynamic Minecraft-meets-Evangelion
+    pixel-art graphical battle bars (HP, Internal/External Power, Angel Boss, Unit Badge, Cord Status)."""
     ui_dir = BRP / "textures/ui"
     ui_dir.mkdir(parents=True, exist_ok=True)
 
@@ -970,12 +1083,12 @@ def generate_entry_plug_hud_textures():
     visor = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(visor, "RGBA")
     # Subtle dark smoked-glass peripheral vignette bands along outer edges ONLY
-    for i in range(18):
-        a = int((18 - i) * 4.2)
+    for i in range(16):
+        a = int((16 - i) * 3.8)
         d.rectangle([0, i, w - 1, i], fill=(6, 14, 24, a))
         d.rectangle([0, h - 1 - i, w - 1, h - 1 - i], fill=(6, 14, 24, a))
-    for i in range(28):
-        a = int((28 - i) * 3.8)
+    for i in range(26):
+        a = int((26 - i) * 3.4)
         d.rectangle([i, 0, i, h - 1], fill=(6, 16, 28, a))
         d.rectangle([w - 1 - i, 0, w - 1 - i, h - 1], fill=(6, 16, 28, a))
     # Curved 360° panoramic Entry Plug inner glass telemetry arcs (left & right peripheral arcs)
@@ -986,31 +1099,26 @@ def generate_entry_plug_hud_textures():
     # Crisp Evangelion Entry Plug corner telemetry brackets + subtle top/bottom horizon rails
     teal = (0, 224, 255, 195)
     amber = (255, 154, 34, 190)
-    # Top & bottom subtle holographic cockpit canopy lines
-    d.line([(68, 14), (178, 14)], fill=teal, width=1)
-    d.line([(w - 178, 14), (w - 68, 14)], fill=teal, width=1)
+    d.line([(68, 14), (144, 14)], fill=teal, width=1)
+    d.line([(w - 144, 14), (w - 68, 14)], fill=teal, width=1)
     d.line([(84, h - 14), (206, h - 14)], fill=amber, width=1)
     d.line([(w - 206, h - 14), (w - 84, h - 14)], fill=amber, width=1)
-    # Corner L-brackets
     for (cx, cy, dx, dy) in [(12, 12, 1, 1), (w - 13, 12, -1, 1), (12, h - 13, 1, -1), (w - 13, h - 13, -1, -1)]:
         d.line([(cx, cy), (cx + dx * 28, cy)], fill=amber, width=2)
         d.line([(cx, cy), (cx, cy + dy * 20)], fill=amber, width=2)
-    # Subtle glass specular reflection streaks in far corners
     d.line([(16, 42), (44, 18)], fill=(180, 240, 255, 48), width=2)
     d.line([(w - 44, 18), (w - 16, 42)], fill=(180, 240, 255, 48), width=2)
-    # Left & right subtle range-tick scales on the curved glass
     for ty in range(64, h - 64, 14):
         tick_len = 8 if (ty // 14) % 2 == 0 else 4
         d.line([(18, ty), (18 + tick_len, ty)], fill=(0, 216, 255, 125), width=1)
         d.line([(w - 18 - tick_len, ty), (w - 18, ty)], fill=(0, 216, 255, 125), width=1)
     visor.save(ui_dir / "eva_visor_frame.png")
 
-    # 2. Precision Evangelion Weapon Target Crosshair (128x128 RGBA)
+    # 2. Precision Evangelion Weapon Target Crosshair (128x128 RGBA) — PRESERVED!
     cw, ch = 128, 128
     ch_img = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
     cd = ImageDraw.Draw(ch_img, "RGBA")
     cx, cy = 64, 64
-    # Outer tactical lock-on corner brackets (inspired by sci-fi HUD reference)
     br = 34
     bl = 12
     c_cyan = (0, 232, 255, 225)
@@ -1020,29 +1128,163 @@ def generate_entry_plug_hud_textures():
             bx, by = cx + sx * br, cy + sy * br
             cd.line([(bx, by), (bx - sx * bl, by)], fill=c_cyan, width=2)
             cd.line([(bx, by), (bx, by - sy * bl)], fill=c_cyan, width=2)
-    # Inner hexagonal AT-Field target ring
     pts = []
     for k in range(6):
         ang = math.radians(k * 60 - 30)
         pts.append((cx + math.cos(ang) * 18, cy + math.sin(ang) * 18))
     pts.append(pts[0])
     cd.line(pts, fill=c_amber, width=2)
-    # Cardinal directional hit-zone ticks
     cd.line([(cx - 28, cy), (cx - 10, cy)], fill=c_cyan, width=2)
     cd.line([(cx + 10, cy), (cx + 28, cy)], fill=c_cyan, width=2)
     cd.line([(cx, cy - 28), (cx, cy - 10)], fill=c_cyan, width=2)
     cd.line([(cx, cy + 10), (cx, cy + 28)], fill=c_cyan, width=2)
-    # Center precision dot
     cd.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=(255, 64, 48, 255))
     ch_img.save(ui_dir / "eva_crosshair.png")
 
-    # 2b. Custom dark smoked-glass HUD panel background (avoids vanilla textures/ui/Black reference!)
+    # 2b. Smoked-glass HUD panel background (kept for compatibility)
     pbg = Image.new("RGBA", (64, 64), (8, 16, 28, 165))
     pd = ImageDraw.Draw(pbg, "RGBA")
     pd.rectangle([0, 0, 63, 63], outline=(0, 212, 255, 190), width=1)
     pd.line([(0, 0), (14, 0)], fill=(255, 148, 30, 230), width=2)
     pd.line([(50, 63), (63, 63)], fill=(255, 148, 30, 230), width=2)
     pbg.save(ui_dir / "eva_hud_panel_bg.png")
+
+    # 2c. REAL GRAPHICAL MINECRAFT × EVANGELION ANIME PIXEL-ART BATTLE BARS!
+    # A) EVA Unit Emblem Badges (34x34): Unit-00, Unit-01, Unit-02, Berserk
+    unit_palettes = {
+        "00": ((26, 118, 224, 255), (255, 196, 48, 255), "00"),
+        "01": ((118, 48, 206, 255), (78, 255, 88, 255), "01"),
+        "02": ((214, 44, 44, 255), (255, 184, 38, 255), "02"),
+        "berserk": ((188, 16, 42, 255), (255, 86, 112, 255), "!!"),
+    }
+    for key, (primary, trim, code) in unit_palettes.items():
+        em = Image.new("RGBA", (34, 34), (0, 0, 0, 0))
+        ed = ImageDraw.Draw(em, "RGBA")
+        _draw_beveled_nerv_frame(ed, 34, 34, trim, danger=(key == "berserk"))
+        # Mini stylized Evangelion helmet silhouette pixel block
+        ed.rectangle([5, 5, 28, 28], fill=(16, 22, 36, 240), outline=primary)
+        ed.rectangle([7, 6, 26, 10], fill=primary)
+        ed.line([(16, 3), (17, 3)], fill=trim, width=2)
+        ed.rectangle([9, 11, 14, 13], fill=trim)
+        ed.rectangle([19, 11, 24, 13], fill=trim)
+        _draw_pixel_text(em, 8, 17, code, trim, scale=2)
+        em.save(ui_dir / f"eva_unit_{key}.png")
+
+    # B) 11-State REAL Dynamic EVA Hull HP Bar (156x34 — 10 chunky Minecraft-pixel NERV cells!)
+    for lvl in range(11):
+        bar = Image.new("RGBA", (156, 34), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(bar, "RGBA")
+        if lvl >= 7:
+            accent = (56, 245, 135, 255)
+            hi, mid, lo = (145, 255, 185, 255), (42, 224, 108, 255), (16, 132, 62, 255)
+            danger = False
+        elif lvl >= 4:
+            accent = (255, 174, 34, 255)
+            hi, mid, lo = (255, 222, 112, 255), (244, 152, 22, 255), (156, 82, 8, 255)
+            danger = False
+        else:
+            accent = (255, 52, 76, 255)
+            hi, mid, lo = (255, 132, 148, 255), (235, 34, 62, 255), (138, 12, 32, 255)
+            danger = True
+        _draw_beveled_nerv_frame(bd, 156, 34, accent, danger=danger)
+        # Pixel-art NERV core diamond icon on top-left
+        bd.polygon([(8, 6), (11, 9), (8, 12), (5, 9)], fill=accent)
+        _draw_pixel_text(bar, 15, 6, "EVA INTEGRITY", (200, 238, 255, 255), scale=1)
+        pct_lbl = f"{lvl * 10}%"
+        _draw_pixel_text(bar, 156 - len(pct_lbl) * 4 - 8, 6, pct_lbl, accent, scale=1)
+        _draw_segmented_pixel_bar(bd, 8, 16, 10, lvl, seg_w=12, seg_h=12, gap=2,
+                                  fill_hi=hi, fill_mid=mid, fill_lo=lo)
+        bar.save(ui_dir / f"eva_hp_bar_{lvl}.png")
+
+    # C) REAL Dynamic Power / Umbilical Battery Bar (156x34 — Evangelion EXTERNAL / INTERNAL countdown!)
+    # C1: Tethered to Pure-Black Cable (EXTERNAL INF)
+    pt = Image.new("RGBA", (156, 34), (0, 0, 0, 0))
+    ptd = ImageDraw.Draw(pt, "RGBA")
+    _draw_beveled_nerv_frame(ptd, 156, 34, (0, 228, 255, 255), danger=False)
+    # Pixel-art pure-black umbilical plug icon on top-left
+    ptd.rectangle([5, 6, 11, 12], fill=(22, 24, 30, 255), outline=(0, 228, 255, 255))
+    ptd.rectangle([7, 8, 9, 10], fill=(72, 255, 148, 255))
+    _draw_pixel_text(pt, 15, 6, "EXTERNAL CABLE", (110, 244, 255, 255), scale=1)
+    _draw_pixel_text(pt, 126, 6, "INF", (86, 255, 148, 255), scale=1)
+    _draw_segmented_pixel_bar(ptd, 8, 16, 10, 10, seg_w=12, seg_h=12, gap=2,
+                              fill_hi=(150, 255, 255, 255), fill_mid=(0, 212, 244, 255), fill_lo=(8, 112, 148, 255))
+    pt.save(ui_dir / "eva_pwr_tether.png")
+
+    # C2: Internal Battery Draining (10..1 segments -> classic Evangelion Amber -> Red)
+    for lvl in range(11):
+        pb = Image.new("RGBA", (156, 34), (0, 0, 0, 0))
+        pbd = ImageDraw.Draw(pb, "RGBA")
+        is_low = lvl <= 3
+        accent = (255, 58, 72, 255) if is_low else (255, 166, 28, 255)
+        hi = (255, 138, 148, 255) if is_low else (255, 222, 116, 255)
+        mid = (232, 34, 58, 255) if is_low else (246, 142, 18, 255)
+        lo = (132, 14, 28, 255) if is_low else (148, 72, 6, 255)
+        _draw_beveled_nerv_frame(pbd, 156, 34, accent, danger=is_low)
+        # Battery cell icon
+        pbd.rectangle([5, 7, 11, 12], fill=mid, outline=(235, 240, 250, 230))
+        pbd.rectangle([12, 8, 13, 11], fill=(235, 240, 250, 230))
+        _draw_pixel_text(pb, 16, 6, "INTERNAL BATT", (255, 224, 150, 255), scale=1)
+        secs = lvl * 30
+        t_lbl = f"0{secs // 60}:{secs % 60:02d}"
+        _draw_pixel_text(pb, 156 - len(t_lbl) * 4 - 8, 6, t_lbl, accent, scale=1)
+        _draw_segmented_pixel_bar(pbd, 8, 16, 10, lvl, seg_w=12, seg_h=12, gap=2,
+                                  fill_hi=hi, fill_mid=mid, fill_lo=lo)
+        pb.save(ui_dir / f"eva_pwr_{lvl}.png")
+
+    # C3: 00:00 Power Shutdown Lockout
+    ps = Image.new("RGBA", (156, 34), (0, 0, 0, 0))
+    psd = ImageDraw.Draw(ps, "RGBA")
+    _draw_beveled_nerv_frame(psd, 156, 34, (255, 36, 62, 255), danger=True)
+    _draw_pixel_text(ps, 10, 6, "POWER OUT", (255, 74, 92, 255), scale=1)
+    _draw_pixel_text(ps, 118, 6, "00:00", (255, 196, 60, 255), scale=1)
+    _draw_segmented_pixel_bar(psd, 8, 16, 10, 0, seg_w=12, seg_h=12, gap=2,
+                              fill_hi=(255, 80, 80, 255), fill_mid=(200, 20, 40, 255), fill_lo=(90, 10, 20, 255),
+                              empty_bg=(32, 10, 16, 245))
+    # Subtle red hazard bars inside empty trough
+    for hx in range(14, 146, 18):
+        psd.line([(hx, 17), (hx + 6, 26)], fill=(128, 22, 34, 190), width=2)
+    ps.save(ui_dir / "eva_pwr_shutdown.png")
+
+    # C4: EVA-01 Berserk Overdrive Bar
+    pk = Image.new("RGBA", (156, 34), (0, 0, 0, 0))
+    pkd = ImageDraw.Draw(pk, "RGBA")
+    _draw_beveled_nerv_frame(pkd, 156, 34, (255, 42, 88, 255), danger=True)
+    _draw_pixel_text(pk, 10, 6, "BERSERK MODE", (255, 105, 130, 255), scale=1)
+    _draw_pixel_text(pk, 118, 6, "400%", (255, 228, 86, 255), scale=1)
+    _draw_segmented_pixel_bar(pkd, 8, 16, 10, 10, seg_w=12, seg_h=12, gap=2,
+                              fill_hi=(255, 142, 174, 255), fill_mid=(224, 18, 72, 255), fill_lo=(118, 8, 42, 255))
+    pk.save(ui_dir / "eva_pwr_berserk.png")
+
+    # D) REAL Dynamic Angel Boss Bar — Top-Center (184x26, Minecraft Bossbar × NERV Pattern Blue!)
+    for lvl in range(11):
+        ab = Image.new("RGBA", (184, 26), (0, 0, 0, 0))
+        abd = ImageDraw.Draw(ab, "RGBA")
+        _draw_beveled_nerv_frame(abd, 184, 26, (255, 58, 84, 255), danger=True)
+        # Glowing crimson Angel S2 Core gem on left
+        abd.polygon([(11, 5), (16, 13), (11, 21), (6, 13)], fill=(235, 24, 58, 255), outline=(255, 160, 175, 255))
+        abd.rectangle([10, 11, 12, 13], fill=(255, 228, 232, 255))
+        _draw_pixel_text(ab, 22, 4, "PATTERN BLUE - ANGEL", (255, 120, 142, 255), scale=1)
+        _draw_pixel_text(ab, 152, 4, f"{lvl * 10}%", (255, 205, 96, 255), scale=1)
+        _draw_segmented_pixel_bar(abd, 22, 12, 10, lvl, seg_w=13, seg_h=9, gap=2,
+                                  fill_hi=(255, 138, 152, 255), fill_mid=(232, 26, 62, 255), fill_lo=(128, 10, 32, 255))
+        ab.save(ui_dir / f"eva_boss_{lvl}.png")
+
+    # E) Compact Bottom-Right Cord & Limb Pixel Status Badges (118x22)
+    cord_specs = [
+        ("tether", (0, 228, 255, 255), (72, 255, 148, 255), "CORD LOCKED", False),
+        ("batt", (255, 166, 28, 255), (255, 214, 102, 255), "CORD DETACHED", False),
+        ("limb", (255, 72, 92, 255), (255, 156, 110, 255), "LIMB SEVERED!", True),
+        ("dead", (255, 36, 62, 255), (255, 88, 102, 255), "LOCKED 00:00", True),
+    ]
+    for ckey, acc, txt_col, label, is_dng in cord_specs:
+        cb = Image.new("RGBA", (118, 22), (0, 0, 0, 0))
+        cbd = ImageDraw.Draw(cb, "RGBA")
+        _draw_beveled_nerv_frame(cbd, 118, 22, acc, danger=is_dng)
+        # Tiny pure-black cable plug / alert glyph on left
+        cbd.rectangle([6, 6, 14, 15], fill=(20, 22, 28, 255), outline=acc)
+        cbd.rectangle([9, 9, 11, 12], fill=txt_col)
+        _draw_pixel_text(cb, 20, 8, label, txt_col, scale=1)
+        cb.save(ui_dir / f"eva_cord_{ckey}.png")
 
     # 3. Crisp 32x32 Inventory Icons for Craftable 3D Replacement EVA Arm & Leg (Bedrock + Java)
     brp_items = BRP / "textures/items"

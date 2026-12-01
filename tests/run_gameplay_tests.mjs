@@ -1620,6 +1620,13 @@ test("37. Entry Plug 180°/360° Glass Visor HUD, Detach Umbilical Cord Popup, 0
   assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/textures/ui/eva_visor_frame.png")));
   assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/textures/ui/eva_crosshair.png")));
   assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/textures/ui/eva_hud_panel_bg.png")));
+  for (const f of ["eva_unit_00.png", "eva_unit_01.png", "eva_unit_02.png", "eva_unit_berserk.png",
+                   "eva_hp_bar_0.png", "eva_hp_bar_5.png", "eva_hp_bar_10.png",
+                   "eva_pwr_tether.png", "eva_pwr_6.png", "eva_pwr_shutdown.png", "eva_pwr_berserk.png",
+                   "eva_boss_0.png", "eva_boss_10.png",
+                   "eva_cord_tether.png", "eva_cord_batt.png", "eva_cord_limb.png", "eva_cord_dead.png"]) {
+    assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/textures/ui", f)), `Missing dynamic HUD bar texture: ${f}`);
+  }
 
   const { dim, players } = setupFreshWorld(1);
   const p = players[0];
@@ -1636,7 +1643,10 @@ test("37. Entry Plug 180°/360° Glass Visor HUD, Detach Umbilical Cord Popup, 0
   tickPilotedEvaSecond(p, 40);
   const distAfterClamp = Math.hypot(p.location.x - bRes.cable.x, p.location.z - bRes.cable.z);
   assert.ok(distAfterClamp <= bRes.cable.maxRange, `Connected EVA must stay within ${bRes.cable.maxRange}m cable range! Got ${distAfterClamp.toFixed(1)}m`);
-  assert.ok(p.actionBars[p.actionBars.length - 1].startsWith("§e§v§a"), "Piloting HUD must emit §e§v§a visor visibility marker!");
+  const tetherBar = p.actionBars[p.actionBars.length - 1];
+  assert.ok(tetherBar.startsWith("§e§v§a"), "Piloting HUD must emit §e§v§a visor visibility marker!");
+  assert.ok(tetherBar.includes("§1§1") && tetherBar.includes("§2§a") && tetherBar.includes("§3§f") && tetherBar.includes("§5§a"),
+    "Tethered EVA-01 full HP must emit dynamic Unit-01 + 100% HP + External Cable + Cord-Locked HUD bar tokens!");
 
   // 3. Clicking Detach Umbilical Cord HUD button -> pops up "UMBILICAL CORD SEVERED" + starts 05:00 countdown + hides 3D cord!
   assert.equal(handleEvaControlItem(p, "ngtimpact:eva_ctrl_cable_toggle", 60), true);
@@ -1645,9 +1655,11 @@ test("37. Entry Plug 180°/360° Glass Visor HUD, Detach Umbilical Cord Popup, 0
   assert.equal(getPilotState(p).batterySecondsLeft, 300);
   assert.ok(evaEnt.triggeredEvents.includes("ngtimpact:parts_0"), "3D black_umbilical_cord must hide (bit 0 = 0) when severed!");
 
-  // 4. Countdown ticks down (300 -> 299) and walking back to a ground cable hub reconnects before 0:00!
+  // 4. Countdown ticks down (300 -> 299) and emits Internal Battery bar token + walking back to a ground cable hub reconnects before 0:00!
   tickPilotedEvaSecond(p, 80);
   assert.equal(getPilotState(p).batterySecondsLeft, 299);
+  const battBar = p.actionBars[p.actionBars.length - 1];
+  assert.ok(battBar.includes("§3§a") && battBar.includes("§5§e"), "Detached battery tick must emit internal battery bar + cord-detached tokens!");
   const hub = getWorldState().umbilicalPowerPoints[0];
   p.location = { x: hub.x + 2, y: hub.y, z: hub.z };
   const recon = reconnectUmbilicalCable(p);

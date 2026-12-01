@@ -913,20 +913,17 @@ def main():
         "sound_definitions": sound_defs
     })
 
-    # 9. Bedrock Entry Plug 180°/360° Glass Visor HUD JSON UI + Localization
-    write_json(RP / "ui" / "eva_hud.json", {
-        "namespace": "eva_hud",
-        "eva_visor_root": {
-            "type": "panel",
-            "size": ["100%", "100%"],
-            "layer": 1,
-            "controls": [
-                {"visor_glass@eva_hud.visor_glass_image": {}},
-                {"target_crosshair@eva_hud.weapon_crosshair_image": {}},
-                {"top_left_vitals@eva_hud.top_left_vitals_panel": {}},
-                {"top_right_timer@eva_hud.top_right_timer_panel": {}},
-                {"detach_badge@eva_hud.detach_cord_hud_badge": {}}
-            ],
+    # 9. Bedrock Entry Plug 180°/360° Glass Visor HUD JSON UI (Real Dynamic Pixel-Art Battle Bars!)
+    def _hud_token_img(texture_path: str, token: str, size, offset, anchor: str, layer: int = 3, alpha: float = 0.94):
+        return {
+            "type": "image",
+            "texture": texture_path,
+            "size": size,
+            "offset": offset,
+            "anchor_from": anchor,
+            "anchor_to": anchor,
+            "alpha": alpha,
+            "layer": layer,
             "bindings": [
                 {
                     "binding_name": "#actionbar_text",
@@ -934,16 +931,19 @@ def main():
                 },
                 {
                     "binding_type": "view",
-                    "source_property_name": "(not ((#eva_raw_text - '§e§v§a') = #eva_raw_text))",
+                    "source_property_name": f"(not ((#eva_raw_text - '{token}') = #eva_raw_text))",
                     "target_property_name": "#visible"
                 }
             ]
-        },
+        }
+
+    eva_hud_def = {
+        "namespace": "eva_hud",
         "visor_glass_image": {
             "type": "image",
             "texture": "textures/ui/eva_visor_frame",
             "size": ["100%", "100%"],
-            "alpha": 0.78,
+            "alpha": 0.72,
             "layer": 1
         },
         "weapon_crosshair_image": {
@@ -952,85 +952,65 @@ def main():
             "size": [44, 44],
             "anchor_from": "center",
             "anchor_to": "center",
-            "alpha": 0.88,
-            "layer": 2
-        },
-        "top_left_vitals_panel": {
-            "type": "image",
-            "texture": "textures/ui/eva_hud_panel_bg",
-            "size": [150, 56],
-            "offset": [10, 10],
-            "anchor_from": "top_left",
-            "anchor_to": "top_left",
-            "alpha": 0.88,
-            "layer": 3,
-            "controls": [
-                {
-                    "vitals_label": {
-                        "type": "label",
-                        "size": ["100% - 8px", "100% - 6px"],
-                        "offset": [4, 3],
-                        "anchor_from": "top_left",
-                        "anchor_to": "top_left",
-                        "font_scale_factor": 0.72,
-                        "shadow": True,
-                        "color": [0.85, 0.96, 1.0],
-                        "text": "§bENTRY PLUG 360° VISOR\n§a█ §fVERTICAL EVA HP (1000)\n§7CORE: §c-60 §8| §7LIMB: §e-40"
-                    }
-                }
-            ]
-        },
-        "top_right_timer_panel": {
-            "type": "image",
-            "texture": "textures/ui/eva_hud_panel_bg",
-            "size": [140, 38],
-            "offset": [-10, 10],
-            "anchor_from": "top_right",
-            "anchor_to": "top_right",
-            "alpha": 0.88,
-            "layer": 3,
-            "controls": [
-                {
-                    "timer_label": {
-                        "type": "label",
-                        "size": ["100% - 8px", "100% - 6px"],
-                        "offset": [4, 4],
-                        "anchor_from": "top_left",
-                        "anchor_to": "top_left",
-                        "font_scale_factor": 0.72,
-                        "shadow": True,
-                        "color": [1.0, 0.72, 0.22],
-                        "text": "§6BATTERY TIMER §f05:00 MAX\n§7GROUND CORD RECONNECT"
-                    }
-                }
-            ]
-        },
-        "detach_cord_hud_badge": {
-            "type": "image",
-            "texture": "textures/ui/eva_hud_panel_bg",
-            "size": [148, 24],
-            "offset": [-10, -44],
-            "anchor_from": "bottom_right",
-            "anchor_to": "bottom_right",
             "alpha": 0.90,
-            "layer": 3,
-            "controls": [
-                {
-                    "detach_label": {
-                        "type": "label",
-                        "size": ["100% - 6px", "100% - 4px"],
-                        "offset": [3, 4],
-                        "anchor_from": "top_left",
-                        "anchor_to": "top_left",
-                        "font_scale_factor": 0.72,
-                        "shadow": True,
-                        "color": [1.0, 0.45, 0.25],
-                        "text": "§c[⚡ DETACH UMBILICAL CORD]"
-                    }
-                }
-            ]
+            "layer": 2
         }
-    })
+    }
+    root_controls = [
+        {"visor_glass@eva_hud.visor_glass_image": {}},
+        {"target_crosshair@eva_hud.weapon_crosshair_image": {}},
+    ]
+
+    # Top-Left: Dynamic EVA Unit Emblem (00 / 01 / 02 / Berserk)
+    for ukey, utok in [("00", "§1§0"), ("01", "§1§1"), ("02", "§1§2"), ("berserk", "§1§c")]:
+        cname = f"unit_badge_{ukey}"
+        eva_hud_def[cname] = _hud_token_img(f"textures/ui/eva_unit_{ukey}", utok, [24, 24], [6, 6], "top_left", layer=4)
+        root_controls.append({f"{cname}@eva_hud.{cname}": {}})
+
+    # Top-Left: Real 10-Segment Dynamic EVA Hull HP Bar (0%..100%)
+    hex_digits = "0123456789a"
+    for lvl in range(11):
+        cname = f"hp_bar_{lvl}"
+        eva_hud_def[cname] = _hud_token_img(f"textures/ui/eva_hp_bar_{lvl}", f"§2§{hex_digits[lvl]}", [108, 24], [32, 6], "top_left", layer=3)
+        root_controls.append({f"{cname}@eva_hud.{cname}": {}})
+
+    # Top-Right: Real Dynamic Evangelion Power / Battery Bar (External INF, Internal 0..10, Shutdown 00:00, Berserk)
+    pwr_entries = [("tether", "§3§f"), ("shutdown", "§3§e"), ("berserk", "§3§c")] + [(str(i), f"§3§{hex_digits[i]}") for i in range(11)]
+    for pkey, ptok in pwr_entries:
+        cname = f"pwr_bar_{pkey}"
+        eva_hud_def[cname] = _hud_token_img(f"textures/ui/eva_pwr_{pkey}", ptok, [108, 24], [-6, 6], "top_right", layer=3)
+        root_controls.append({f"{cname}@eva_hud.{cname}": {}})
+
+    # Top-Center: Real Dynamic Angel Boss Bar (Pattern Blue — visible only during Angel battles!)
+    for lvl in range(11):
+        cname = f"boss_bar_{lvl}"
+        eva_hud_def[cname] = _hud_token_img(f"textures/ui/eva_boss_{lvl}", f"§4§{hex_digits[lvl]}", [130, 20], [0, 7], "top_middle", layer=3)
+        root_controls.append({f"{cname}@eva_hud.{cname}": {}})
+
+    # Bottom-Right: Compact Pixel-Art Umbilical Cord & Limb Status Badge
+    for ckey, ctok in [("tether", "§5§a"), ("batt", "§5§e"), ("limb", "§5§c"), ("dead", "§5§4")]:
+        cname = f"cord_badge_{ckey}"
+        eva_hud_def[cname] = _hud_token_img(f"textures/ui/eva_cord_{ckey}", ctok, [88, 17], [-6, -40], "bottom_right", layer=3)
+        root_controls.append({f"{cname}@eva_hud.{cname}": {}})
+
+    eva_hud_def["eva_visor_root"] = {
+        "type": "panel",
+        "size": ["100%", "100%"],
+        "layer": 1,
+        "controls": root_controls,
+        "bindings": [
+            {
+                "binding_name": "#actionbar_text",
+                "binding_name_override": "#eva_raw_text"
+            },
+            {
+                "binding_type": "view",
+                "source_property_name": "(not ((#eva_raw_text - '§e§v§a') = #eva_raw_text))",
+                "target_property_name": "#visible"
+            }
+        ]
+    }
+    write_json(RP / "ui" / "eva_hud.json", eva_hud_def)
     write_json(RP / "ui" / "hud_screen.json", {
         "namespace": "hud",
         "root_panel": {
