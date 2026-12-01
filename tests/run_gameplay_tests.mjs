@@ -1555,6 +1555,23 @@ test("36. Full 3D EVA Remodel Verification (No Colorful Tail, Zero Horse Hearts,
     const boneNames = geo["minecraft:geometry"][0].bones.map(b => b.name);
     assert.ok(!boneNames.some(n => n.startsWith("cable_")), `${evaId} MUST NOT have old colorful tail cable_* bones!`);
     assert.ok(boneNames.includes("black_umbilical_cord"), `${evaId} must have pure-black toggleable black_umbilical_cord!`);
+    // Verify EVERY rotated vertex of black_umbilical_cord stays strictly BEHIND (+Z >= 7.5) the EVA spine & legs (ZERO clipping/overlaying!)
+    const cordBone = geo["minecraft:geometry"][0].bones.find(b => b.name === "black_umbilical_cord");
+    assert.ok(cordBone.cubes.length >= 5, `${evaId} black_umbilical_cord must form a continuous multi-segment rear cable!`);
+    for (const c of cordBone.cubes) {
+      const [ox, oy, oz] = c.origin;
+      const [sx, sy, sz] = c.size;
+      const rotX = ((c.rotation && c.rotation[0]) || 0) * Math.PI / 180;
+      const [px, py, pz] = c.pivot || [ox + sx / 2, oy + sy / 2, oz + sz / 2];
+      for (const dy of [0, sy]) {
+        for (const dz of [0, sz]) {
+          const ly = (oy + dy) - py;
+          const lz = (oz + dz) - pz;
+          const rz = ly * Math.sin(rotX) + lz * Math.cos(rotX) + pz;
+          assert.ok(rz >= 7.5, `${evaId} black_umbilical_cord clips forward into body/legs! rotated z=${rz.toFixed(2)} < 7.5`);
+        }
+      }
+    }
     for (const reqBone of ["pelvis", "torso", "head_cockpit", "arm_l", "forearm_l", "arm_r", "forearm_r", "leg_l", "shin_l", "leg_r", "shin_r"]) {
       assert.ok(boneNames.includes(reqBone), `${evaId} missing anime bone: ${reqBone}`);
     }
@@ -1714,6 +1731,24 @@ test("38. Directional Crosshair Combat (Core High vs Limb Low on Angels; -60 Cor
   assert.equal(reatt.ok, true, "Crafted 3D Replacement Arm must reattach seamlessly!");
   assert.equal(getWorldState().evaSeveredLimbs.eva_unit_00.leftArm, false);
   assert.ok(evaEnt.triggeredEvents.includes("ngtimpact:parts_1"), "Reattaching 3D arm must restore bitmask to parts_1!");
+
+  // 5. Verify full parity on ALL THREE EVAs (EVA-00, EVA-01, EVA-02): wear, 3D leg severing, replacement leg & pure-black cord!
+  for (const eid of ["eva_unit_01", "eva_unit_02"]) {
+    const ent = dim.spawnEntity(`ngtimpact:${eid}`, { x: 4, y: 70, z: 0 });
+    ejectFromEva(p, true);
+    boardEva(p, eid);
+    assert.equal(getEvaHullHp(eid), 1000, `${eid} must start at 1000 HP!`);
+    for (let i = 0; i < 7; i++) damageEvaHull(p, eid, null, "Sachiel", 220 + i * 5, "core"); // -420 -> 580 HP
+    damageEvaHull(p, eid, null, "Sachiel", 260, "rightLeg"); // 540 HP
+    damageEvaHull(p, eid, null, "Sachiel", 270, "rightLeg"); // 500 HP
+    const legSev = damageEvaHull(p, eid, null, "Sachiel", 280, "rightLeg"); // 460 HP (46% -> dmg2!) + severs rightLeg!
+    assert.equal(legSev.limbSeveredNow, "rightLeg", `${eid} must sever 3D Right Leg identically to EVA-00!`);
+    assert.ok(computeEvaWearLevel(eid) >= 2, `${eid} must trigger dmg2+ battle wear!`);
+    assert.ok(ent.triggeredEvents.includes("ngtimpact:parts_17"), `${eid} must emit parts_17 (cord=1 + rightLegSevered=16)!`);
+    const legFix = reattachEvaLimb(p, "ngtimpact:eva_replacement_leg", eid, 300);
+    assert.equal(legFix.ok, true, `${eid} must accept craftable 3D Replacement Leg!`);
+    assert.ok(ent.triggeredEvents.includes("ngtimpact:parts_1"), `${eid} must restore parts_1 after leg reattachment!`);
+  }
 });
 
 test("39. 00:00 Power-Out Shutdown (Locked Controls + Angel Keeps Damaging) & Canon Lilith-Pilot-Only EVA-01 Berserk at <=35% HP -> Angel Kill -> 3s Black Screen -> Hospital Scene", () => {

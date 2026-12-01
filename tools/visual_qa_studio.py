@@ -1287,33 +1287,33 @@ def render_overhaul_showcase(out_path: pathlib.Path):
     sheet = Image.new("RGBA", (cols * cw, rows * ch + header_h), (7, 10, 18, 255))
     draw = ImageDraw.Draw(sheet)
     draw.rectangle([0, 0, cols * cw, header_h], fill=(12, 19, 36, 255))
-    draw.text((22, 16), "NEON GENESIS: THIRD IMPACT - BEDROCK 1.26.60 VISUAL OVERHAUL SHOWCASE", fill=(56, 189, 248, 255))
-    draw.text((22, 44), "Remodeled EVAs (No Colorful Tail, 7.1x) | Pure-Black Umbilical Cord | Wear dmg1-3 & Severed 3D Limbs | Entry Plug 360 Visor HUD", fill=(180, 200, 230, 255))
+    draw.text((22, 16), "NEON GENESIS: THIRD IMPACT - ALL EVAs (00 / 01 / 02) VISUAL OVERHAUL SHOWCASE", fill=(56, 189, 248, 255))
+    draw.text((22, 44), "Clean Rear-Trailing Pure-Black Umbilical Cord on ALL EVAs | Shared Battle Wear (dmg1-3) & 3D Severed Limbs on EVA-00/01/02 | Pixel-Art HUD", fill=(180, 200, 230, 255))
 
-    # ROW 1: EVA-00, EVA-01, EVA-02 Front 3/4 (cord hidden/detached clean silhouette) + EVA-01 Rear 3/4 with Pure-Black Umbilical Cord!
+    # ROW 1: ALL THREE EVAs (00, 01, 02) Rear-Side 3/4 showing the fixed continuous rear-trailing pure-black umbilical cord + Clean Detached Front!
     row1 = [
-        ("eva_unit_00", "default", -32.0, 10.0, {"black_umbilical_cord"}, "REMODELED EVA UNIT-00 (48.9m)", "Clean anime silhouette - zero colorful tail"),
-        ("eva_unit_01", "default", -32.0, 10.0, {"black_umbilical_cord"}, "REMODELED EVA UNIT-01 (49.9m)", "7.1x scale, 1000 HP, 0 vanilla horse hearts"),
-        ("eva_unit_02", "default", -32.0, 10.0, {"black_umbilical_cord"}, "REMODELED EVA UNIT-02 (48.9m)", "Crimson-orange V-armor, clean dorsal spine"),
-        ("eva_unit_01", "default", 150.0, 12.0, set(), "REAR VIEW: PURE-BLACK UMBILICAL CORD", "Matte black cable plugged into back socket"),
+        ("eva_unit_00", "default", 122.0, 10.0, set(), "EVA-00 REAR-SIDE: PURE-BLACK CORD", "Curves cleanly BEHIND back to floor (0 clipping)"),
+        ("eva_unit_01", "default", 122.0, 10.0, set(), "EVA-01 REAR-SIDE: PURE-BLACK CORD", "Flush socket + smooth black rear cable on ALL EVAs"),
+        ("eva_unit_02", "default", 122.0, 10.0, set(), "EVA-02 REAR-SIDE: PURE-BLACK CORD", "Identical detachable pure-black cord system"),
+        ("eva_unit_01", "default", -32.0, 10.0, {"black_umbilical_cord"}, "DETACHED SILHOUETTE (NO TAIL)", "Cord hides cleanly in 3D when detached (05:00 timer)"),
     ]
     for c, (eid, var, yaw, pitch, hide, title, sub) in enumerate(row1):
         x0, y0 = c * cw, header_h
         _, geo, tex = load_eva(eid, var)
         tile = render_model_preview(filter_geo(geo, hide), tex, size=(cw - 16, ch - 66), yaw_deg=yaw, pitch_deg=pitch, bg=(10, 14, 26, 255))
-        outline = (245, 158, 11, 255) if c == 3 else (56, 189, 248, 255)
+        outline = (245, 158, 11, 255) if c < 3 else (56, 189, 248, 255)
         draw.rectangle([x0 + 6, y0 + 6, x0 + cw - 6, y0 + ch - 6], fill=(13, 20, 35, 255), outline=outline, width=2)
         sheet.alpha_composite(tile, (x0 + 8, y0 + 8))
         draw.text((x0 + 14, y0 + ch - 50), title, fill=(238, 245, 255, 255))
-        draw.text((x0 + 14, y0 + ch - 30), sub, fill=(100, 220, 255, 255) if c < 3 else (255, 195, 70, 255))
+        draw.text((x0 + 14, y0 + ch - 30), sub, fill=(255, 195, 70, 255) if c < 3 else (100, 220, 255, 255))
 
-    # ROW 2: Progressive Battle Wear (dmg1, dmg2, dmg3 + Severed Limbs) + 00:00 Shutdown Pose
+    # ROW 2: Shared Battle Wear (dmg1..dmg3), Severable 3D Limbs & 00:00 Shutdown across ALL THREE EVAs (00, 01, 02)!
     shutdown_bones = anims.get("animation.ngtimpact.eva.shutdown", {}).get("bones", {})
     row2 = [
-        ("eva_unit_01", "dmg1", -28.0, 10.0, {"black_umbilical_cord"}, None, "BATTLE WEAR STAGE 1 (dmg1 <75% HP)", "Scorch marks & armor scuffing (wear_1)"),
-        ("eva_unit_01", "dmg2", -28.0, 10.0, {"black_umbilical_cord"}, None, "BATTLE WEAR STAGE 2 (dmg2 <50% HP)", "Heavy cracked plating & scorched torso"),
-        ("eva_unit_01", "dmg3", -26.0, 10.0, {"black_umbilical_cord", "arm_l", "forearm_l", "leg_r", "shin_r"}, None, "CRITICAL (dmg3) + SEVERED 3D LIMBS", "5-bit mark_variant hides severed L-Arm/R-Leg"),
-        ("eva_unit_01", "dmg2", -34.0, 12.0, {"black_umbilical_cord"}, shutdown_bones, "00:00 POWER-OUT SHUTDOWN POSE", "Battery depleted -> eva.shutdown lockout"),
+        ("eva_unit_00", "dmg2", -28.0, 10.0, {"black_umbilical_cord", "arm_r", "forearm_r"}, None, "EVA-00: WEAR (dmg2) + SEVERED R-ARM", "All EVAs share -60 Core / -40 Limb & 3D severing"),
+        ("eva_unit_01", "dmg3", -26.0, 10.0, {"black_umbilical_cord", "arm_l", "forearm_l", "leg_r", "shin_r"}, None, "EVA-01: CRITICAL (dmg3) + SEVERED LIMBS", "5-bit mark_variant hides severed L-Arm / R-Leg"),
+        ("eva_unit_02", "dmg2", -28.0, 10.0, {"black_umbilical_cord", "leg_l", "shin_l"}, None, "EVA-02: WEAR (dmg2) + SEVERED L-LEG", "Craftable 3D Replacement Arm/Leg works on ALL EVAs"),
+        ("eva_unit_02", "dmg3", -34.0, 12.0, {"black_umbilical_cord"}, shutdown_bones, "ALL EVAs: 00:00 POWER-OUT SHUTDOWN", "Battery depleted -> eva.shutdown lockout on 00/01/02"),
     ]
     for c, (eid, var, yaw, pitch, hide, abones, title, sub) in enumerate(row2):
         x0, y0 = c * cw, header_h + ch
