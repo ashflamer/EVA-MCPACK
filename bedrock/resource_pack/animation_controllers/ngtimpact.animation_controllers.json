@@ -17,6 +17,9 @@
               "berserk": "query.skin_id == 1"
             },
             {
+              "prone_sniper": "query.skin_id == 3"
+            },
+            {
               "attack": "variable.attack_time > 0.0"
             },
             {
@@ -37,10 +40,30 @@
               "berserk": "query.skin_id == 1"
             },
             {
+              "prone_sniper": "query.skin_id == 3"
+            },
+            {
               "attack": "variable.attack_time > 0.0"
             },
             {
               "idle": "query.ground_speed < 0.08"
+            }
+          ]
+        },
+        "prone_sniper": {
+          "blend_transition": 0.25,
+          "animations": [
+            "prone_sniper"
+          ],
+          "transitions": [
+            {
+              "shutdown": "query.skin_id == 2"
+            },
+            {
+              "berserk": "query.skin_id == 1"
+            },
+            {
+              "idle": "query.skin_id != 3"
             }
           ]
         },

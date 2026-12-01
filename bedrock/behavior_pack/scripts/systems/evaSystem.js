@@ -70,9 +70,17 @@ export function computeEvaWearLevel(evaId) {
   return 3;
 }
 
+const HELD_WEAPON_PROP_MAP = {
+  progressive_knife: 1,
+  pallet_rifle: 2,
+  positron_rifle: 3,
+  spear_of_longinus: 4
+};
+
 /**
  * Synchronizes the live 3D EVA entity's battle-wear skin (`wear_0..3`), 3D severed limbs + pure-black cord
- * (`parts_0..31`), and pose (`pose_0` normal, `pose_1` Berserk, `pose_2` Shutdown) cleanly with ZERO lag!
+ * (`parts_0..31`), pose (`pose_0` normal, `pose_1` Berserk, `pose_2` Shutdown, `pose_3` EVA-00 Prone Sniper),
+ * visible 3D held weapon (`ngtimpact:held_weapon`), and glowing 3D octagonal A.T. Field (`ngtimpact:at_field_on`)!
  */
 export function syncEvaEntityVisuals(dimension, evaId, opts = {}) {
   const ws = getWorldState();
@@ -82,21 +90,200 @@ export function syncEvaEntityVisuals(dimension, evaId, opts = {}) {
   const pose = opts.pose !== undefined
     ? opts.pose
     : (ws.evaShutdown?.[evaId] ? 2 : 0);
+  const heldWeaponInt = opts.heldWeapon !== undefined
+    ? (typeof opts.heldWeapon === "number" ? opts.heldWeapon : (HELD_WEAPON_PROP_MAP[opts.heldWeapon] || 0))
+    : undefined;
+  const atFieldOn = opts.atFieldActive !== undefined ? Boolean(opts.atFieldActive) : undefined;
 
   let updated = 0;
   try {
     if (dimension && typeof dimension.getEntities === "function") {
       const ents = dimension.getEntities({ type: `ngtimpact:${evaId}` });
       for (const ent of ents) {
-        if (!ent || ent.removed || typeof ent.triggerEvent !== "function") continue;
-        ent.triggerEvent(`ngtimpact:wear_${wearLvl}`);
-        ent.triggerEvent(`ngtimpact:parts_${mask}`);
-        ent.triggerEvent(`ngtimpact:pose_${pose}`);
+        if (!ent || ent.removed) continue;
+        if (typeof ent.triggerEvent === "function") {
+          ent.triggerEvent(`ngtimpact:wear_${wearLvl}`);
+          ent.triggerEvent(`ngtimpact:parts_${mask}`);
+          ent.triggerEvent(`ngtimpact:pose_${pose}`);
+        }
+        if (typeof ent.setProperty === "function") {
+          if (heldWeaponInt !== undefined) {
+            try { ent.setProperty("ngtimpact:held_weapon", heldWeaponInt); } catch {}
+          }
+          if (atFieldOn !== undefined) {
+            try { ent.setProperty("ngtimpact:at_field_on", atFieldOn); } catch {}
+          }
+        }
         updated++;
       }
     }
   } catch {}
-  return { wearLvl, mask, pose, updated };
+  return { wearLvl, mask, pose, heldWeaponInt, atFieldOn, updated };
+}
+
+/**
+ * Syncs whatever weapon/A.T. Field item the pilot is holding in their hand directly onto the giant 3D EVA!
+ * Also automatically drops EVA-00 into its exclusive Prone / "Sleeping" Sniper Position when aiming the Positron Sniper Rifle!
+ */
+export function syncPilotHeldWeaponToEva(player, currentTick = 0) {
+  const ps = getPilotState(player);
+  if (!ps.pilotingEvaId) return { ok: false, reason: "not_piloting" };
+  const evaId = ps.pilotingEvaId;
+  const ws = getWorldState();
+
+  let heldId = null;
+  try {
+    const eq = player.getComponent && player.getComponent("minecraft:equippable");
+    const held = eq && typeof eq.getEquipment === "function" ? eq.getEquipment("Mainhand") : null;
+    heldId = held?.typeId || null;
+  } catch {}
+
+  const cleanKey = heldId && heldId.startsWith("ngtimpact:") ? heldId.replace("ngtimpact:", "") : null;
+  let heldWeaponInt = 0;
+  let proneSniper = false;
+
+  if (cleanKey && Object.prototype.hasOwnProperty.call(HELD_WEAPON_PROP_MAP, cleanKey)) {
+    // Only EVA-00 can wield & enter prone/"sleeping" sniper position with the Positron Sniper Rifle!
+    if (cleanKey === "positron_rifle") {
+      if (evaId === "eva_unit_00") {
+        heldWeaponInt = 3;
+        proneSniper = true;
+        ps.equippedWeapon = "positron_rifle";
+      } else {
+        heldWeaponInt = 0;
+        proneSniper = false;
+      }
+    } else {
+      heldWeaponInt = HELD_WEAPON_PROP_MAP[cleanKey];
+      ps.equippedWeapon = cleanKey;
+    }
+  } else if (cleanKey === "at_field_blade") {
+    heldWeaponInt = 1;
+    ps.equippedWeapon = "at_field_blade";
+  }
+
+  const prevProne = Boolean(ps.proneSniperActive);
+  ps.proneSniperActive = proneSniper;
+  savePilotState(player, ps);
+
+  // Apply gentle brace while EVA-00 is in prone sniper position; release immediately on switching weapons!
+  if (proneSniper && !prevProne) {
+    try {
+      player.sendMessage("§b[EVA-00 PRONE SNIPER STANCE] §fUnit-00 dropped into sleeping prone sniper position — Positron Sniper Rifle stabilized! (Switch hand item to stand back up.)");
+    } catch {}
+  }
+
+  const pose = ps.berserkAutonomous
+    ? 1
+    : (ws.evaShutdown?.[evaId] ? 2 : (proneSniper ? 3 : 0));
+  const vis = syncEvaEntityVisuals(player.dimension, evaId, {
+    umbilicalConnected: ps.umbilicalConnected,
+    pose,
+    heldWeapon: heldWeaponInt,
+    atFieldActive: Boolean(ps.atFieldActive)
+  });
+  return { ok: true, evaId, heldId, heldWeaponInt, proneSniper, atFieldActive: Boolean(ps.atFieldActive), ...vis };
+}
+
+export const AT_FIELD_DURATION_SEC = 120; // 2 full minutes!
+export const AT_FIELD_COOLDOWN_SEC = 15;  // Short 15-second cooldown!
+export const AT_FIELD_PULSE_BASE_DMG = 45;
+
+/**
+ * Simple Handheld A.T. Field Activation (works with `ngtimpact:at_field_emitter` OR `ngtimpact:eva_ctrl_at_field`!):
+ * - Expands visible glowing 3D octagonal A.T. Field shield in front of the EVA for 2 minutes (120s)
+ * - Short 15-second cooldown once depleted/deactivated
+ * - Blocks 65% of incoming Angel damage + deals A.T. Field pulse damage (45 base DMG) & neutralizes Angel A.T. Field!
+ */
+export function activateEvaAtField(player, currentTick = 0, options = {}) {
+  syncMountedEvaPilot(player);
+  const ps = getPilotState(player);
+  const ws = getWorldState();
+  if (!ps.pilotingEvaId) {
+    player.sendMessage("§c[EVA REQUIRED] §fBoard an EVA Entry Plug to project a giant A.T. Field!");
+    return { ok: false, reason: "requires_eva" };
+  }
+  const evaId = ps.pilotingEvaId;
+  if (ws.evaShutdown?.[evaId] || ps.berserkAutonomous) {
+    player.sendMessage("§4[CONTROLS LOCKED] §cCannot project A.T. Field during Shutdown or autonomous Berserk!");
+    return { ok: false, reason: "controls_locked" };
+  }
+
+  // If currently active and explicitly toggling off via menu -> retract and start 15s cooldown
+  if (ps.atFieldActive && options.toggleOff) {
+    ps.atFieldActive = false;
+    ps.atFieldRemainingSec = 0;
+    ps.atFieldCooldownSec = AT_FIELD_COOLDOWN_SEC;
+    savePilotState(player, ps);
+    syncEvaEntityVisuals(player.dimension, evaId, { umbilicalConnected: ps.umbilicalConnected, atFieldActive: false });
+    player.sendMessage(`§7[A.T. FIELD RETRACTED] §fBarrier lowered. Recharging for §e${AT_FIELD_COOLDOWN_SEC}s§f.`);
+    return { ok: true, active: false, cooldownSec: AT_FIELD_COOLDOWN_SEC };
+  }
+
+  // Cooldown gate when inactive
+  if (!ps.atFieldActive && (ps.atFieldCooldownSec || 0) > 0) {
+    player.sendMessage(`§e[A.T. FIELD RECHARGING] §fReady in §c${ps.atFieldCooldownSec}s§f!`);
+    return { ok: false, reason: "cooldown", cooldownSec: ps.atFieldCooldownSec };
+  }
+
+  const newlyActivated = !ps.atFieldActive;
+  if (newlyActivated) {
+    ps.atFieldActive = true;
+    ps.atFieldRemainingSec = AT_FIELD_DURATION_SEC; // Full 2 minutes!
+    ps.atFieldCooldownSec = 0;
+    savePilotState(player, ps);
+    syncEvaEntityVisuals(player.dimension, evaId, {
+      umbilicalConnected: ps.umbilicalConnected,
+      atFieldActive: true,
+      pose: ps.proneSniperActive ? 3 : 0
+    });
+  }
+
+  playSoundSafe(player, "ngtimpact.sfx.at_field_deploy", { volume: 0.95 });
+  // Spawn glowing golden octagonal A.T. Field particles in front of the EVA!
+  try {
+    if (player.dimension && typeof player.dimension.spawnParticle === "function" && player.location) {
+      const loc = player.location;
+      const view = typeof player.getViewDirection === "function" ? player.getViewDirection() : { x: 0, y: 0, z: 1 };
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        player.dimension.spawnParticle("minecraft:totem_particle", {
+          x: loc.x + view.x * 6 + Math.cos(ang) * 3.5,
+          y: loc.y + 4 + Math.sin(ang) * 3.5,
+          z: loc.z + view.z * 6
+        });
+      }
+    }
+  } catch {}
+
+  // Neutralize nearby Angel A.T. Field & deal distinct A.T. Field Pulse damage (45 base DMG — lowest tier, highest defense!)
+  const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
+  let hitDamage = 0;
+  let angelResult = null;
+  if (enc && enc.hp > 0) {
+    const dist = Math.hypot((player.location?.x ?? 0) - (enc.location?.x ?? 0), (player.location?.z ?? 0) - (enc.location?.z ?? 0));
+    if (dist <= 36) {
+      neutralizeAngelAtField(player, "N");
+      const mult = getEvaCombatStats(player).damageMultiplier;
+      hitDamage = Math.max(10, Math.round(AT_FIELD_PULSE_BASE_DMG * mult));
+      angelResult = damageActiveAngel(player, hitDamage, "at_field_emitter", player.dimension, currentTick);
+    }
+  }
+
+  player.sendMessage(
+    newlyActivated
+      ? `§6§l[A.T. FIELD EXPANDED — 02:00] §r§eGiant octagonal barrier online for 2 minutes (15s cooldown)!${hitDamage > 0 ? ` §fA.T. Pulse hit Angel for §e${hitDamage} DMG§f!` : ""}`
+      : `§6[A.T. FIELD PULSE] §fBarrier active (${ps.atFieldRemainingSec}s left)${hitDamage > 0 ? ` — neutralized & dealt §e${hitDamage} DMG§f!` : " — absorbing 65% incoming Angel fire!"}`
+  );
+  return {
+    ok: true,
+    active: true,
+    newlyActivated,
+    remainingSec: ps.atFieldRemainingSec,
+    cooldownSec: AT_FIELD_COOLDOWN_SEC,
+    damage: hitDamage,
+    angelResult
+  };
 }
 
 /**
@@ -318,7 +505,7 @@ export function damageEvaHull(player, evaId, rawDamage = null, sourceName = "Ang
   const isLimb = ["leftArm", "rightArm", "leftLeg", "rightLeg"].includes(hitZone);
   const zoneBase = isLimb ? EVA_LIMB_HIT_DAMAGE : EVA_CORE_HIT_DAMAGE;
   const baseDmg = typeof rawDamage === "number" && rawDamage > 0 ? rawDamage : zoneBase;
-  const atMitigation = ps.atFieldActive ? 0.50 : 1.0;
+  const atMitigation = ps.atFieldActive ? 0.35 : 1.0;
   const effectiveDmg = Math.max(10, Math.round(baseDmg * atMitigation));
 
   const ws = getWorldState();
@@ -361,7 +548,7 @@ export function damageEvaHull(player, evaId, rawDamage = null, sourceName = "Ang
   const zoneLabel = isLimb ? hitZone.replace(/([A-Z])/g, " $1").toUpperCase() : "CHEST CORE";
   player.sendMessage(
     `§c[EVA ${zoneLabel} HIT] §f${sourceName} dealt §c-${effectiveDmg} HP§f to §b${evaId.replace("eva_unit_", "EVA-")}§f ` +
-    `${ps.atFieldActive ? "§7(A.T. Field -50%) " : ""}§8| §fEVA HP: §e${nextHp}/${EVA_MAX_HULL_HP} (${pct}%)`
+    `${ps.atFieldActive ? "§7(A.T. Field -65%) " : ""}§8| §fEVA HP: §e${nextHp}/${EVA_MAX_HULL_HP} (${pct}%)`
   );
   if (limbSeveredNow) {
     player.sendMessage(`§4§l[3D LIMB SEVERED!] §r§c${evaId.replace("eva_unit_", "EVA-")} lost its ${zoneLabel} in battle! Craft a 3D Replacement ${hitZone.includes("Arm") ? "Arm" : "Leg"} to reattach!`);
@@ -980,6 +1167,32 @@ export function tickPilotedEvaSecond(player, tickCount) {
     }
   }
 
+  // Sync whatever weapon/A.T. Field item the pilot holds in hand directly onto the 3D EVA (including EVA-00 Prone Sniper!)
+  syncPilotHeldWeaponToEva(player, tickCount);
+
+  // Tick 2-minute A.T. Field barrier duration & 15-second cooldown + Longinus recoil timer
+  let psTimersChanged = false;
+  if (ps.atFieldActive) {
+    ps.atFieldRemainingSec = Math.max(0, (ps.atFieldRemainingSec ?? AT_FIELD_DURATION_SEC) - 1);
+    psTimersChanged = true;
+    if (ps.atFieldRemainingSec <= 0) {
+      ps.atFieldActive = false;
+      ps.atFieldCooldownSec = AT_FIELD_COOLDOWN_SEC;
+      syncEvaEntityVisuals(player?.dimension, evaId, { umbilicalConnected: ps.umbilicalConnected, atFieldActive: false });
+      try {
+        player.sendMessage(`§e[A.T. FIELD EXPIRED] §f2-minute A.T. Field lowered — recharging (${AT_FIELD_COOLDOWN_SEC}s cooldown).`);
+      } catch {}
+    }
+  } else if ((ps.atFieldCooldownSec || 0) > 0) {
+    ps.atFieldCooldownSec = Math.max(0, ps.atFieldCooldownSec - 1);
+    psTimersChanged = true;
+  }
+  if ((ps.longinusCooldownSec || 0) > 0) {
+    ps.longinusCooldownSec = Math.max(0, ps.longinusCooldownSec - 1);
+    psTimersChanged = true;
+  }
+  if (psTimersChanged) savePilotState(player, ps);
+
   // Handle internal 05:00 battery countdown when detached!
   if (!ps.umbilicalConnected && !isShutdown && !ps.berserkAutonomous) {
     if (ps.batterySecondsLeft > 0) {
@@ -1078,7 +1291,11 @@ export function tickPilotedEvaSecond(player, tickCount) {
       ? "§4§l00:00 LOCKOUT"
       : (ps.umbilicalConnected ? "§b⚡INF" : `§6🔋${timerStr}`));
   const aimShort = aimInfo.zone === "core" ? "§c⊕CORE" : "§e⊕LIMB";
-  const sleekTicker = `${hudPrefix}${colorPrefix}${unitCode} §8▪ ${hpCol}${hpNow} HP §8▪ ${powerShort} §8▪ §fSYNC ${stats.effectiveSyncRate}%${stats.isPersonalAffinity ? "§a★" : ""} §8▪ ${aimShort}${bossShort}`;
+  const atBadge = ps.atFieldActive
+    ? ` §8▪ §6🛡AT ${String(Math.floor((ps.atFieldRemainingSec || 0) / 60)).padStart(2, "0")}:${String((ps.atFieldRemainingSec || 0) % 60).padStart(2, "0")}`
+    : ((ps.atFieldCooldownSec || 0) > 0 ? ` §8▪ §7🛡CD ${ps.atFieldCooldownSec}s` : "");
+  const proneBadge = ps.proneSniperActive ? " §8▪ §b🎯PRONE-SNIPER" : "";
+  const sleekTicker = `${hudPrefix}${colorPrefix}${unitCode} §8▪ ${hpCol}${hpNow} HP §8▪ ${powerShort} §8▪ §fSYNC ${stats.effectiveSyncRate}%${stats.isPersonalAffinity ? "§a★" : ""}${atBadge}${proneBadge} §8▪ ${aimShort}${bossShort}`;
 
   if (ws.blackoutRemainingSec > 0 && !(ps.isLilithPilot && evaId === "eva_unit_01")) {
     player.onScreenDisplay.setActionBar(`${hudPrefix}§8[HUD OFFLINE — BLACKOUT ACTIVE — USE ILLUMINATION FLARES]`);
@@ -1202,29 +1419,33 @@ export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstr
       return true;
     }
     case "ngtimpact:eva_ctrl_positron_aim": {
+      if (ps.pilotingEvaId !== "eva_unit_00") {
+        player.sendMessage("§c[EVA-00 EXCLUSIVE SNIPER] §fOnly §9EVA-00§f can assume the prone/sleeping Positron Sniper stance! Use the Pallet Rifle or Progressive Knife on EVA-01/EVA-02.");
+        return false;
+      }
+      ps.proneSniperActive = true;
+      ps.equippedWeapon = "positron_rifle";
+      savePilotState(player, ps);
+      syncEvaEntityVisuals(player.dimension, "eva_unit_00", { umbilicalConnected: ps.umbilicalConnected, pose: 3, heldWeapon: 3, atFieldActive: ps.atFieldActive });
       const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
       const stats = getEvaCombatStats(player);
       const aim = resolveCrosshairHitZone(player, enc?.location);
-      const shotDmg = Math.max(10, Math.round(75 * stats.damageMultiplier * aim.multiplier));
+      const shotDmg = Math.max(20, Math.round(240 * stats.damageMultiplier * aim.multiplier));
       playSoundSafe(player, "ngtimpact.sfx.positron_charge", { volume: 0.95 });
       if (enc) {
         neutralizeAngelAtField(player, "N");
         const res = damageActiveAngel(player, shotDmg, "positron_rifle", player.dimension, currentTick);
-        player.sendMessage(`§b[POSITRON RIFLE — ${aim.label}] §fFocused beam fired at ${enc.spec.name} (§e${shotDmg} DMG§f${res.remainingHp !== undefined ? `, ${res.remainingHp}/${enc.maxHp} HP` : ""})!`);
+        player.sendMessage(`§b[EVA-00 PRONE POSITRON SNIPER — ${aim.label}] §fFocused railgun beam hit ${enc.spec.name} (§e${shotDmg} DMG§f${res.remainingHp !== undefined ? `, ${res.remainingHp}/${enc.maxHp} HP` : ""})!`);
         if (res && res.triggerInstrumentality && typeof onTriggerInstrumentality === "function") {
           onTriggerInstrumentality(currentTick);
         }
       } else {
-        player.sendMessage("§b[POSITRON RIFLE] §fCapacitors charged — awaiting Pattern Blue target lock.");
+        player.sendMessage("§b[EVA-00 PRONE POSITRON SNIPER] §fUnit-00 braced in prone sniper position — capacitors charged!");
       }
       return true;
     }
     case "ngtimpact:eva_ctrl_at_field":
-      ps.atFieldActive = !ps.atFieldActive;
-      savePilotState(player, ps);
-      playSoundSafe(player, "ngtimpact.sfx.at_field_deploy", { volume: 0.9 });
-      player.sendMessage(ps.atFieldActive ? "§6[A.T. FIELD DEPLOYED] §fHexagonal barrier active." : "§7[A.T. FIELD RETRACTED]");
-      return true;
+      return activateEvaAtField(player, currentTick).ok;
     case "ngtimpact:eva_ctrl_weapon_cycle": {
       const weapons = ["progressive_knife", "pallet_rifle", "positron_rifle", "at_field_blade", "spear_of_longinus", "eva_fists"];
       const idx = (weapons.indexOf(ps.equippedWeapon) + 1) % weapons.length;
@@ -1283,7 +1504,7 @@ export function openCockpitControlForm(player, currentTick) {
     } else if (res.selection === 1 && ps.pilotingEvaId) {
       launchEvaFromCentralDogma(player, ps.pilotingEvaId, player.dimension);
     } else if (res.selection === 2) {
-      handleEvaControlItem(player, "ngtimpact:eva_ctrl_at_field", currentTick);
+      activateEvaAtField(player, currentTick, { toggleOff: ps.atFieldActive });
     } else if (res.selection === 3) {
       toggleEvaCameraMode(player);
     } else if (res.selection === 4) {
@@ -1295,11 +1516,16 @@ export function openCockpitControlForm(player, currentTick) {
 }
 
 /**
- * Grants all 8 EVA Cockpit Control Modules + 3D Progressive Knife cleanly to a boarding pilot.
+ * Grants direct handheld EVA weapons & A.T. Field Emitter + Cockpit Controls cleanly when launching/boarding!
+ * Holding any weapon/A.T. Field item in hand makes the giant 3D EVA visibly equip and use that weapon!
  */
 export function grantEvaHotbarControls(player) {
+  const ps = getPilotState(player);
   const ctrls = [
+    "ngtimpact:at_field_emitter",
     "ngtimpact:progressive_knife",
+    "ngtimpact:pallet_rifle",
+    ...(ps.pilotingEvaId === "eva_unit_00" ? ["ngtimpact:positron_rifle"] : []),
     "ngtimpact:eva_ctrl_primary_strike",
     "ngtimpact:eva_ctrl_grapple",
     "ngtimpact:eva_ctrl_positron_aim",
@@ -1328,19 +1554,47 @@ export function grantEvaHotbarControls(player) {
 }
 
 /**
- * Handles direct handheld use of ALL 5 sculpted 3D weapons (Progressive Knife, Pallet Rifle,
- * Positron Rifle, AT Field Blade, Spear of Longinus) — both on foot and while piloting an EVA!
+ * Distinct EVA Weapon Tiers (NOT same damage level!):
+ * - A.T. Field Emitter: 45 base DMG pulse + 2-minute 3D octagonal barrier (15s cooldown, absorbs 65% Angel damage)
+ * - Progressive Knife: 75 base DMG close-combat melee (<= 18 blocks)
+ * - Pallet Rifle (ALL EVAs): 105 base DMG ranged burst (<= 68 blocks) with visible muzzle/tracer trail
+ * - A.T. Field Blade: 135 base DMG close-mid energy slash (<= 22 blocks)
+ * - Positron Sniper Rifle (STRICTLY EVA-00 ONLY — Prone/"Sleeping" Sniper Stance!): 240 base DMG railgun (<= 140 blocks)
+ * - Spear of Longinus (ALL EVAs, HUGE PENALTY!): 420 base DMG A.T.-piercing lance (-45% Sync, -180s Battery, -250 EVA HP recoil, +1 Trauma, 60s lockout!)
+ */
+export const EVA_WEAPON_SPECS = {
+  progressive_knife: { label: "Progressive Knife (PKN-01C)", baseDmg: 75,  range: 18,  sfx: "ngtimpact.sfx.prog_knife_extend", breaksAt: true,  evaOnly: false, eva00Only: false, particle: "minecraft:critical_hit_emitter" },
+  pallet_rifle:      { label: "NERV Pallet Rifle",          baseDmg: 105, range: 68,  sfx: "ngtimpact.sfx.pallet_rifle_fire", breaksAt: false, evaOnly: true,  eva00Only: false, particle: "minecraft:basic_smoke_particle" },
+  at_field_blade:    { label: "A.T. Field Energy Blade",    baseDmg: 135, range: 22,  sfx: "ngtimpact.sfx.at_field_deploy",   breaksAt: true,  evaOnly: true,  eva00Only: false, particle: "minecraft:totem_particle" },
+  positron_rifle:    { label: "Positron Sniper Rifle",      baseDmg: 240, range: 140, sfx: "ngtimpact.sfx.positron_charge",   breaksAt: true,  evaOnly: true,  eva00Only: true,  particle: "minecraft:endrod" },
+  spear_of_longinus: { label: "Spear of Longinus",          baseDmg: 420, range: 110, sfx: "ngtimpact.sfx.at_field_shatter",  breaksAt: true,  evaOnly: true,  eva00Only: false, particle: "minecraft:lava_particle", hugePenalty: true }
+};
+
+function spawnWeaponBeamParticles(player, particleId, steps = 8, stepDist = 2.5) {
+  try {
+    if (!player?.dimension || typeof player.dimension.spawnParticle !== "function" || !player.location) return;
+    const loc = player.location;
+    const dir = typeof player.getViewDirection === "function" ? player.getViewDirection() : { x: 0, y: 0, z: 1 };
+    for (let i = 1; i <= steps; i++) {
+      player.dimension.spawnParticle(particleId, {
+        x: loc.x + dir.x * (i * stepDist),
+        y: loc.y + 4.5 + dir.y * (i * stepDist),
+        z: loc.z + dir.z * (i * stepDist)
+      });
+    }
+  } catch {}
+}
+
+/**
+ * Handles direct handheld use of ALL EVA weapons & A.T. Field Emitter — holding the item in hand while piloting
+ * makes the giant 3D EVA equip and use that exact weapon!
  */
 export function handleDirectWeaponUse(player, itemId, currentTick, hitZoneOverride = null) {
   const weaponKey = itemId.replace("ngtimpact:", "");
-  const weaponSpecMap = {
-    progressive_knife: { label: "Progressive Knife (PKN-01C)", baseDmg: 24, range: 8,  sfx: "ngtimpact.sfx.prog_knife_extend", breaksAt: true,  evaOnly: false },
-    pallet_rifle:      { label: "NERV Pallet Rifle",          baseDmg: 18, range: 26, sfx: "ngtimpact.sfx.pallet_rifle_fire", breaksAt: false, evaOnly: true },
-    positron_rifle:    { label: "Positron Sniper Rifle",      baseDmg: 68, range: 48, sfx: "ngtimpact.sfx.positron_charge",   breaksAt: true,  evaOnly: true },
-    at_field_blade:    { label: "A.T. Field Energy Blade",    baseDmg: 42, range: 10, sfx: "ngtimpact.sfx.at_field_deploy",   breaksAt: true,  evaOnly: true },
-    spear_of_longinus: { label: "Spear of Longinus",          baseDmg: 999, range: 40, sfx: "ngtimpact.sfx.at_field_shatter", breaksAt: true,  evaOnly: true }
-  };
-  const spec = weaponSpecMap[weaponKey];
+  if (weaponKey === "at_field_emitter") {
+    return activateEvaAtField(player, currentTick);
+  }
+  const spec = EVA_WEAPON_SPECS[weaponKey];
   if (!spec) return { ok: false, reason: "unknown_weapon" };
 
   syncMountedEvaPilot(player);
@@ -1359,9 +1613,31 @@ export function handleDirectWeaponUse(player, itemId, currentTick, hitZoneOverri
     player.sendMessage(`§c[EVA REQUIRED] §f${spec.label} is an EVA-scale weapon! Board an Evangelion Entry Plug first to wield it.`);
     return { ok: false, reason: "requires_eva", weapon: weaponKey };
   }
-  if (inEva && ps.equippedWeapon !== weaponKey) {
+
+  // Strictly enforce EVA-00 ONLY for the Prone / "Sleeping" Positron Sniper Rifle!
+  if (spec.eva00Only && ps.pilotingEvaId !== "eva_unit_00") {
+    player.sendMessage("§c[EVA-00 EXCLUSIVE SNIPER] §fOnly §9EVA-00§f can aim and fire the Positron Sniper Rifle in its prone/sleeping sniper position! EVA-01 & EVA-02 use the Pallet Rifle, Progressive Knife, A.T. Field, or Spear.");
+    return { ok: false, reason: "eva_00_only_sniper", weapon: weaponKey, evaId: ps.pilotingEvaId };
+  }
+
+  // Spear of Longinus Recoil Lockout Guard
+  if (spec.hugePenalty && (ps.longinusCooldownSec || 0) > 0) {
+    player.sendMessage(`§4[SPEAR RECOIL LOCKOUT] §cNeural pathways still recovering from the Spear of Longinus! Wait §e${ps.longinusCooldownSec}s§c.`);
+    return { ok: false, reason: "longinus_cooldown", cooldownSec: ps.longinusCooldownSec, weapon: weaponKey };
+  }
+
+  if (inEva) {
     ps.equippedWeapon = weaponKey;
+    if (weaponKey === "positron_rifle" && ps.pilotingEvaId === "eva_unit_00") {
+      ps.proneSniperActive = true;
+    }
     savePilotState(player, ps);
+    syncEvaEntityVisuals(player.dimension, ps.pilotingEvaId, {
+      umbilicalConnected: ps.umbilicalConnected,
+      pose: ps.proneSniperActive ? 3 : 0,
+      heldWeapon: HELD_WEAPON_PROP_MAP[weaponKey] || (weaponKey === "at_field_blade" ? 1 : 0),
+      atFieldActive: Boolean(ps.atFieldActive)
+    });
   }
 
   const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
@@ -1369,16 +1645,62 @@ export function handleDirectWeaponUse(player, itemId, currentTick, hitZoneOverri
   const mult = inEva ? getEvaCombatStats(player).damageMultiplier : 0.75;
   const totalDmg = Math.max(4, Math.round(spec.baseDmg * mult * (weaponKey === "spear_of_longinus" ? 1.0 : aim.multiplier)));
   playSoundSafe(player, spec.sfx, { volume: 0.9 });
+  spawnWeaponBeamParticles(player, spec.particle, weaponKey === "positron_rifle" ? 14 : 6, weaponKey === "positron_rifle" ? 4.0 : 2.2);
+
+  // HUGE CANON PENALTY FOR UNLEASHING THE SPEAR OF LONGINUS (applied AFTER impact so victory recharge cannot erase the backlash!)
+  const applyLonginusBacklash = () => {
+    if (!spec.hugePenalty || !inEva) return null;
+    const beforeState = getPilotState(player);
+    const syncBefore = beforeState.syncRate ?? 45;
+    const syncAfter = adjustSyncRate(player, -45);
+    const pLatest = getPilotState(player);
+    pLatest.batterySecondsLeft = Math.max(15, (pLatest.batterySecondsLeft ?? 300) - 180);
+    pLatest.longinusCooldownSec = 60;
+    savePilotState(player, pLatest);
+    tryAddTrauma(player, "spear_of_longinus_recoil");
+    // Heavy structural recoil damage (-250 HP) directly to the wielding EVA!
+    damageEvaHull(player, ps.pilotingEvaId, 250, "Spear of Longinus Backlash", currentTick, "rightArm");
+    player.sendMessage("§4§l[SPEAR OF LONGINUS PENALTY] §r§cMASSIVE BACKLASH! Sync -45% | Battery -03:00 | EVA Recoil -250 HP | Trauma +1 | 60s Neural Lockout!");
+    broadcastRadioTransmission("ritsuko", "Ritsuko Akagi", `WARNING! ${player.name} unleashed the Spear of Longinus — severe neural backlash (-45% Sync) and -250 HP structural arm recoil on ${ps.pilotingEvaId.toUpperCase()}!`, "§4");
+    return {
+      syncLost: Math.max(0, syncBefore - syncAfter),
+      batteryDrainedSec: 180,
+      evaRecoilDamage: 250,
+      cooldownSec: 60,
+      traumaApplied: true
+    };
+  };
 
   if (enc) {
+    // Enforce close-combat range check for Progressive Knife vs Angels that are far away (unless mock has identical origin)
+    const distToAngel = (player.location && enc.location)
+      ? Math.hypot((player.location.x ?? 0) - (enc.location.x ?? 0), (player.location.z ?? 0) - (enc.location.z ?? 0))
+      : 0;
+    if (weaponKey === "progressive_knife" && distToAngel > spec.range + 6) {
+      player.sendMessage(`§e[TOO FAR FOR PROG KNIFE] §f${enc.spec.name} is §c${Math.round(distToAngel)}m§f away — close to within §a${spec.range}m§f for melee combat or switch to the Pallet Rifle!`);
+      return { ok: false, reason: "out_of_melee_range", distance: Math.round(distToAngel), maxRange: spec.range, weapon: weaponKey };
+    }
+
     if (spec.breaksAt) neutralizeAngelAtField(player, "N");
     const res = damageActiveAngel(player, totalDmg, weaponKey, player.dimension, currentTick);
+    const longinusPenalty = applyLonginusBacklash();
+    const stanceTag = ps.proneSniperActive && weaponKey === "positron_rifle" ? "PRONE SNIPER — " : "";
     player.sendMessage(
-      `§b[${spec.label.toUpperCase()} — ${aim.label}] §fHit ${enc.spec.name}: §e${totalDmg} DMG` +
+      `§b[${stanceTag}${spec.label.toUpperCase()} — ${aim.label}] §fHit ${enc.spec.name}: §e${totalDmg} DMG` +
       `${res.remainingHp !== undefined ? ` §7(${res.remainingHp}/${enc.maxHp} HP)` : ""}`
     );
-    return { ok: true, weapon: weaponKey, damage: totalDmg, hitZone: aim.zone, hitAngel: true, ...res };
+    return {
+      ok: true,
+      weapon: weaponKey,
+      damage: totalDmg,
+      hitZone: aim.zone,
+      proneSniper: Boolean(ps.proneSniperActive && weaponKey === "positron_rifle"),
+      longinusPenalty,
+      hitAngel: true,
+      ...res
+    };
   }
+  const longinusPenalty = applyLonginusBacklash();
 
   // Also damage nearby hostile entities in live Bedrock worlds when no Angel boss is active
   let hits = 0;

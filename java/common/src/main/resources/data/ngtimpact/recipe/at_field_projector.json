@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:at_field_emitter",
+    "ngtimpact:at_field_emitter",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot"
+  ],
+  "result": {
+    "id": "ngtimpact:at_field_projector",
+    "count": 1
+  }
+}

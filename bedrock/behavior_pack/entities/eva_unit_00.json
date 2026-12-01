@@ -4,7 +4,23 @@
     "description": {
       "identifier": "ngtimpact:eva_unit_00",
       "is_spawnable": true,
-      "is_summonable": true
+      "is_summonable": true,
+      "properties": {
+        "ngtimpact:held_weapon": {
+          "type": "int",
+          "range": [
+            0,
+            4
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "ngtimpact:at_field_on": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        }
+      }
     },
     "components": {
       "minecraft:type_family": {
@@ -67,6 +83,11 @@
       "minecraft:horse.jump_strength": {
         "value": 1.35
       },
+      "minecraft:variable_max_auto_step": {
+        "base_value": 2.0625,
+        "controlled_value": 2.0625,
+        "jump_prevented_value": 1.0625
+      },
       "minecraft:behavior.float": {
         "priority": 0
       },
@@ -128,6 +149,11 @@
       "pose_2": {
         "minecraft:skin_id": {
           "value": 2
+        }
+      },
+      "pose_3": {
+        "minecraft:skin_id": {
+          "value": 3
         }
       },
       "parts_0": {
@@ -352,7 +378,8 @@
         "remove": {
           "component_groups": [
             "pose_1",
-            "pose_2"
+            "pose_2",
+            "pose_3"
           ]
         },
         "add": {
@@ -365,7 +392,8 @@
         "remove": {
           "component_groups": [
             "pose_0",
-            "pose_2"
+            "pose_2",
+            "pose_3"
           ]
         },
         "add": {
@@ -378,12 +406,27 @@
         "remove": {
           "component_groups": [
             "pose_0",
-            "pose_1"
+            "pose_1",
+            "pose_3"
           ]
         },
         "add": {
           "component_groups": [
             "pose_2"
+          ]
+        }
+      },
+      "ngtimpact:pose_3": {
+        "remove": {
+          "component_groups": [
+            "pose_0",
+            "pose_1",
+            "pose_2"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "pose_3"
           ]
         }
       },

@@ -336,7 +336,7 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
   const ents = getLiveAngelEntities(dim, enc.spec.id);
   const isFlying = FLYING_ANGEL_IDS.has(enc.spec.id);
 
-  // Steer physical Angel aggressively toward the NEAREST player/EVA!
+  // Steer physical Angel aggressively with active flanking & anti-stuck recovery so NO Angel EVER stands frozen!
   for (const ent of ents) {
     try {
       const cur = ent.location || enc.location;
@@ -351,24 +351,45 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
       const dx = tgt.x - cur.x;
       const dz = tgt.z - cur.z;
       const dist = Math.hypot(dx, dz) || 1;
-      const desiredRange = enc.spec.id === "ramiel" ? 24 : (isFlying ? 16 : 9);
+      const desiredRange = enc.spec.id === "ramiel" ? 24 : (isFlying ? 15 : 8);
+
+      // Track stuck counter per encounter — if an Angel barely moved, unstick it cleanly!
+      if (enc._lastPos) {
+        const moved = Math.hypot(cur.x - enc._lastPos.x, cur.z - enc._lastPos.z);
+        enc._stuckTicks = moved < 1.2 ? (enc._stuckTicks || 0) + 1 : 0;
+      }
+      enc._lastPos = { x: cur.x, y: cur.y, z: cur.z };
 
       let nx = cur.x;
       let nz = cur.z;
+      const strafeDir = ((Math.floor(currentTick / 120) % 2) === 0) ? 1 : -1;
+      const perpX = (-dz / dist) * strafeDir;
+      const perpZ = (dx / dist) * strafeDir;
+
       if (dist > desiredRange) {
-        // Fast active pursuit so Angels aggressively close distance and NEVER stand idle!
-        const step = dist > 30 ? (isFlying ? 5.2 : 4.4) : (isFlying ? 3.8 : 3.2);
-        nx = cur.x + (dx / dist) * Math.min(step, dist - desiredRange * 0.6);
-        nz = cur.z + (dz / dist) * Math.min(step, dist - desiredRange * 0.6);
-      } else if (enc.spec.id === "ramiel") {
-        const perpX = -dz / dist;
-        const perpZ = dx / dist;
-        nx = cur.x + perpX * 2.8;
-        nz = cur.z + perpZ * 2.8;
+        // Fast active pursuit + slight weave so Angels aggressively close distance and NEVER stand idle!
+        const step = dist > 30 ? (isFlying ? 5.6 : 4.6) : (isFlying ? 4.2 : 3.4);
+        nx = cur.x + (dx / dist) * Math.min(step, dist - desiredRange * 0.55) + perpX * 0.85;
+        nz = cur.z + (dz / dist) * Math.min(step, dist - desiredRange * 0.55) + perpZ * 0.85;
+      } else {
+        // Active combat orbit / flanking strafe at engagement range — Angels NEVER freeze in one spot!
+        const orbitSpeed = enc.spec.id === "ramiel" ? 3.4 : (isFlying ? 3.2 : 2.4);
+        nx = cur.x + perpX * orbitSpeed;
+        nz = cur.z + perpZ * orbitSpeed;
+      }
+
+      // Anti-stuck recovery: if trapped on a ledge/wall for >= 2 ticks, cleanly vault onto open flank!
+      if ((enc._stuckTicks || 0) >= 2) {
+        nx = tgt.x + perpX * Math.max(8, desiredRange * 0.85);
+        nz = tgt.z + perpZ * Math.max(8, desiredRange * 0.85);
+        enc._stuckTicks = 0;
       }
 
       const groundY = findGroundY(dim, nx, nz, tgt.y);
-      const ny = isFlying ? groundY + 14 + Math.sin(currentTick / 20) * 2.0 : groundY;
+      const hoverHeight = enc.spec.id === "sahaquiel"
+        ? Math.max(8, 28 - Math.min(20, Math.floor((currentTick % 600) / 30)))
+        : (enc.spec.id === "ramiel" ? 18 : 14);
+      const ny = isFlying ? groundY + hoverHeight + Math.sin(currentTick / 20) * 2.2 : groundY;
       enc.location = { x: Math.round(nx), y: Math.round(ny), z: Math.round(nz) };
 
       if (typeof ent.teleport === "function") {

@@ -204,6 +204,10 @@ export function defaultPilotState(playerName) {
     batterySecondsLeft: 300,
     atFieldCharge: 100,
     atFieldActive: false,
+    atFieldRemainingSec: 0, // Holds A.T. Field barrier active for 2 full minutes (120s)!
+    atFieldCooldownSec: 0,  // Short 15-second cooldown after A.T. Field ends!
+    proneSniperActive: false, // TRUE strictly when EVA-00 aims Positron Sniper Rifle in prone/"sleeping" position!
+    longinusCooldownSec: 0, // Recoil lockout after unleashing Spear of Longinus!
     berserkRemainingSec: 0,
     berserkAutonomous: false, // True when EVA-01 takes over autonomously (pilot has NO control!)
     launchInProgress: false,

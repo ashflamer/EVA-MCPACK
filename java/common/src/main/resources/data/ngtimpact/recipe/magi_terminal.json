@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:magi_circuit_fragment",
+    "ngtimpact:magi_circuit_fragment",
+    "ngtimpact:magi_circuit_fragment",
+    "ngtimpact:magi_circuit_fragment",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot"
+  ],
+  "result": {
+    "id": "ngtimpact:magi_terminal",
+    "count": 1
+  }
+}

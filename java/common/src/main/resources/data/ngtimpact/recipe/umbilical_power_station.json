@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:nervsteel_ingot",
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:magi_circuit_fragment"
+  ],
+  "result": {
+    "id": "ngtimpact:umbilical_power_station",
+    "count": 1
+  }
+}

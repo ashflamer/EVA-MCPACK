@@ -238,7 +238,17 @@ def main():
     write_json(ASSETS / "sounds.json", sounds_json)
     write_json(ASSETS / "lang" / "en_us.json", lang)
 
-    # Java 26.3 Datapack Recipes (balanced)
+    # Java 26.3 Datapack Recipes (balanced — full Survival craftability parity with Bedrock!)
+    extra_java_recipes = [
+        ("empty_sample_vial", {"bakelite_plate": 2, "crystallized_lcl": 1}, 2),
+        ("empty_sample_vial_glass", {"minecraft:glass": 3}, 2),
+        ("at_field_blade", {"at_field_emitter": 2, "nervsteel_ingot": 3, "at_shard": 2}, 1),
+        ("eva_assembly_core", {"nervsteel_ingot": 6, "at_field_emitter": 1, "magi_circuit_fragment": 2}, 1),
+        ("magi_terminal", {"magi_circuit_fragment": 4, "nervsteel_ingot": 4}, 1),
+        ("lcl_tank", {"crystallized_lcl": 4, "bakelite_composite": 3}, 1),
+        ("umbilical_power_station", {"nervsteel_ingot": 4, "crystallized_lcl": 3, "magi_circuit_fragment": 1}, 1),
+        ("at_field_projector", {"at_field_emitter": 2, "nervsteel_ingot": 4}, 1),
+    ]
     for it in materials["crafted_materials"] + materials["weapons"]:
         if "recipe" not in it:
             continue
@@ -250,6 +260,18 @@ def main():
             "type": "minecraft:crafting_shapeless",
             "ingredients": ings,
             "result": {"id": f"{ns}:{it['id']}", "count": it.get("output_count", 1)}
+        })
+    for out_id, rec_map, out_cnt in extra_java_recipes:
+        ings = []
+        for k, qty in rec_map.items():
+            ref = k if ":" in k else f"{ns}:{k}"
+            for _ in range(min(qty, 9 - len(ings))):
+                ings.append(ref)
+        target_item = "empty_sample_vial" if out_id == "empty_sample_vial_glass" else out_id
+        write_json(DATA / "recipe" / f"{out_id}.json", {
+            "type": "minecraft:crafting_shapeless",
+            "ingredients": ings,
+            "result": {"id": f"{ns}:{target_item}", "count": out_cnt}
         })
 
     # City block tag (used by DestructionQueue)
