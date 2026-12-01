@@ -1,0 +1,35 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_eva_replacement_leg"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:eva_armor_segment"
+      },
+      {
+        "item": "ngtimpact:eva_armor_segment"
+      },
+      {
+        "item": "ngtimpact:soul_matrix"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      },
+      {
+        "item": "ngtimpact:nervsteel_ingot"
+      }
+    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "ngtimpact:eva_replacement_leg",
+      "count": 1
+    }
+  }
+}

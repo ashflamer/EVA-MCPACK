@@ -6,8 +6,8 @@
  * - Flattens a clean battle plaza so giant EVAs & Angels fight smoothly without getting stuck on hills!
  */
 
-import { world } from "@minecraft/server";
-import { getWorldState, saveWorldState } from "./stateManager.js";
+import { world, system } from "@minecraft/server";
+import { getWorldState, saveWorldState, getPilotState, savePilotState } from "./stateManager.js";
 import { broadcastRadioTransmission, broadcastSound } from "./audioSystem.js";
 
 const destructionQueue = [];
@@ -557,6 +557,52 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
   for (let sy = dogmaY; sy <= hqY; sy += 2) {
     blocks.push({ pos: { x: shaftX, y: sy, z: shaftZ - 1 }, type: "minecraft:ladder" });
   }
+  // --- 6b. UNDERGROUND CENTRAL DOGMA EVA HANGAR (3 Stands + 3 Vertical Launch Shafts + 3 Ground Power Hubs x 3 Pure-Black Cables!) ---
+  const hangarY = Math.max(-44, hqY - 24);
+  const stands = {
+    eva_unit_00: { x: hqX - 10, y: hangarY, z: hqZ + 16, launchX: hqX - 10, launchY: hqY, launchZ: hqZ + 16 },
+    eva_unit_01: { x: hqX,      y: hangarY, z: hqZ + 16, launchX: hqX,      launchY: hqY, launchZ: hqZ + 16 },
+    eva_unit_02: { x: hqX + 10, y: hangarY, z: hqZ + 16, launchX: hqX + 10, launchY: hqY, launchZ: hqZ + 16 }
+  };
+  // Subterranean Central Dogma Hangar bay (compact hollow chamber + 3 vertical elevator launch shafts!)
+  pushFillBox(fills, hqX - 16, hangarY - 1, hqZ + 10, hqX + 16, hangarY + 12, hqZ + 22, "ngtimpact:central_dogma_concrete", "hollow");
+  pushFillBox(fills, hqX - 15, hangarY - 1, hqZ + 11, hqX + 15, hangarY - 1, hqZ + 21, "ngtimpact:nerv_plating");
+  for (const st of Object.values(stands)) {
+    // Vertical elevator shaft from Underground Central Dogma straight to the surface battle plaza!
+    pushFillBox(fills, st.x - 2, hangarY, st.z - 2, st.x + 2, hqY - 1, st.z + 2, "minecraft:air");
+    blocks.push({ pos: { x: st.x, y: hangarY - 1, z: st.z }, type: "ngtimpact:cage_hatch" });
+    blocks.push({ pos: { x: st.x - 2, y: hangarY, z: st.z - 2 }, type: "minecraft:sea_lantern" });
+    blocks.push({ pos: { x: st.x + 2, y: hangarY, z: st.z + 2 }, type: "minecraft:sea_lantern" });
+  }
+  ws.centralDogmaHangarOrigin = { x: hqX, y: hangarY, z: hqZ + 16, stands };
+
+  // 3 Surface Ground Umbilical Power Hubs (each carries 3 PURE SOLID-BLACK umbilical cable pylons!)
+  const powerPoints = [
+    { id: "hub_alpha", x: hqX - 16, y: hqY, z: hqZ - 14, maxRange: 44, cables: 3 },
+    { id: "hub_beta",  x: hqX + 16, y: hqY, z: hqZ - 14, maxRange: 44, cables: 3 },
+    { id: "hub_gamma", x: hqX,      y: hqY, z: hqZ + 28, maxRange: 44, cables: 3 }
+  ];
+  for (const pp of powerPoints) {
+    // Base power socket + 3 pure solid-black umbilical cable pillars (black_concrete — ZERO yellow/cyan stripes!)
+    blocks.push({ pos: { x: pp.x, y: pp.y - 1, z: pp.z }, type: "ngtimpact:umbilical_power_station" });
+    for (const dx of [-1, 0, 1]) {
+      for (let dy = 0; dy < 4; dy++) {
+        blocks.push({ pos: { x: pp.x + dx, y: pp.y + dy, z: pp.z }, type: "minecraft:black_concrete" });
+      }
+    }
+  }
+  ws.umbilicalPowerPoints = powerPoints;
+  ws.cityState = "SURFACED";
+
+  // Compact NERV Medical Recovery Ward (Hospital Room for EVA-01 Berserk post-battle transition!)
+  const hospX = hqX - 14;
+  const hospZ = hqZ - 2;
+  pushFillBox(fills, hospX - 4, hqY, hospZ - 4, hospX + 4, hqY + 5, hospZ + 4, "minecraft:white_concrete", "hollow");
+  pushFillBox(fills, hospX + 4, hqY + 1, hospZ - 1, hospX + 4, hqY + 3, hospZ + 1, "minecraft:air");
+  blocks.push({ pos: { x: hospX - 2, y: hqY + 1, z: hospZ }, type: "minecraft:white_bed" });
+  blocks.push({ pos: { x: hospX, y: hqY + 4, z: hospZ }, type: "minecraft:sea_lantern" });
+  ws.hospitalRoomOrigin = { x: hospX, y: hqY + 1, z: hospZ };
+
   blocks.push({ pos: { x: shaftX - 4, y: dogmaY, z: shaftZ + 5 }, type: "ngtimpact:seele_monolith_block" });
   blocks.push({ pos: { x: shaftX + 4, y: dogmaY, z: shaftZ + 5 }, type: "ngtimpact:seele_monolith_block" });
   ws.terminalDogmaOrigin = { x: shaftX, y: dogmaY, z: shaftZ + 6 };
@@ -719,4 +765,339 @@ export function streamEvangelionWorldSector(player) {
 
   return { generated: true, sectorKey: key, zoneName, zoneType: hash, ...job };
 }
+
+// ===========================================================================
+// RETRACTABLE CITY BATTLE ARENA + UNDERGROUND CENTRAL DOGMA LAUNCH + PURE-BLACK CABLES
+// ===========================================================================
+
+export function getCitySkyscraperSpecs(hqOrigin) {
+  const hqX = Math.floor(hqOrigin?.x ?? 20);
+  const hqY = Math.floor(hqOrigin?.y ?? 70);
+  const hqZ = Math.floor(hqOrigin?.z ?? 12);
+  return [
+    { x: hqX - 24, y: hqY, z: hqZ - 24, w: 5, h: 38 },
+    { x: hqX + 24, y: hqY, z: hqZ - 24, w: 5, h: 34 },
+    { x: hqX - 24, y: hqY, z: hqZ + 24, w: 5, h: 42 },
+    { x: hqX + 24, y: hqY, z: hqZ + 24, w: 5, h: 32 }
+  ];
+}
+
+/**
+ * Ensures 3 Ground Umbilical Power Hubs (each carrying 3 pure solid-black cables) exist in WorldState.
+ */
+export function ensureUmbilicalPowerPoints() {
+  const ws = getWorldState();
+  if (Array.isArray(ws.umbilicalPowerPoints) && ws.umbilicalPowerPoints.length >= 3) {
+    return ws.umbilicalPowerPoints;
+  }
+  const hq = ws.hqOrigin || { x: 20, y: 70, z: 12 };
+  ws.umbilicalPowerPoints = [
+    { id: "hub_alpha", x: hq.x - 16, y: hq.y, z: hq.z - 14, maxRange: 44, cables: 3 },
+    { id: "hub_beta",  x: hq.x + 16, y: hq.y, z: hq.z - 14, maxRange: 44, cables: 3 },
+    { id: "hub_gamma", x: hq.x,      y: hq.y, z: hq.z + 28, maxRange: 44, cables: 3 }
+  ];
+  saveWorldState(ws);
+  return ws.umbilicalPowerPoints;
+}
+
+/**
+ * Automatically assigns one of the 3 pure solid-black umbilical cables at the nearest ground power hub
+ * to whichever EVA enters battle first (limiting reach to cable range unless detached!).
+ */
+export function assignUmbilicalCableToEva(evaId, preferredPos = null) {
+  const ws = getWorldState();
+  const points = ensureUmbilicalPowerPoints();
+  ws.umbilicalAssignments = ws.umbilicalAssignments || {};
+
+  // Pick nearest power hub that still has a free cable slot (3 cables per point!)
+  const ordered = points.map((p, idx) => ({
+    idx,
+    point: p,
+    dist: preferredPos ? Math.hypot((preferredPos.x ?? 0) - p.x, (preferredPos.z ?? 0) - p.z) : idx
+  })).sort((a, b) => a.dist - b.dist);
+
+  let chosen = ordered[0];
+  let cableSlot = 1;
+  for (const cand of ordered) {
+    const usedSlots = Object.entries(ws.umbilicalAssignments)
+      .filter(([id, a]) => id !== evaId && a && a.pointIndex === cand.idx)
+      .map(([, a]) => a.cableSlot);
+    if (usedSlots.length < (cand.point.cables || 3)) {
+      chosen = cand;
+      for (let s = 1; s <= 3; s++) {
+        if (!usedSlots.includes(s)) { cableSlot = s; break; }
+      }
+      break;
+    }
+  }
+
+  const assignment = {
+    evaId,
+    pointId: chosen.point.id,
+    pointIndex: chosen.idx,
+    cableSlot,
+    x: chosen.point.x,
+    y: chosen.point.y,
+    z: chosen.point.z,
+    maxRange: chosen.point.maxRange || 44,
+    color: "solid_black"
+  };
+  ws.umbilicalAssignments[evaId] = assignment;
+  saveWorldState(ws);
+  return assignment;
+}
+
+/**
+ * Finds the nearest Ground Umbilical Power Point within reconnect range (default <= 12 blocks).
+ */
+export function getNearestGroundUmbilicalPoint(loc, maxDist = 14) {
+  if (!loc) return null;
+  const points = ensureUmbilicalPowerPoints();
+  let best = null;
+  let bestDist = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const d = Math.hypot((loc.x ?? 0) - p.x, (loc.z ?? 0) - p.z);
+    if (d <= maxDist && d < bestDist) {
+      bestDist = d;
+      best = { ...p, pointIndex: i, distance: Math.round(d * 10) / 10 };
+    }
+  }
+  return best;
+}
+
+/**
+ * ZERO-LAG TIME-SLICED CITY RETRACTION UNDERGROUND (Pre-Angel Battle!):
+ * Retracts all 4 Tokyo-2 skyscrapers underground into armored vaults, seals blast hatches,
+ * and deploys the 3 Ground Power Hubs (each with 3 pure solid-black umbilical cables!).
+ */
+export function retractCityUnderground(dimension) {
+  const ws = getWorldState();
+  if (ws.cityState === "RETRACTED" || ws.cityState === "RETRACTING") {
+    return { ok: true, alreadyRetracted: true, cityState: ws.cityState };
+  }
+  const hq = ws.hqOrigin || { x: 20, y: 70, z: 12 };
+  const towers = getCitySkyscraperSpecs(hq);
+  const points = ensureUmbilicalPowerPoints();
+  const fills = [];
+  const blocks = [];
+
+  for (const t of towers) {
+    // Retract surface tower cleanly to open flat battleground + armored blast hatch at ground level!
+    pushFillBox(fills, t.x - t.w, t.y, t.z - t.w, t.x + t.w, t.y + t.h + 1, t.z + t.w, "minecraft:air");
+    pushFillBox(fills, t.x - t.w, t.y - 1, t.z - t.w, t.x + t.w, t.y - 1, t.z + t.w, "ngtimpact:cage_hatch");
+  }
+  // Raise the 3 pure solid-black umbilical cable power hubs (3 cables per hub!)
+  for (const pp of points) {
+    blocks.push({ pos: { x: pp.x, y: pp.y - 1, z: pp.z }, type: "ngtimpact:umbilical_power_station" });
+    for (const dx of [-1, 0, 1]) {
+      for (let dy = 0; dy < 4; dy++) {
+        blocks.push({ pos: { x: pp.x + dx, y: pp.y + dy, z: pp.z }, type: "minecraft:black_concrete" });
+      }
+    }
+  }
+
+  ws.cityState = "RETRACTING";
+  saveWorldState(ws);
+  broadcastSound("ngtimpact.sfx.alert_klaxon", { volume: 0.9 });
+  broadcastRadioTransmission("misato", "Misato Katsuragi", "Battle stations! Retracting Tokyo-2 skyscrapers underground and raising Umbilical Cable Power Hubs!", "§6");
+
+  if (!dimension) {
+    ws.cityState = "RETRACTED";
+    saveWorldState(ws);
+    return { ok: true, cityState: "RETRACTED", queuedFills: fills.length };
+  }
+
+  enqueueStructureJob(dimension, "City Retraction Underground", blocks, [], () => {
+    const wsDone = getWorldState();
+    wsDone.cityState = "RETRACTED";
+    saveWorldState(wsDone);
+    broadcastRadioTransmission("maya", "Maya Ibuki", "City retraction complete! Surface battle arena clear — Central Dogma launch shafts unlocked!", "§b");
+  }, fills);
+  return { ok: true, cityState: "RETRACTING", queuedFills: fills.length, queuedBlocks: blocks.length };
+}
+
+/**
+ * ZERO-LAG TIME-SLICED CITY RE-EMERGENCE TO SURFACE (Post-Angel Victory!):
+ * Raises all 4 Tokyo-2 skyscrapers smoothly back to the surface once the Angel is defeated!
+ */
+export function emergeCityToSurface(dimension) {
+  const ws = getWorldState();
+  if (ws.cityState === "SURFACED" || ws.cityState === "EMERGING") {
+    return { ok: true, alreadySurfaced: true, cityState: ws.cityState };
+  }
+  const hq = ws.hqOrigin || { x: 20, y: 70, z: 12 };
+  const towers = getCitySkyscraperSpecs(hq);
+  const fills = [];
+  const blocks = [];
+
+  for (const t of towers) {
+    pushFillBox(fills, t.x - t.w, t.y, t.z - t.w, t.x + t.w, t.y + t.h, t.z + t.w, "ngtimpact:central_dogma_concrete", "hollow");
+    pushFillBox(fills, t.x - t.w, t.y + 8, t.z - t.w + 1, t.x + t.w, t.y + t.h - 4, t.z + t.w - 1, "minecraft:glass", "outline");
+    pushFillBox(fills, t.x - t.w, t.y + t.h, t.z - t.w, t.x + t.w, t.y + t.h, t.z + t.w, "ngtimpact:armor_plating_block");
+    blocks.push({ pos: { x: t.x, y: t.y + t.h + 1, z: t.z }, type: "minecraft:sea_lantern" });
+  }
+
+  ws.cityState = "EMERGING";
+  saveWorldState(ws);
+  broadcastRadioTransmission("makoto", "Makoto Hyuga", "Pattern Blue neutralized! Raising Tokyo-2 buildings back to the surface!", "§a");
+
+  if (!dimension) {
+    ws.cityState = "SURFACED";
+    saveWorldState(ws);
+    return { ok: true, cityState: "SURFACED", queuedFills: fills.length };
+  }
+
+  enqueueStructureJob(dimension, "City Re-Emergence to Surface", blocks, [], () => {
+    const wsDone = getWorldState();
+    wsDone.cityState = "SURFACED";
+    saveWorldState(wsDone);
+    broadcastRadioTransmission("misato", "Misato Katsuragi", "Tokyo-2 skyline restored! All EVAs locked back into their Central Dogma stands.", "§a");
+  }, fills);
+  return { ok: true, cityState: "EMERGING", queuedFills: fills.length };
+}
+
+/**
+ * Visible Underground Central Dogma -> Surface City Battle Arena Elevator Launch!
+ * Players visibly ride their EVA upward through the vertical launch shaft into the cleared city arena,
+ * and automatically lock onto a pure solid-black ground umbilical cable on arrival!
+ */
+export function launchEvaFromCentralDogma(player, evaId, dimension = null) {
+  const ws = getWorldState();
+  const hq = ws.hqOrigin || { x: 20, y: 70, z: 12 };
+  const defaultHangarY = Math.max(-44, hq.y - 24);
+  const stands = ws.centralDogmaHangarOrigin?.stands || {
+    eva_unit_00: { x: hq.x - 10, y: defaultHangarY, z: hq.z + 16, launchX: hq.x - 10, launchY: hq.y, launchZ: hq.z + 16 },
+    eva_unit_01: { x: hq.x,      y: defaultHangarY, z: hq.z + 16, launchX: hq.x,      launchY: hq.y, launchZ: hq.z + 16 },
+    eva_unit_02: { x: hq.x + 10, y: defaultHangarY, z: hq.z + 16, launchX: hq.x + 10, launchY: hq.y, launchZ: hq.z + 16 }
+  };
+  const st = stands[evaId] || stands.eva_unit_01;
+  const dim = dimension || player?.dimension;
+
+  // Locate live EVA entity if present
+  let evaEnt = null;
+  try {
+    if (dim && typeof dim.getEntities === "function") {
+      const found = dim.getEntities({ type: `ngtimpact:${evaId}` });
+      if (found && found.length > 0) evaEnt = found[0];
+    }
+  } catch {}
+
+  const ps = getPilotState(player);
+  ps.launchInProgress = true;
+  ps.umbilicalConnected = true;
+  ps.batterySecondsLeft = 300;
+  savePilotState(player, ps);
+
+  // Assign a pure solid-black ground umbilical cable immediately on launch!
+  const cable = assignUmbilicalCableToEva(evaId, { x: st.launchX, z: st.launchZ });
+  const stages = [
+    { y: st.y,                                             msg: "§9[LAUNCH 1/4] §fCentral Dogma Cage — Restraint Bolts Released!" },
+    { y: Math.round(st.y + (st.launchY - st.y) * 0.35),    msg: "§b[LAUNCH 2/4] §fAscending Vertical Launch Elevator Shaft..." },
+    { y: Math.round(st.y + (st.launchY - st.y) * 0.72),    msg: "§e[LAUNCH 3/4] §fApproaching Surface Blast Doors — Pure-Black Umbilical Armed!" },
+    { y: st.launchY,                                       msg: `§a§l[LAUNCH 4/4] SURFACE ARRIVAL! §r§fBlack Umbilical Cable #${cable.cableSlot} locked at ${cable.pointId}!` }
+  ];
+
+  const moveStep = (stepObj, isFinal) => {
+    const pos = { x: st.launchX, y: stepObj.y, z: st.launchZ };
+    try {
+      if (evaEnt && typeof evaEnt.teleport === "function") evaEnt.teleport(pos);
+      if (player && typeof player.teleport === "function") player.teleport(pos);
+      if (player && typeof player.sendMessage === "function") player.sendMessage(stepObj.msg);
+    } catch {}
+    if (isFinal) {
+      const psEnd = getPilotState(player);
+      psEnd.launchInProgress = false;
+      psEnd.umbilicalConnected = true;
+      savePilotState(player, psEnd);
+      try {
+        if (evaEnt && typeof evaEnt.triggerEvent === "function") {
+          const limbs = getWorldState().evaSeveredLimbs?.[evaId] || {};
+          const mask = 1
+            | (limbs.leftArm ? 2 : 0)
+            | (limbs.rightArm ? 4 : 0)
+            | (limbs.leftLeg ? 8 : 0)
+            | (limbs.rightLeg ? 16 : 0);
+          evaEnt.triggerEvent(`ngtimpact:parts_${mask}`);
+        }
+      } catch {}
+    }
+  };
+
+  moveStep(stages[0], false);
+  if (typeof system?.runTimeout === "function") {
+    system.runTimeout(() => moveStep(stages[1], false), 14);
+    system.runTimeout(() => moveStep(stages[2], false), 28);
+    system.runTimeout(() => moveStep(stages[3], true), 42);
+  } else {
+    moveStep(stages[3], true);
+  }
+  return { ok: true, evaId, standPos: { x: st.x, y: st.y, z: st.z }, surfacePos: { x: st.launchX, y: st.launchY, z: st.launchZ }, cable };
+}
+
+/**
+ * Post-Battle Automatic Return to Central Dogma Hangar Stands!
+ * Preserves every EVA's EXACT end-of-battle HP, visible battle-wear texture (`wear_0..3`),
+ * and any severed 3D arms/legs (`parts_0..31`) right on its Central Dogma maintenance stand!
+ */
+export function returnEvasToCentralDogmaStands(dimension) {
+  const ws = getWorldState();
+  const hq = ws.hqOrigin || { x: 20, y: 70, z: 12 };
+  const defaultHangarY = Math.max(-44, hq.y - 24);
+  const stands = ws.centralDogmaHangarOrigin?.stands || {
+    eva_unit_00: { x: hq.x - 10, y: defaultHangarY, z: hq.z + 16 },
+    eva_unit_01: { x: hq.x,      y: defaultHangarY, z: hq.z + 16 },
+    eva_unit_02: { x: hq.x + 10, y: defaultHangarY, z: hq.z + 16 }
+  };
+
+  const returned = [];
+  for (const evaId of ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
+    const st = stands[evaId];
+    const hp = ws.evaHullHp?.[evaId] ?? 1000;
+    const limbs = ws.evaSeveredLimbs?.[evaId] || {};
+    const wearLvl = hp > 750 ? 0 : (hp > 500 ? 1 : (hp > 250 ? 2 : 3));
+    const mask = 1
+      | (limbs.leftArm ? 2 : 0)
+      | (limbs.rightArm ? 4 : 0)
+      | (limbs.leftLeg ? 8 : 0)
+      | (limbs.rightLeg ? 16 : 0);
+
+    try {
+      if (dimension && typeof dimension.getEntities === "function") {
+        const ents = dimension.getEntities({ type: `ngtimpact:${evaId}` });
+        for (const ent of ents) {
+          if (!ent || ent.removed) continue;
+          if (typeof ent.teleport === "function") ent.teleport({ x: st.x, y: st.y, z: st.z });
+          if (typeof ent.triggerEvent === "function") {
+            ent.triggerEvent(`ngtimpact:wear_${wearLvl}`);
+            ent.triggerEvent(`ngtimpact:parts_${mask}`);
+            ent.triggerEvent("ngtimpact:pose_0");
+          }
+        }
+      }
+    } catch {}
+    // Clear shutdown lock when returned to stand, while KEEPING exact HP, wear & severed 3D limbs!
+    if (ws.evaShutdown) ws.evaShutdown[evaId] = false;
+    returned.push({ evaId, standPos: { x: st.x, y: st.y, z: st.z }, preservedHp: hp, wearLvl, severedLimbs: { ...limbs } });
+  }
+
+  // Return pilots safely to Central Dogma hangar catwalk (unless already in Berserk hospital transition!)
+  for (const p of world.getAllPlayers()) {
+    const ps = getPilotState(p);
+    if (ps.berserkAutonomous) continue;
+    if (ps.pilotingEvaId) {
+      const st = stands[ps.pilotingEvaId] || stands.eva_unit_01;
+      ps.umbilicalConnected = true;
+      ps.batterySecondsLeft = 300;
+      savePilotState(p, ps);
+      try {
+        if (typeof p.teleport === "function") p.teleport({ x: st.x, y: st.y, z: st.z });
+        p.sendMessage(`§b[CENTRAL DOGMA RETURN] §f${ps.pilotingEvaId.replace("eva_unit_", "EVA-")} returned to its underground stand with §e${ws.evaHullHp[ps.pilotingEvaId]}/1000 HP§f preserved!`);
+      } catch {}
+    }
+  }
+  saveWorldState(ws);
+  return { ok: true, returned };
+}
+
 

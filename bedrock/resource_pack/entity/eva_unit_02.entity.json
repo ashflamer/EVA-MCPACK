@@ -7,19 +7,23 @@
         "default": "entity_alphatest"
       },
       "textures": {
-        "default": "textures/entity/eva_unit_02"
+        "default": "textures/entity/eva_unit_02",
+        "dmg1": "textures/entity/eva_unit_02_dmg1",
+        "dmg2": "textures/entity/eva_unit_02_dmg2",
+        "dmg3": "textures/entity/eva_unit_02_dmg3"
       },
       "geometry": {
         "default": "geometry.ngtimpact.eva_unit_02"
       },
       "render_controllers": [
-        "controller.render.default"
+        "controller.render.ngtimpact.eva"
       ],
       "animations": {
         "idle": "animation.ngtimpact.eva.idle",
         "walk": "animation.ngtimpact.eva.walk",
         "attack": "animation.ngtimpact.eva.attack",
         "berserk": "animation.ngtimpact.eva.berserk",
+        "shutdown": "animation.ngtimpact.eva.shutdown",
         "ctrl": "controller.animation.ngtimpact.eva"
       },
       "scripts": {

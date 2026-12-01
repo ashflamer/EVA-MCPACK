@@ -28,12 +28,272 @@ import {
   formatAngelBossBar
 } from "./angelSystem.js";
 import { computeCombatReadiness, deliverDialogue, ritsukoCriticalDamageWarning } from "./tacticalAdvisor.js";
-import { validateEvaCreationChamber } from "./worldBuilder.js";
+import {
+  validateEvaCreationChamber,
+  assignUmbilicalCableToEva,
+  getNearestGroundUmbilicalPoint,
+  launchEvaFromCentralDogma
+} from "./worldBuilder.js";
 
-export const EVA_MAX_HULL_HP = 400;
+export const EVA_MAX_HULL_HP = 1000;
+export const EVA_CORE_HIT_DAMAGE = 60;
+export const EVA_LIMB_HIT_DAMAGE = 40;
+export const EVA_BERSERK_HP_RATIO = 0.35; // 350 / 1000 HP
 
 /**
- * Returns persistent real Hull HP (0..400) for any EVA unit so EVERY player's EVA takes fair real damage.
+ * Computes the 5-bit `mark_variant` bitmask for an EVA's 3D Render Controller `part_visibility`:
+ * bit 0 (1): black_umbilical_cord attached
+ * bit 1 (2): left arm severed (`arm_l`, `forearm_l` hidden)
+ * bit 2 (4): right arm severed (`arm_r`, `forearm_r` hidden)
+ * bit 3 (8): left leg severed (`leg_l`, `shin_l` hidden)
+ * bit 4 (16): right leg severed (`leg_r`, `shin_r` hidden)
+ */
+export function computeEvaPartsBitmask(evaId, umbilicalConnected = true) {
+  const ws = getWorldState();
+  const limbs = ws.evaSeveredLimbs?.[evaId] || {};
+  return (umbilicalConnected ? 1 : 0)
+    | (limbs.leftArm ? 2 : 0)
+    | (limbs.rightArm ? 4 : 0)
+    | (limbs.leftLeg ? 8 : 0)
+    | (limbs.rightLeg ? 16 : 0);
+}
+
+/**
+ * Computes battle-wear texture tier (0..3) from remaining 1000 HP & repeated hits.
+ */
+export function computeEvaWearLevel(evaId) {
+  const hp = getEvaHullHp(evaId);
+  if (hp > 750) return 0;
+  if (hp > 500) return 1;
+  if (hp > 250) return 2;
+  return 3;
+}
+
+/**
+ * Synchronizes the live 3D EVA entity's battle-wear skin (`wear_0..3`), 3D severed limbs + pure-black cord
+ * (`parts_0..31`), and pose (`pose_0` normal, `pose_1` Berserk, `pose_2` Shutdown) cleanly with ZERO lag!
+ */
+export function syncEvaEntityVisuals(dimension, evaId, opts = {}) {
+  const ws = getWorldState();
+  const wearLvl = computeEvaWearLevel(evaId);
+  const connected = opts.umbilicalConnected !== undefined ? Boolean(opts.umbilicalConnected) : true;
+  const mask = computeEvaPartsBitmask(evaId, connected);
+  const pose = opts.pose !== undefined
+    ? opts.pose
+    : (ws.evaShutdown?.[evaId] ? 2 : 0);
+
+  let updated = 0;
+  try {
+    if (dimension && typeof dimension.getEntities === "function") {
+      const ents = dimension.getEntities({ type: `ngtimpact:${evaId}` });
+      for (const ent of ents) {
+        if (!ent || ent.removed || typeof ent.triggerEvent !== "function") continue;
+        ent.triggerEvent(`ngtimpact:wear_${wearLvl}`);
+        ent.triggerEvent(`ngtimpact:parts_${mask}`);
+        ent.triggerEvent(`ngtimpact:pose_${pose}`);
+        updated++;
+      }
+    }
+  } catch {}
+  return { wearLvl, mask, pose, updated };
+}
+
+/**
+ * Formats the visual damage body diagram for the Entry Plug HUD (shows Core & all 4 limbs live!).
+ */
+export function formatEvaDamageDiagram(evaId) {
+  const ws = getWorldState();
+  const limbs = ws.evaSeveredLimbs?.[evaId] || {};
+  const hits = ws.evaHitCounts?.[evaId] || {};
+  const tag = (sev, count) => sev ? "§4SEV" : (count >= 2 ? "§cDMG" : (count >= 1 ? "§eSCR" : "§aOK"));
+  const wear = computeEvaWearLevel(evaId);
+  return `§7[CORE:${tag(false, Math.floor((hits.core || 0) / 2))} LA:${tag(limbs.leftArm, hits.leftArm || 0)} RA:${tag(limbs.rightArm, hits.rightArm || 0)} LL:${tag(limbs.leftLeg, hits.leftLeg || 0)} RL:${tag(limbs.rightLeg, hits.rightLeg || 0)} WEAR:W${wear}]`;
+}
+
+/**
+ * Determines whether the pilot's precision Entry Plug crosshair is aimed at an Angel's CORE (high damage)
+ * or its LIMBS/arms/legs (reduced damage).
+ */
+export function resolveCrosshairHitZone(player, targetLoc = null, hitZoneOverride = null) {
+  if (hitZoneOverride === "core" || hitZoneOverride === "limb") {
+    return {
+      zone: hitZoneOverride,
+      multiplier: hitZoneOverride === "core" ? 1.45 : 0.60,
+      label: hitZoneOverride === "core" ? "CORE LOCK (HIGH DMG)" : "LIMB HIT (LOW DMG)"
+    };
+  }
+  try {
+    const view = typeof player?.getViewDirection === "function" ? player.getViewDirection() : null;
+    if (view && typeof view.y === "number") {
+      // Looking cleanly toward chest/center torso band (-0.28..+0.28 pitch) locks onto the Angel's Core!
+      // Looking sharply down at legs (y < -0.28) or high/wide at arms/wings (y > 0.28) hits limbs!
+      const isCore = view.y >= -0.28 && view.y <= 0.28;
+      return {
+        zone: isCore ? "core" : "limb",
+        multiplier: isCore ? 1.45 : 0.60,
+        label: isCore ? "CORE LOCK (HIGH DMG)" : "LIMB HIT (LOW DMG)"
+      };
+    }
+  } catch {}
+  return { zone: "core", multiplier: 1.45, label: "CORE LOCK (HIGH DMG)" };
+}
+
+/**
+ * Reattaches a severed 3D arm or leg onto an EVA using a crafted 3D replacement limb item!
+ */
+export function reattachEvaLimb(player, itemId, evaIdOverride = null, currentTick = 0) {
+  const ws = getWorldState();
+  const ps = getPilotState(player);
+  const isArm = itemId === "ngtimpact:eva_replacement_arm" || itemId === "eva_replacement_arm";
+  const isLeg = itemId === "ngtimpact:eva_replacement_leg" || itemId === "eva_replacement_leg";
+  if (!isArm && !isLeg) return { ok: false, reason: "invalid_limb_item" };
+
+  // Find target EVA: explicit override -> piloted EVA -> any EVA with a matching severed limb
+  let targetEva = evaIdOverride || ps.pilotingEvaId;
+  const candidateKeys = isArm ? ["leftArm", "rightArm"] : ["leftLeg", "rightLeg"];
+  if (!targetEva) {
+    for (const eid of ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
+      const limbs = ws.evaSeveredLimbs?.[eid] || {};
+      if (candidateKeys.some(k => limbs[k])) { targetEva = eid; break; }
+    }
+  }
+  if (!targetEva) {
+    player.sendMessage(`§e[EVA MAINTENANCE] §fNo EVA currently has a severed ${isArm ? "arm" : "leg"} requiring reattachment.`);
+    return { ok: false, reason: "no_severed_limb" };
+  }
+
+  ws.evaSeveredLimbs = ws.evaSeveredLimbs || {};
+  ws.evaSeveredLimbs[targetEva] = ws.evaSeveredLimbs[targetEva] || { leftArm: false, rightArm: false, leftLeg: false, rightLeg: false };
+  const limbKey = candidateKeys.find(k => ws.evaSeveredLimbs[targetEva][k]);
+  if (!limbKey) {
+    player.sendMessage(`§e[EVA MAINTENANCE] §f${targetEva.replace("eva_unit_", "EVA-")} has no severed ${isArm ? "arm" : "leg"}!`);
+    return { ok: false, reason: "limb_not_severed", evaId: targetEva };
+  }
+
+  ws.evaSeveredLimbs[targetEva][limbKey] = false;
+  if (ws.evaHitCounts?.[targetEva]) {
+    ws.evaHitCounts[targetEva][limbKey] = 0;
+  }
+  ws.evaHullHp[targetEva] = Math.min(EVA_MAX_HULL_HP, (ws.evaHullHp[targetEva] ?? 500) + 120);
+  saveWorldState(ws);
+
+  const cond = { ...getEvaCondition(targetEva) };
+  if (isArm) cond.arms = Math.min(100, cond.arms + 55);
+  if (isLeg) cond.legs = Math.min(100, cond.legs + 55);
+  saveEvaCondition(targetEva, cond);
+
+  const vis = syncEvaEntityVisuals(player?.dimension, targetEva, { umbilicalConnected: ps.umbilicalConnected !== false });
+  playSoundSafe(player, "ngtimpact.sfx.entry_plug_hatch", { volume: 0.95 });
+  appendCampaignEvent("limb_reattached", `${targetEva} ${limbKey} reattached seamlessly in 3D`, currentTick);
+  player.sendMessage(`§a[3D LIMB REATTACHED] §fInstalled replacement ${isArm ? "3D Arm" : "3D Leg"} (${limbKey}) onto §b${targetEva.replace("eva_unit_", "EVA-")}§f! Original armor silhouette & actuators restored!`);
+  return { ok: true, evaId: targetEva, limbKey, visuals: vis };
+}
+
+/**
+ * CANON EVA-01 AUTONOMOUS BERSERK SEQUENCE (LILITH SAMPLE PILOT ONLY!):
+ * Triggers ONLY when `eva_unit_01` is piloted by the player who collected Lilith's sample AND reaches <= 35% HP!
+ * 1. EVA-01 turns on autonomously (pilot STILL has NO control!).
+ * 2. Autonomously shreds and KILLS the active Angel!
+ * 3. Plays a 3-second pitch-black screen blackout (`camera.fade`) and transitions the pilot into the NERV Hospital Scene!
+ */
+export function triggerCanonEva01Berserk(player, dimension = null, currentTick = 0) {
+  const ps = getPilotState(player);
+  const ws = getWorldState();
+  if (ps.pilotingEvaId !== "eva_unit_01" || !ps.isLilithPilot) {
+    return { triggered: false, reason: "requires_lilith_pilot_in_eva01" };
+  }
+  if (ps.berserkAutonomous) {
+    return { triggered: false, reason: "already_berserk" };
+  }
+
+  ps.berserkAutonomous = true;
+  ps.berserkRemainingSec = 90;
+  savePilotState(player, ps);
+
+  ws.evaShutdown = ws.evaShutdown || {};
+  ws.evaShutdown.eva_unit_01 = false;
+  ws.behavioralFlags.berserk_frequency = (ws.behavioralFlags.berserk_frequency || 0) + 1;
+  saveWorldState(ws);
+
+  const dim = dimension || player?.dimension;
+  syncEvaEntityVisuals(dim, "eva_unit_01", { umbilicalConnected: false, pose: 1 });
+  playSoundSafe(player, "ngtimpact.sfx.berserk_roar", { volume: 1.0 });
+  broadcastRadioTransmission("maya", "Maya Ibuki", "IMPOSSIBLE!! Unit 01's power is dead, pilot controls are locked — IT'S MOVING ON ITS OWN!! BERSERK MODE!", "§4");
+  player.sendMessage("§4§l[EVA-01 BERSERK AWAKENING] §r§cPilot controls LOCKED! Unit 01 is acting autonomously to annihilate the Angel!");
+
+  // 1. EVA-01 autonomously tears through A.T. Field and KILLS the active Angel!
+  const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(dim, player?.location);
+  let angelKilled = null;
+  let angelNumber = 1;
+  if (enc && enc.hp > 0) {
+    angelNumber = enc.spec.number || 1;
+    enc.atFieldNeutralized = true;
+    const killRes = damageActiveAngel(player, enc.hp + 9999, "berserk_autonomous", dim, currentTick);
+    angelKilled = killRes?.defeated || enc.spec.id;
+  }
+
+  // 2. Immediately trigger 3-SECOND PITCH-BLACK SCREEN -> Transition to NERV Hospital Scene!
+  const transitionToHospital = () => {
+    const pNow = getPilotState(player);
+    pNow.berserkAutonomous = false;
+    pNow.pilotingEvaId = null;
+    pNow.evaMountedEntityDetected = false;
+    savePilotState(player, pNow);
+
+    const hosp = getWorldState().hospitalRoomOrigin || { x: 6, y: 71, z: 10 };
+    try {
+      if (typeof player.removeEffect === "function") {
+        player.removeEffect("slowness");
+        player.removeEffect("invisibility");
+        player.removeEffect("night_vision");
+      }
+      if (typeof player.runCommand === "function") {
+        try { player.runCommand("ride @s stop_riding"); } catch {}
+        try { player.runCommand("fog @s remove eva_optical"); } catch {}
+      }
+      if (typeof player.teleport === "function") {
+        player.teleport(hosp);
+      }
+      if (player.onScreenDisplay && typeof player.onScreenDisplay.setTitle === "function") {
+        player.onScreenDisplay.setTitle("§fNERV MEDICAL WARD", {
+          subtitle: "§7\"An unfamiliar ceiling...\" — Recovery Scene",
+          fadeInDuration: 10,
+          stayDuration: 70,
+          fadeOutDuration: 20
+        });
+      }
+    } catch {}
+    triggerLilithEmergencyHospitalSlot(player, angelNumber, currentTick);
+  };
+
+  let blackoutSeconds = 3.0;
+  try {
+    if (player.camera && typeof player.camera.fade === "function") {
+      player.camera.fade({
+        fadeColor: { red: 0, green: 0, blue: 0 },
+        fadeTime: { fadeInTime: 0.25, holdTime: 3.0, fadeOutTime: 0.6 }
+      });
+    }
+  } catch {}
+
+  if (typeof system?.runTimeout === "function") {
+    system.runTimeout(transitionToHospital, 60); // 60 ticks = exact 3.0 seconds black screen!
+  } else {
+    transitionToHospital();
+  }
+
+  return {
+    triggered: true,
+    autonomous: true,
+    pilotControlLocked: true,
+    angelKilled,
+    blackoutSeconds,
+    hospitalScene: true
+  };
+}
+
+/**
+ * Returns persistent real Hull HP (0..1000) for any EVA unit so EVERY player's EVA takes fair real damage.
  */
 export function getEvaHullHp(evaId) {
   const ws = getWorldState();
@@ -46,51 +306,85 @@ export function getEvaHullHp(evaId) {
 }
 
 /**
- * Applies real EVA Hull HP damage when an Angel strikes ANY piloted EVA (fair across ALL players!).
- * A.T. Field halves incoming damage; at 0 HP the EVA suffers structural collapse & emergency ejects!
+ * Applies directional hit-zone EVA Hull HP damage on a 1000 HP EVA:
+ * - Angel hits to arms/hands/legs (`leftArm`, `rightArm`, `leftLeg`, `rightLeg`) deal exact -40 HP base!
+ * - Angel hits to chest/core (`core`) deal exact -60 HP base!
+ * - Repeated hits leave visible battle-wear textures (dmg1..dmg3) & in worst cases sever that 3D arm or leg!
+ * - If EVA-01 piloted by Lilith-sample pilot drops to <= 35% HP (<= 350 HP), triggers Canon Autonomous Berserk!
  */
-export function damageEvaHull(player, evaId, rawDamage, sourceName = "Angel Strike", currentTick = 0) {
+export function damageEvaHull(player, evaId, rawDamage = null, sourceName = "Angel Strike", currentTick = 0, hitZone = "core") {
   const ps = getPilotState(player);
-  const stats = getEvaCombatStats(player, evaId);
+  const isLimb = ["leftArm", "rightArm", "leftLeg", "rightLeg"].includes(hitZone);
+  const zoneBase = isLimb ? EVA_LIMB_HIT_DAMAGE : EVA_CORE_HIT_DAMAGE;
+  const baseDmg = typeof rawDamage === "number" && rawDamage > 0 ? rawDamage : zoneBase;
   const atMitigation = ps.atFieldActive ? 0.50 : 1.0;
-  const effectiveDmg = Math.max(8, Math.round(rawDamage * stats.incomingDamageMultiplier * atMitigation));
+  const effectiveDmg = Math.max(10, Math.round(baseDmg * atMitigation));
 
   const ws = getWorldState();
   ws.evaHullHp = ws.evaHullHp || {};
+  ws.evaHitCounts = ws.evaHitCounts || {};
+  ws.evaSeveredLimbs = ws.evaSeveredLimbs || {};
+  ws.evaHitCounts[evaId] = ws.evaHitCounts[evaId] || { core: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
+  ws.evaSeveredLimbs[evaId] = ws.evaSeveredLimbs[evaId] || { leftArm: false, rightArm: false, leftLeg: false, rightLeg: false };
+
   const curHp = typeof ws.evaHullHp[evaId] === "number" ? ws.evaHullHp[evaId] : EVA_MAX_HULL_HP;
   const nextHp = Math.max(0, curHp - effectiveDmg);
   ws.evaHullHp[evaId] = nextHp;
+
+  const zoneKey = isLimb ? hitZone : "core";
+  ws.evaHitCounts[evaId][zoneKey] = (ws.evaHitCounts[evaId][zoneKey] || 0) + 1;
+
+  // Repeated limb hits (>= 3 hits to same limb & EVA HP <= 650) SEVER that exact 3D arm or leg!
+  let limbSeveredNow = null;
+  if (isLimb && !ws.evaSeveredLimbs[evaId][hitZone] && ws.evaHitCounts[evaId][hitZone] >= 3 && nextHp <= 650) {
+    ws.evaSeveredLimbs[evaId][hitZone] = true;
+    limbSeveredNow = hitZone;
+  }
   saveWorldState(ws);
 
-  // Also apply proportional subsystem wear
-  applyEvaSubsystemDamage(evaId, {
-    structural: Math.max(3, Math.round(effectiveDmg / 18)),
-    arms: Math.max(2, Math.round(effectiveDmg / 28)),
-    legs: Math.max(2, Math.round(effectiveDmg / 28))
-  }, player, currentTick);
+  // Proportional subsystem wear matching the exact hit zone!
+  const subDelta = { structural: Math.max(2, Math.round(effectiveDmg / 20)) };
+  if (hitZone === "leftArm" || hitZone === "rightArm") subDelta.arms = limbSeveredNow ? 45 : 10;
+  if (hitZone === "leftLeg" || hitZone === "rightLeg") subDelta.legs = limbSeveredNow ? 45 : 10;
+  applyEvaSubsystemDamage(evaId, subDelta, player, currentTick);
 
-  // Apply modest pain-feedback damage to pilot if A.T. Field is down (never instant-killing a full EVA!)
+  // Sync live 3D battle-wear texture & severed 3D limb part_visibility immediately!
+  syncEvaEntityVisuals(player?.dimension, evaId, { umbilicalConnected: ps.umbilicalConnected });
+
   if (!ps.atFieldActive && typeof player.applyDamage === "function") {
-    try { player.applyDamage(Math.max(1, Math.min(4, Math.round(effectiveDmg / 22)))); } catch {}
+    try { player.applyDamage(Math.max(1, Math.min(3, Math.round(effectiveDmg / 25)))); } catch {}
   }
 
   playSoundSafe(player, "ngtimpact.sfx.at_field_shatter", { volume: 0.85, pitch: 0.85 });
   const pct = Math.round((nextHp / EVA_MAX_HULL_HP) * 100);
+  const zoneLabel = isLimb ? hitZone.replace(/([A-Z])/g, " $1").toUpperCase() : "CHEST CORE";
   player.sendMessage(
-    `§c[EVA HULL HIT] §f${sourceName} dealt §c-${effectiveDmg} HP§f to §b${evaId.replace("eva_unit_", "EVA-")}§f ` +
+    `§c[EVA ${zoneLabel} HIT] §f${sourceName} dealt §c-${effectiveDmg} HP§f to §b${evaId.replace("eva_unit_", "EVA-")}§f ` +
     `${ps.atFieldActive ? "§7(A.T. Field -50%) " : ""}§8| §fEVA HP: §e${nextHp}/${EVA_MAX_HULL_HP} (${pct}%)`
   );
+  if (limbSeveredNow) {
+    player.sendMessage(`§4§l[3D LIMB SEVERED!] §r§c${evaId.replace("eva_unit_", "EVA-")} lost its ${zoneLabel} in battle! Craft a 3D Replacement ${hitZone.includes("Arm") ? "Arm" : "Leg"} to reattach!`);
+  }
+
+  // CANON EVA-01 BERSERK CHECK: ONLY EVA-01 piloted by the Lilith-sample pilot at <= 35% HP!
+  if (evaId === "eva_unit_01" && ps.isLilithPilot && nextHp <= Math.round(EVA_MAX_HULL_HP * EVA_BERSERK_HP_RATIO)) {
+    const berserk = triggerCanonEva01Berserk(player, player?.dimension, currentTick);
+    if (berserk.triggered) {
+      return { destroyed: false, remainingHp: nextHp, effectiveDmg, hitZone, limbSeveredNow, berserk };
+    }
+  }
 
   if (nextHp <= 0) {
-    ws.evaHullHp[evaId] = Math.round(EVA_MAX_HULL_HP * 0.25); // Emergency core backup after repairable shutdown
+    ws.evaHullHp[evaId] = Math.round(EVA_MAX_HULL_HP * 0.15);
+    ws.evaShutdown[evaId] = false;
     saveWorldState(ws);
     const cond = { ...getEvaCondition(evaId), structural: 15, defeated: true };
     saveEvaCondition(evaId, cond);
     player.sendMessage(`§4§l[EVA CRITICAL FAILURE] §r§c${evaId} hull breached! Emergency Entry Plug ejection triggered — repair with EVA Repair Kit!`);
     ejectFromEva(player, true);
-    return { destroyed: true, remainingHp: 0, effectiveDmg };
+    return { destroyed: true, remainingHp: 0, effectiveDmg, hitZone, limbSeveredNow };
   }
-  return { destroyed: false, remainingHp: nextHp, effectiveDmg };
+  return { destroyed: false, remainingHp: nextHp, effectiveDmg, hitZone, limbSeveredNow };
 }
 
 /**
@@ -152,10 +446,14 @@ export function playEntryPlugSyncSequence(player, unitSpec) {
 export function getEvaCombatStats(player, evaIdOverride = null) {
   const ps = getPilotState(player);
   const base = SPEC.evas.base_stats;
-  const tier = SPEC.evas.sync_rate_tiers.find(t => ps.syncRate >= t.min && ps.syncRate <= t.max)
+  const evaId = evaIdOverride || ps.pilotingEvaId || (ps.isLilithPilot ? "eva_unit_01" : "eva_unit_00");
+
+  // Personal Sync Affinity: piloting the EVA this player crafted or ran their 1st mission in grants superior sync & performance!
+  const isPersonalAffinity = Boolean(ps.bondedEvaId && ps.bondedEvaId === evaId);
+  const effectiveSyncRate = Math.min(100, ps.syncRate + (isPersonalAffinity ? 18 : 0));
+  const tier = SPEC.evas.sync_rate_tiers.find(t => effectiveSyncRate >= t.min && effectiveSyncRate <= t.max)
     || SPEC.evas.sync_rate_tiers[2];
 
-  const evaId = evaIdOverride || ps.pilotingEvaId || (ps.isLilithPilot ? "eva_unit_01" : "eva_unit_00");
   const cond = getEvaCondition(evaId);
 
   // Real gameplay consequences per damaged subsystem (all 1.0 when repaired to 100%)
@@ -163,11 +461,17 @@ export function getEvaCombatStats(player, evaIdOverride = null) {
   const armFactor = 0.60 + 0.40 * (cond.arms / 100);                 // Arm damage -> up to -40% attack effectiveness
   const weaponFactor = 0.65 + 0.35 * (cond.weapons / 100);           // Weapon damage -> up to -35% weapon output
   const energyFactor = 0.50 + 0.50 * (cond.energy / 100);            // Energy damage -> up to -50% battery & AT recharge
-  const incomingDamageMult = 1.0 + 0.60 * ((100 - cond.structural) / 100); // Structural damage -> up to +60% vulnerability
+  let incomingDamageMult = 1.0 + 0.60 * ((100 - cond.structural) / 100); // Structural damage -> up to +60% vulnerability
   const syncUnstable = cond.syncInstability < 65;
 
   let dmgMult = tier.damage_mult * armFactor * weaponFactor;
   let spdMult = tier.speed_mult * legFactor;
+
+  if (isPersonalAffinity) {
+    dmgMult *= 1.15;
+    spdMult *= 1.12;
+    incomingDamageMult *= 0.90;
+  }
 
   if (ps.isLilithPilot && evaId === "eva_unit_01" && ps.batteryTier === 3) {
     dmgMult *= 1.25;
@@ -186,9 +490,12 @@ export function getEvaCombatStats(player, evaIdOverride = null) {
     weaponMultiplier: Math.round(weaponFactor * 100) / 100,
     energyMultiplier: Math.round(energyFactor * 100) / 100,
     incomingDamageMultiplier: Math.round(incomingDamageMult * 100) / 100,
+    effectiveSyncRate,
+    isPersonalAffinity,
+    bondedEvaId: ps.bondedEvaId || null,
     subsystemCondition: { ...cond },
     syncTierLabel: tier.label,
-    painTransfer: Boolean(tier.pain_transfer) || syncUnstable || (ps.traumaTier >= 5 && ps.syncRate >= 90),
+    painTransfer: Boolean(tier.pain_transfer) || syncUnstable || (ps.traumaTier >= 5 && effectiveSyncRate >= 90),
     specialsUnlocked: Boolean(tier.specials)
   };
 }
@@ -341,8 +648,10 @@ export function toggleEvaCameraMode(player) {
 }
 
 /**
- * Boards an EVA unit, validates Lilith lock on Unit 01, activates unit-specific cockpit panel,
- * enables unobstructed 360° panoramic visor camera, and scales internal battery by energy integrity!
+ * Boards ANY EVA unit (open piloting for ALL players on EVA-00, EVA-01, EVA-02!):
+ * - Auto-binds `ps.bondedEvaId` to whichever EVA the player crafted first or runs their 1st mission in (+Sync & performance!).
+ * - Assigns one of the 3 pure solid-black ground umbilical cables automatically on deployment!
+ * - Activates 180°/360° Entry Plug Glass Visor HUD & panoramic camera!
  */
 export function boardEva(player, evaId, options = {}) {
   const ws = getWorldState();
@@ -350,16 +659,15 @@ export function boardEva(player, evaId, options = {}) {
   const unitSpec = SPEC.evas.units.find(u => u.id === evaId);
   if (!unitSpec) return { ok: false, reason: "unknown_eva" };
 
-  // Respect Lilith neural lock on Unit 01 when explicitly enforced, UNLESS teammates are sharing an unpiloted EVA in multiplayer!
-  if (evaId === "eva_unit_01" && ws.lilithPilotId && ws.lilithPilotId !== player.id && !options.allowTeammateShare) {
-    player.sendMessage("§c[ENTRY PLUG REJECTED] §fEva Unit 01 is neural-bonded exclusively to the Lilith Pilot.");
-    return { ok: false, reason: "lilith_locked" };
-  }
-
   // If power is out (blackout or unpowered) ONLY Unit 01 with Lilith pilot can still activate!
   if (ws.blackoutRemainingSec > 0 && !(evaId === "eva_unit_01" && ps.isLilithPilot)) {
     player.sendMessage("§c[NO POWER] §fGeofront Blackout active. Only Eva Unit 01's Lilith link can activate unpowered.");
     return { ok: false, reason: "blackout_unpowered" };
+  }
+
+  // Personal Sync Affinity: first EVA crafted or piloted becomes this pilot's superior-affinity EVA!
+  if (!ps.bondedEvaId) {
+    ps.bondedEvaId = evaId;
   }
 
   const cond = getEvaCondition(evaId);
@@ -371,19 +679,32 @@ export function boardEva(player, evaId, options = {}) {
   ps.evaMountedEntityDetected = Boolean(options.fromMountedEntity);
   ps.umbilicalConnected = ws.blackoutRemainingSec <= 0;
   ps.batteryTier = 1;
-  ps.batterySecondsLeft = Math.max(30, Math.round(baseBattery * energyFactor));
+  ps.batterySecondsLeft = Math.max(60, Math.round(baseBattery * energyFactor));
+  ps.berserkAutonomous = false;
   savePilotState(player, ps);
 
-  // Ensure EVA Hull HP is initialized cleanly
+  // Initialize 1000 HP hull, clear shutdown lock if powered, and assign pure-black ground umbilical cable!
   getEvaHullHp(evaId);
+  if (ws.evaShutdown && ps.umbilicalConnected) {
+    ws.evaShutdown[evaId] = false;
+    saveWorldState(ws);
+  }
+  const cable = assignUmbilicalCableToEva(evaId, player?.location);
+  syncEvaEntityVisuals(player?.dimension, evaId, { umbilicalConnected: ps.umbilicalConnected, pose: 0 });
 
   const camMode = applyEvaPanoramicCamera(player, ps.evaCameraMode || "panoramic_visor");
   playEntryPlugSyncSequence(player, unitSpec);
 
   const panel = unitSpec.cockpit_panel;
-  player.sendMessage(`§9[${unitSpec.designation} — ${panel.theme_name}] §fSeated inside Entry Plug! LCL immersion complete. 360° Optical View: §b${camMode} §7(Shift to exit, Operations Manual to re-board anytime)`);
+  const affinityTag = ps.bondedEvaId === evaId
+    ? "§a[PERSONAL AFFINITY UNIT: +18% Sync & Boosted Performance!]"
+    : `§7[Cross-Unit Sync — Personal Bond: ${ps.bondedEvaId.replace("eva_unit_", "EVA-")}]`;
+  player.sendMessage(
+    `§9[${unitSpec.designation} — ${panel.theme_name}] §fSeated inside Entry Plug! ${affinityTag} ` +
+    `§8| §fBlack Umbilical Cable #${cable.cableSlot} (${cable.pointId}, ${cable.maxRange}m) attached!`
+  );
   triggerCutscene("CS-07", { title: `${unitSpec.designation} Online`, subtitle: `Cockpit Panel: ${panel.theme_name}` });
-  return { ok: true, evaId, panel: panel.theme_name, cameraMode: camMode };
+  return { ok: true, evaId, panel: panel.theme_name, cameraMode: camMode, cable, isPersonalAffinity: ps.bondedEvaId === evaId };
 }
 
 /**
@@ -525,11 +846,13 @@ export function ejectFromEva(player, emergency = false) {
 }
 
 /**
- * Severs the pilot's Umbilical Cable and starts internal battery (or multi-tier Lilith battery!).
+ * Severs the pilot's pure-black Umbilical Cord, pops up "UMBILICAL CORD SEVERED",
+ * hides the 3D cord on the EVA model, and starts the 05:00 internal battery timer!
  */
 export function severUmbilicalCable(player) {
   const ps = getPilotState(player);
   if (!ps.pilotingEvaId || !ps.umbilicalConnected) return false;
+  const evaId = ps.pilotingEvaId;
   ps.umbilicalConnected = false;
   ps.batteryTier = 1;
   ps.batterySecondsLeft = SPEC.evas.base_stats.internal_battery_seconds
@@ -538,29 +861,74 @@ export function severUmbilicalCable(player) {
 
   const ws = getWorldState();
   ws.behavioralFlags.cable_behavior = "frequent_disconnect";
+  if (ws.umbilicalAssignments && ws.umbilicalAssignments[evaId]) {
+    delete ws.umbilicalAssignments[evaId];
+  }
   saveWorldState(ws);
 
+  syncEvaEntityVisuals(player?.dimension, evaId, { umbilicalConnected: false });
   playSoundSafe(player, "ngtimpact.sfx.cable_snap", { volume: 1.0 });
-  broadcastRadioTransmission("maya", "Maya Ibuki", "Umbilical Cable severed! Switching to internal battery reserves!", "§c");
+  try {
+    if (player.onScreenDisplay && typeof player.onScreenDisplay.setTitle === "function") {
+      player.onScreenDisplay.setTitle("§4§lUMBILICAL CORD SEVERED", {
+        subtitle: "§6INTERNAL BATTERY ACTIVE — 05:00 REMAINING (Walk to ground cable to reconnect!)",
+        fadeInDuration: 4,
+        stayDuration: 55,
+        fadeOutDuration: 12
+      });
+    }
+  } catch {}
+  player.sendMessage("§4§l[UMBILICAL CORD SEVERED] §r§6Internal battery countdown started: §f05:00§6! Walk back to any ground power hub before 00:00 to reconnect!");
+  broadcastRadioTransmission("maya", "Maya Ibuki", "Umbilical Cord severed! Switching to 5-minute internal battery reserves!", "§c");
   return true;
 }
 
 /**
- * 1-second tick for all piloted EVAs: updates battery tiers, Lilith Tier-4 unpowered activation,
- * HUD actionbar telemetry (unit-specific cockpit style + City Integrity + Trauma indicators), and reactive hum.
+ * Reconnects a detached EVA to the nearest ground pure-black umbilical cable hub (only before 0:00 shutdown!).
+ */
+export function reconnectUmbilicalCable(player, forcePoint = null) {
+  const ps = getPilotState(player);
+  const ws = getWorldState();
+  if (!ps.pilotingEvaId) return { ok: false, reason: "not_piloting" };
+  if (ws.evaShutdown?.[ps.pilotingEvaId]) {
+    player.sendMessage("§c[POWER DEAD] §fEVA is already in 00:00 shutdown — external restart required!");
+    return { ok: false, reason: "already_shutdown" };
+  }
+  const nearPoint = forcePoint || getNearestGroundUmbilicalPoint(player.location, 14);
+  if (!nearPoint) {
+    player.sendMessage("§e[CABLE RECONNECT] §fWalk closer to one of the 3 Ground Umbilical Power Hubs (black cable pillars) to plug back in!");
+    return { ok: false, reason: "too_far_from_ground_hub" };
+  }
+
+  const cable = assignUmbilicalCableToEva(ps.pilotingEvaId, nearPoint);
+  ps.umbilicalConnected = true;
+  ps.batteryTier = 1;
+  ps.batterySecondsLeft = SPEC.evas.base_stats.internal_battery_seconds;
+  savePilotState(player, ps);
+
+  syncEvaEntityVisuals(player?.dimension, ps.pilotingEvaId, { umbilicalConnected: true, pose: 0 });
+  playSoundSafe(player, "ngtimpact.sfx.entry_plug_hatch", { volume: 0.9 });
+  player.sendMessage(`§a[UMBILICAL RECONNECTED] §fPure-Black Cable #${cable.cableSlot} locked at §b${cable.pointId}§f! External power restored & battery reset to 05:00!`);
+  return { ok: true, cable };
+}
+
+/**
+ * 1-second tick for all piloted EVAs:
+ * - Enforces pure-black ground umbilical cable range when connected (tethered to 44m unless detached!).
+ * - Auto-reconnects detached EVAs when walking back to a ground umbilical cable hub before 00:00!
+ * - Handles 00:00 EVA shutdown (pilot loses control while Angel keeps damaging the EVA!).
+ * - Triggers Canon Lilith-Pilot-Only EVA-01 Autonomous Berserk at <= 35% HP!
+ * - Renders Entry Plug 360° Glass Visor HUD (`§e§v§a` trigger) + top-left Vertical 1000 HP Bar + visual damage diagram + top-right 05:00 timer!
  */
 export function tickPilotedEvaSecond(player, tickCount) {
   const ws = getWorldState();
-  // Always sync native riding state first so multiplayer riders NEVER get desynced!
   syncMountedEvaPilot(player);
   const ps = getPilotState(player);
 
-  // Check if any active Angel (or Spawn-Egg Angel!) is alive nearby so Enemy Boss HP Bar is ALWAYS visible!
   const activeEnc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
   const bossLine = activeEnc && activeEnc.hp > 0 ? `\n${formatAngelBossBar(activeEnc)}` : "";
 
   if (!ps.pilotingEvaId) {
-    // Out-of-EVA NERV compact telemetry bar + Always-Visible Enemy Boss Health Bar whenever an Angel is active!
     if (tickCount % 20 === 0 || activeEnc) {
       const traumaTag = ps.traumaTier > 0 ? ` §8| §cTRM:${ps.traumaTier}` : "";
       player.onScreenDisplay.setActionBar(
@@ -570,8 +938,9 @@ export function tickPilotedEvaSecond(player, tickCount) {
     return;
   }
 
-  // Anti-Flicker Optical & Invisibility Refresh: renew every 5 seconds with 400 ticks (20s) duration
-  // so it NEVER strobe-flashes & keeps pilot cleanly tucked inside the Entry Plug!
+  const evaId = ps.pilotingEvaId;
+  const isShutdown = Boolean(ws.evaShutdown?.[evaId]);
+
   if (tickCount % 100 === 0) {
     try {
       if (typeof player.addEffect === "function") {
@@ -581,61 +950,109 @@ export function tickPilotedEvaSecond(player, tickCount) {
     } catch {}
   }
 
-  // Handle battery countdown if disconnected
-  if (!ps.umbilicalConnected) {
+  // Enforce ground umbilical cable tether range when connected, OR auto-reconnect if detached & walking over a ground hub!
+  if (ps.umbilicalConnected && !isShutdown && player.location) {
+    const cable = ws.umbilicalAssignments?.[evaId];
+    if (cable) {
+      const dx = player.location.x - cable.x;
+      const dz = player.location.z - cable.z;
+      const dist = Math.hypot(dx, dz);
+      const maxR = cable.maxRange || 44;
+      if (dist > maxR && dist > 0.1) {
+        const clampedX = cable.x + (dx / dist) * (maxR - 1);
+        const clampedZ = cable.z + (dz / dist) * (maxR - 1);
+        try {
+          if (typeof player.teleport === "function") {
+            player.teleport({ x: clampedX, y: player.location.y, z: clampedZ });
+          }
+          if (tickCount % 40 === 0) {
+            player.sendMessage(`§6[UMBILICAL CABLE LIMIT: ${maxR}m] §fCable taut at ${cable.pointId}! Use §c[Detach Umbilical Cord]§f to move freely (starts 05:00 battery)!`);
+          }
+        } catch {}
+      }
+    }
+  } else if (!ps.umbilicalConnected && !isShutdown && !ps.berserkAutonomous && ps.batterySecondsLeft > 0 && ps.batterySecondsLeft < 292 && player.location) {
+    // Walking back to a ground cable hub before 0:00 automatically reconnects!
+    const nearHub = getNearestGroundUmbilicalPoint(player.location, 8);
+    if (nearHub) {
+      reconnectUmbilicalCable(player, nearHub);
+    }
+  }
+
+  // Handle internal 05:00 battery countdown when detached!
+  if (!ps.umbilicalConnected && !isShutdown && !ps.berserkAutonomous) {
     if (ps.batterySecondsLeft > 0) {
       ps.batterySecondsLeft -= 1;
       if (ps.batterySecondsLeft === 120) {
-        broadcastRadioTransmission("ritsuko", "Ritsuko Akagi", "Internal battery at two minutes. Reconnect the Umbilical Cable immediately!", "§6");
+        broadcastRadioTransmission("ritsuko", "Ritsuko Akagi", "Internal battery at 02:00. Walk back to a ground umbilical cable hub immediately!", "§6");
       } else if (ps.batterySecondsLeft === 60) {
         playSoundSafe(player, "ngtimpact.sfx.alert_klaxon", { volume: 0.75 });
       }
-    } else if (ps.isLilithPilot && ps.pilotingEvaId === "eva_unit_01") {
-      // Multi-Level Emergency Battery Tiers for Lilith Pilot!
-      if (ps.batteryTier === 1) {
-        ps.batteryTier = 2;
-        ps.batterySecondsLeft = 120;
-        broadcastRadioTransmission("ritsuko", "Ritsuko Akagi", "Unit 01 rerouting auxiliary capacitors — Emergency Reserve Tier 2 online!", "§6");
-      } else if (ps.batteryTier === 2) {
-        ps.batteryTier = 3;
-        ps.batterySecondsLeft = 45;
-        playSoundSafe(player, "ngtimpact.sfx.alert_klaxon", { volume: 0.9 });
-        broadcastRadioTransmission("maya", "Maya Ibuki", "Unit 01 entering Critical Overdrive Tier 3! Neural spike detected!", "§c");
-      } else if (ps.batteryTier === 3) {
-        ps.batteryTier = 4;
-        ps.batterySecondsLeft = -1; // Infinite unpowered autonomous activation!
-        broadcastRadioTransmission("maya", "Maya Ibuki", "Impossible! Power reads zero-point-zero... Unit 01 is moving on its own!", "§f");
-        player.sendMessage("§f[YUI RESONANCE] §o\"You are not alone. Even when the power dies, I am here.\"");
-        triggerCutscene("CS-09", { title: "UNIT 01 UNPOWERED ACTIVATION", subtitle: "Tier 4 Autonomous Bio-Resonance" });
-      }
-    } else {
-      // Standard EVA shutdown at 0:00
-      ejectFromEva(player, true);
-      return;
+    }
+    if (ps.batterySecondsLeft <= 0) {
+      // 00:00 POWER-OUT SHUTDOWN! Pilot loses ALL control while Angel keeps attacking the EVA!
+      ps.batterySecondsLeft = 0;
+      ws.evaShutdown = ws.evaShutdown || {};
+      ws.evaShutdown[evaId] = true;
+      saveWorldState(ws);
+      syncEvaEntityVisuals(player?.dimension, evaId, { umbilicalConnected: false, pose: 2 });
+      playSoundSafe(player, "ngtimpact.sfx.alert_klaxon", { volume: 1.0 });
+      try {
+        if (typeof player.addEffect === "function") {
+          player.addEffect("slowness", 200, { amplifier: 255, showParticles: false });
+        }
+        if (player.onScreenDisplay && typeof player.onScreenDisplay.setTitle === "function") {
+          player.onScreenDisplay.setTitle("§4§lINTERNAL BATTERY DEPLETED", {
+            subtitle: "§c00:00 — EVA SHUTDOWN! PILOT CONTROLS LOCKED!",
+            fadeInDuration: 4,
+            stayDuration: 60,
+            fadeOutDuration: 10
+          });
+        }
+      } catch {}
+      player.sendMessage(`§4§l[EVA POWER SHUTDOWN — 00:00] §r§c${evaId.replace("eva_unit_", "EVA-")} shut down! You have NO control — the Angel is still attacking!`);
+      broadcastRadioTransmission("maya", "Maya Ibuki", `${evaId.replace("eva_unit_", "EVA-")} internal battery at 00:00! Complete system shutdown — pilot controls non-responsive!`, "§4");
     }
     savePilotState(player, ps);
   }
 
-  // Render Unit-Specific Cockpit HUD with VERTICAL EVA HEALTH BAR + ALWAYS-VISIBLE ENEMY BOSS HP BAR!
-  const unitSpec = SPEC.evas.units.find(u => u.id === ps.pilotingEvaId);
-  const unitCode = ps.pilotingEvaId.replace("eva_unit_", "EVA-");
-  const powerStr = ps.umbilicalConnected
-    ? "§aUMBILICAL"
-    : (ps.batteryTier === 4
-      ? "§fUNPOWERED-T4"
-      : `§cINT-T${ps.batteryTier} ${Math.floor(ps.batterySecondsLeft / 60)}:${String(ps.batterySecondsLeft % 60).padStart(2, "0")}`);
+  // While shut down (00:00), keep pilot movement locked & monitor Lilith-pilot EVA-01 35% HP Berserk awakening!
+  const nowShutdown = Boolean(getWorldState().evaShutdown?.[evaId]);
+  if (nowShutdown) {
+    try {
+      if (typeof player.addEffect === "function") {
+        player.addEffect("slowness", 60, { amplifier: 255, showParticles: false });
+      }
+    } catch {}
+    if (evaId === "eva_unit_01" && ps.isLilithPilot && getEvaHullHp("eva_unit_01") <= Math.round(EVA_MAX_HULL_HP * EVA_BERSERK_HP_RATIO)) {
+      triggerCanonEva01Berserk(player, player?.dimension, tickCount);
+      return;
+    }
+  }
+
+  // Render Entry Plug 360° Glass Visor HUD (`§e§v§a` activates ui/eva_hud.json glass bezel + crosshair + corner panels!)
+  const unitSpec = SPEC.evas.units.find(u => u.id === evaId);
+  const unitCode = evaId.replace("eva_unit_", "EVA-");
+  const stats = getEvaCombatStats(player, evaId);
+  const timerStr = `${String(Math.floor(ps.batterySecondsLeft / 60)).padStart(2, "0")}:${String(ps.batterySecondsLeft % 60).padStart(2, "0")}`;
+  const powerStr = ps.berserkAutonomous
+    ? "§4§lBERSERK-AUTO"
+    : (nowShutdown
+      ? "§4SHUTDOWN 00:00"
+      : (ps.umbilicalConnected ? "§aUMBILICAL [44m]" : `§cBATT ${timerStr}`));
   const atStr = ps.atFieldActive ? `§6AT:ON(${ps.atFieldCharge}%)` : `§eAT:${ps.atFieldCharge}%`;
-  const crackStr = ps.traumaTier > 0 ? ` §c[${"▓".repeat(ps.traumaTier)}]` : "";
+  const aimInfo = resolveCrosshairHitZone(player, activeEnc?.location);
+  const dmgDiagram = formatEvaDamageDiagram(evaId);
   const colorPrefix = unitSpec && unitSpec.id === "eva_unit_00" ? "§9" : (unitSpec && unitSpec.id === "eva_unit_02" ? "§c" : "§b");
 
-  const vBar = formatVerticalEvaHealthBar(ps.pilotingEvaId);
+  const vBar = formatVerticalEvaHealthBar(evaId);
   const verticalStack =
-    `§8┃${vBar.levels[0]}§8┃ ${colorPrefix}[${unitCode} ENTRY PLUG] §fSYNC:${ps.syncRate}% §8| ${powerStr} §8| ${atStr}${crackStr}\n` +
-    `§8┃${vBar.levels[1]}§8┃ §fEVA HULL: ${vBar.col}${vBar.hp}/${vBar.maxHp} HP (${vBar.pct}%) §8| §fCITY:${ws.cityIntegrity}%\n` +
-    `§8┃${vBar.levels[2]}§8┃ ${activeEnc && activeEnc.hp > 0 ? formatAngelBossBar(activeEnc) : "§7PATTERN BLUE: CLEAR — SCANNING HORIZON"}`;
+    `§e§v§a§8┃${vBar.levels[0]}§8┃ ${colorPrefix}[${unitCode} VISOR] §fSYNC:${stats.effectiveSyncRate}%${stats.isPersonalAffinity ? "§a★" : ""} §8| ${powerStr} §8| ${atStr}\n` +
+    `§8┃${vBar.levels[1]}§8┃ §fHP: ${vBar.col}${vBar.hp}/${vBar.maxHp} (${vBar.pct}%) §8| ${dmgDiagram}\n` +
+    `§8┃${vBar.levels[2]}§8┃ §b⊕ ${aimInfo.label} §8| ${activeEnc && activeEnc.hp > 0 ? formatAngelBossBar(activeEnc) : "§7SCANNING CITY ARENA"}`;
 
-  if (ws.blackoutRemainingSec > 0 && !(ps.isLilithPilot && ps.pilotingEvaId === "eva_unit_01")) {
-    player.onScreenDisplay.setActionBar("§8[HUD OFFLINE — BLACKOUT ACTIVE — USE ILLUMINATION FLARES]");
+  if (ws.blackoutRemainingSec > 0 && !(ps.isLilithPilot && evaId === "eva_unit_01")) {
+    player.onScreenDisplay.setActionBar("§e§v§a§8[HUD OFFLINE — BLACKOUT ACTIVE — USE ILLUMINATION FLARES]");
   } else {
     player.onScreenDisplay.setActionBar(verticalStack);
   }
@@ -702,6 +1119,17 @@ export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstr
     return false;
   }
 
+  const ws = getWorldState();
+  // Pilot has ZERO control during 00:00 Power-Out Shutdown or Autonomous EVA-01 Berserk!
+  if (ws.evaShutdown?.[ps.pilotingEvaId] || ps.berserkAutonomous) {
+    player.sendMessage(
+      ps.berserkAutonomous
+        ? "§4[CONTROLS LOCKED — BERSERK] §cEVA-01 is operating autonomously! Pilot input rejected!"
+        : "§4[CONTROLS LOCKED — 00:00 SHUTDOWN] §cInternal battery depleted! EVA is unresponsive!"
+    );
+    return false;
+  }
+
   switch (itemId) {
     case "ngtimpact:eva_ctrl_primary_strike": {
       const stats = getEvaCombatStats(player);
@@ -714,12 +1142,13 @@ export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstr
         eva_fists: 16
       };
       const baseDmg = weaponDmgMap[ps.equippedWeapon] || 18;
-      const totalDmg = Math.round(baseDmg * stats.damageMultiplier);
-      playSoundSafe(player, "ngtimpact.sfx.prog_knife_extend", { volume: 0.85 });
       const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
+      const aim = resolveCrosshairHitZone(player, enc?.location);
+      const totalDmg = Math.max(4, Math.round(baseDmg * stats.damageMultiplier * aim.multiplier));
+      playSoundSafe(player, "ngtimpact.sfx.prog_knife_extend", { volume: 0.85 });
       if (enc) {
         const res = damageActiveAngel(player, totalDmg, ps.equippedWeapon, player.dimension, currentTick);
-        player.sendMessage(`§b[PRIMARY STRIKE] §f${ps.equippedWeapon} hit ${enc.spec.name} for §e${totalDmg} DMG§f${res.remainingHp !== undefined ? ` (${res.remainingHp}/${enc.maxHp} HP)` : ""}!`);
+        player.sendMessage(`§b[PRIMARY STRIKE — ${aim.label}] §f${ps.equippedWeapon} hit ${enc.spec.name} for §e${totalDmg} DMG§f${res.remainingHp !== undefined ? ` (${res.remainingHp}/${enc.maxHp} HP)` : ""}!`);
         if (res && res.triggerInstrumentality && typeof onTriggerInstrumentality === "function") {
           onTriggerInstrumentality(currentTick);
         }
@@ -746,12 +1175,13 @@ export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstr
     case "ngtimpact:eva_ctrl_positron_aim": {
       const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
       const stats = getEvaCombatStats(player);
-      const shotDmg = Math.round(75 * stats.damageMultiplier);
+      const aim = resolveCrosshairHitZone(player, enc?.location);
+      const shotDmg = Math.max(10, Math.round(75 * stats.damageMultiplier * aim.multiplier));
       playSoundSafe(player, "ngtimpact.sfx.positron_charge", { volume: 0.95 });
       if (enc) {
         neutralizeAngelAtField(player, "N");
         const res = damageActiveAngel(player, shotDmg, "positron_rifle", player.dimension, currentTick);
-        player.sendMessage(`§b[POSITRON RIFLE] §fFocused beam fired at ${enc.spec.name} (§e${shotDmg} DMG§f${res.remainingHp !== undefined ? `, ${res.remainingHp}/${enc.maxHp} HP` : ""})!`);
+        player.sendMessage(`§b[POSITRON RIFLE — ${aim.label}] §fFocused beam fired at ${enc.spec.name} (§e${shotDmg} DMG§f${res.remainingHp !== undefined ? `, ${res.remainingHp}/${enc.maxHp} HP` : ""})!`);
         if (res && res.triggerInstrumentality && typeof onTriggerInstrumentality === "function") {
           onTriggerInstrumentality(currentTick);
         }
@@ -776,14 +1206,11 @@ export function handleEvaControlItem(player, itemId, currentTick, onTriggerInstr
       return true;
     }
     case "ngtimpact:eva_ctrl_cable_toggle":
-      ps.umbilicalConnected = !ps.umbilicalConnected;
       if (ps.umbilicalConnected) {
-        ps.batteryTier = 1;
-        ps.batterySecondsLeft = SPEC.evas.base_stats.internal_battery_seconds;
+        return severUmbilicalCable(player);
+      } else {
+        return reconnectUmbilicalCable(player).ok;
       }
-      savePilotState(player, ps);
-      player.sendMessage(ps.umbilicalConnected ? "§a[UMBILICAL LOCKED] §fExternal power restored." : "§6[UMBILICAL RELEASED] §fRunning on internal battery.");
-      return true;
     case "ngtimpact:eva_ctrl_eject":
       return ejectFromEva(player, true);
     case "ngtimpact:eva_ctrl_radio_panel":
@@ -798,33 +1225,41 @@ export function openCockpitControlForm(player, currentTick) {
   const ps = getPilotState(player);
   const unitSpec = SPEC.evas.units.find(u => u.id === ps.pilotingEvaId);
   const hullHp = ps.pilotingEvaId ? getEvaHullHp(ps.pilotingEvaId) : EVA_MAX_HULL_HP;
+  const stats = getEvaCombatStats(player, ps.pilotingEvaId);
+  const dmgDiagram = ps.pilotingEvaId ? formatEvaDamageDiagram(ps.pilotingEvaId) : "";
+  const timerStr = `${String(Math.floor(ps.batterySecondsLeft / 60)).padStart(2, "0")}:${String(ps.batterySecondsLeft % 60).padStart(2, "0")}`;
   const form = new ActionFormData()
-    .title(unitSpec ? `§9╔ ${unitSpec.designation} COCKPIT ╗` : "§9╔ EVA TACTICAL COCKPIT ╗")
+    .title(unitSpec ? `§9╔ ${unitSpec.designation} VISOR HUD ╗` : "§9╔ EVA ENTRY PLUG VISOR ╗")
     .body(
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       `§bUNIT: §f${unitSpec ? unitSpec.cockpit_panel.theme_name : "ENTRY PLUG"}\n` +
-      `§bEVA HULL HP: §a${hullHp}/${EVA_MAX_HULL_HP} §8| §bSYNC: §e${ps.syncRate}%\n` +
-      `§bCAMERA: §f${ps.evaCameraMode || "panoramic_visor"} §8| §bTRAUMA: §c${ps.traumaTier}/5\n` +
+      `§bEVA HULL HP: §a${hullHp}/${EVA_MAX_HULL_HP} §8| §bSYNC: §e${stats.effectiveSyncRate}%${stats.isPersonalAffinity ? " §a(AFFINITY)" : ""}\n` +
+      `§bPOWER: ${ps.umbilicalConnected ? "§aBLACK UMBILICAL LINKED" : `§cINTERNAL BATTERY ${timerStr}`}\n` +
+      `§bDAMAGE: ${dmgDiagram}\n` +
       `§bWEAPON: §e${ps.equippedWeapon}\n` +
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
     )
-    .button("Radio Tactical Ping", "textures/items/eva_ctrl_radio_panel")
+    .button(ps.umbilicalConnected ? "Detach Umbilical Cord" : "Reconnect Ground Cord", "textures/items/eva_ctrl_cable_toggle")
+    .button("Launch from Central Dogma", "textures/items/eva_ctrl_primary_strike")
     .button("Toggle A.T. Field", "textures/items/eva_ctrl_at_field")
     .button("Switch 1st / 3rd POV", "textures/items/sync_crystal")
-    .button("LCL Sync Calibration", "textures/items/crystallized_lcl")
+    .button("Radio Tactical Ping", "textures/items/eva_ctrl_radio_panel")
     .button("Emergency Eject", "textures/items/eva_ctrl_eject");
 
   form.show(player).then(res => {
     if (res.canceled) return;
     if (res.selection === 0) {
-      broadcastRadioTransmission("shigeru", `PILOT ${player.name}`, "Holding perimeter — requesting Angel telemetry!", "§b");
-    } else if (res.selection === 1) {
-      handleEvaControlItem(player, "ngtimpact:eva_ctrl_at_field", currentTick);
+      if (ps.umbilicalConnected) severUmbilicalCable(player);
+      else reconnectUmbilicalCable(player);
+    } else if (res.selection === 1 && ps.pilotingEvaId) {
+      launchEvaFromCentralDogma(player, ps.pilotingEvaId, player.dimension);
     } else if (res.selection === 2) {
-      toggleEvaCameraMode(player);
+      handleEvaControlItem(player, "ngtimpact:eva_ctrl_at_field", currentTick);
     } else if (res.selection === 3) {
-      runLclSyncCalibration(player, currentTick);
+      toggleEvaCameraMode(player);
     } else if (res.selection === 4) {
+      broadcastRadioTransmission("shigeru", `PILOT ${player.name}`, "Holding perimeter — requesting Angel telemetry!", "§b");
+    } else if (res.selection === 5) {
       ejectFromEva(player, true);
     }
   }).catch(() => {});
@@ -867,7 +1302,7 @@ export function grantEvaHotbarControls(player) {
  * Handles direct handheld use of ALL 5 sculpted 3D weapons (Progressive Knife, Pallet Rifle,
  * Positron Rifle, AT Field Blade, Spear of Longinus) — both on foot and while piloting an EVA!
  */
-export function handleDirectWeaponUse(player, itemId, currentTick) {
+export function handleDirectWeaponUse(player, itemId, currentTick, hitZoneOverride = null) {
   const weaponKey = itemId.replace("ngtimpact:", "");
   const weaponSpecMap = {
     progressive_knife: { label: "Progressive Knife (PKN-01C)", baseDmg: 24, range: 8,  sfx: "ngtimpact.sfx.prog_knife_extend", breaksAt: true,  evaOnly: false },
@@ -879,10 +1314,18 @@ export function handleDirectWeaponUse(player, itemId, currentTick) {
   const spec = weaponSpecMap[weaponKey];
   if (!spec) return { ok: false, reason: "unknown_weapon" };
 
-  // Sync riding state before weapon check so Players 2 & 3 riding ANY EVA are ALWAYS recognized!
   syncMountedEvaPilot(player);
   const ps = getPilotState(player);
+  const ws = getWorldState();
   const inEva = Boolean(ps.pilotingEvaId);
+  if (inEva && (ws.evaShutdown?.[ps.pilotingEvaId] || ps.berserkAutonomous)) {
+    player.sendMessage(
+      ps.berserkAutonomous
+        ? "§4[CONTROLS LOCKED — BERSERK] §cEVA-01 is acting autonomously — weapons locked!"
+        : "§4[CONTROLS LOCKED — 00:00 SHUTDOWN] §cInternal battery depleted — weapons offline!"
+    );
+    return { ok: false, reason: ps.berserkAutonomous ? "berserk_autonomous" : "eva_shutdown", weapon: weaponKey };
+  }
   if (spec.evaOnly && !inEva) {
     player.sendMessage(`§c[EVA REQUIRED] §f${spec.label} is an EVA-scale weapon! Board an Evangelion Entry Plug first to wield it.`);
     return { ok: false, reason: "requires_eva", weapon: weaponKey };
@@ -892,20 +1335,20 @@ export function handleDirectWeaponUse(player, itemId, currentTick) {
     savePilotState(player, ps);
   }
 
+  const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
+  const aim = resolveCrosshairHitZone(player, enc?.location, hitZoneOverride);
   const mult = inEva ? getEvaCombatStats(player).damageMultiplier : 0.75;
-  const totalDmg = Math.max(4, Math.round(spec.baseDmg * mult));
+  const totalDmg = Math.max(4, Math.round(spec.baseDmg * mult * (weaponKey === "spear_of_longinus" ? 1.0 : aim.multiplier)));
   playSoundSafe(player, spec.sfx, { volume: 0.9 });
 
-  // Adopt ANY live Angel entity nearby (including Creative Spawn-Egg / /summon Angels!) into activeEncounter!
-  const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(player.dimension, player.location);
   if (enc) {
     if (spec.breaksAt) neutralizeAngelAtField(player, "N");
     const res = damageActiveAngel(player, totalDmg, weaponKey, player.dimension, currentTick);
     player.sendMessage(
-      `§b[${spec.label.toUpperCase()}] §fHigh-frequency strike on ${enc.spec.name}: §e${totalDmg} DMG` +
+      `§b[${spec.label.toUpperCase()} — ${aim.label}] §fHit ${enc.spec.name}: §e${totalDmg} DMG` +
       `${res.remainingHp !== undefined ? ` §7(${res.remainingHp}/${enc.maxHp} HP)` : ""}`
     );
-    return { ok: true, weapon: weaponKey, damage: totalDmg, hitAngel: true, ...res };
+    return { ok: true, weapon: weaponKey, damage: totalDmg, hitZone: aim.zone, hitAngel: true, ...res };
   }
 
   // Also damage nearby hostile entities in live Bedrock worlds when no Angel boss is active
@@ -1053,6 +1496,12 @@ export function startEvaManufacturing(player, evaId, bayPos, currentTick = 0) {
   }
 
   const totalSec = 30;
+  // Personal Sync Affinity: crafting an EVA binds it as this player's bonded personal EVA!
+  const psBuilder = getPilotState(player);
+  if (!psBuilder.bondedEvaId) {
+    psBuilder.bondedEvaId = evaId;
+    savePilotState(player, psBuilder);
+  }
   ws.evaAssemblyJobs = ws.evaAssemblyJobs || {};
   ws.evaAssemblyJobs[evaId] = {
     evaId,

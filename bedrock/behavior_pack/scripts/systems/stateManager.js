@@ -51,12 +51,28 @@ export function defaultWorldState() {
     },
     hqOrigin: null,
     evaBayOrigin: null,
+    centralDogmaHangarOrigin: null,
     terminalDogmaOrigin: null,
     volcanoOrigin: null,
+    cityState: "SURFACED", // SURFACED | RETRACTING | RETRACTED | EMERGING
+    umbilicalPowerPoints: [], // 3 ground power socket hubs, each carrying 3 solid-black umbilical cables (9 total)
+    umbilicalAssignments: {}, // evaId -> { pointIndex, cableSlot, x, y, z, maxRange }
     generatedSectors: {},
     evaAssembled: { eva_unit_00: false, eva_unit_01: false, eva_unit_02: false },
     evaAssemblyJobs: {},
+    evaHullHp: { eva_unit_00: 1000, eva_unit_01: 1000, eva_unit_02: 1000 },
     evaArmorIntegrity: { eva_unit_00: 100, eva_unit_01: 100, eva_unit_02: 100 },
+    evaShutdown: { eva_unit_00: false, eva_unit_01: false, eva_unit_02: false },
+    evaSeveredLimbs: {
+      eva_unit_00: { leftArm: false, rightArm: false, leftLeg: false, rightLeg: false },
+      eva_unit_01: { leftArm: false, rightArm: false, leftLeg: false, rightLeg: false },
+      eva_unit_02: { leftArm: false, rightArm: false, leftLeg: false, rightLeg: false }
+    },
+    evaHitCounts: {
+      eva_unit_00: { core: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 },
+      eva_unit_01: { core: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 },
+      eva_unit_02: { core: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 }
+    },
     evaCondition: {
       eva_unit_00: defaultEvaSubsystemCondition(),
       eva_unit_01: defaultEvaSubsystemCondition(),
@@ -145,6 +161,7 @@ export function defaultPilotState(playerName) {
     lclPulseScore: 0,
     lclLastSessionTick: 0,
     pilotingEvaId: null,
+    bondedEvaId: null, // EVA this player crafted or ran their 1st mission in (+Sync & performance affinity!)
     equippedWeapon: "progressive_knife",
     umbilicalConnected: true,
     batteryTier: 1,
@@ -152,6 +169,8 @@ export function defaultPilotState(playerName) {
     atFieldCharge: 100,
     atFieldActive: false,
     berserkRemainingSec: 0,
+    berserkAutonomous: false, // True when EVA-01 takes over autonomously (pilot has NO control!)
+    launchInProgress: false,
     syncSacrificed: false,
     specialities: [],
     bonds: {
@@ -184,6 +203,20 @@ function mergeWorldState(rawObj) {
   merged.structuresBuilt = { ...def.structuresBuilt, ...(rawObj?.structuresBuilt || {}) };
   merged.evaAssemblyJobs = { ...(rawObj?.evaAssemblyJobs || {}) };
   merged.behavioralFlags = { ...def.behavioralFlags, ...(rawObj?.behavioralFlags || {}) };
+  merged.evaHullHp = { ...def.evaHullHp, ...(rawObj?.evaHullHp || {}) };
+  merged.evaShutdown = { ...def.evaShutdown, ...(rawObj?.evaShutdown || {}) };
+  merged.umbilicalAssignments = { ...(rawObj?.umbilicalAssignments || {}) };
+  if (!Array.isArray(merged.umbilicalPowerPoints)) merged.umbilicalPowerPoints = [];
+  merged.evaSeveredLimbs = {
+    eva_unit_00: { ...def.evaSeveredLimbs.eva_unit_00, ...(rawObj?.evaSeveredLimbs?.eva_unit_00 || {}) },
+    eva_unit_01: { ...def.evaSeveredLimbs.eva_unit_01, ...(rawObj?.evaSeveredLimbs?.eva_unit_01 || {}) },
+    eva_unit_02: { ...def.evaSeveredLimbs.eva_unit_02, ...(rawObj?.evaSeveredLimbs?.eva_unit_02 || {}) }
+  };
+  merged.evaHitCounts = {
+    eva_unit_00: { ...def.evaHitCounts.eva_unit_00, ...(rawObj?.evaHitCounts?.eva_unit_00 || {}) },
+    eva_unit_01: { ...def.evaHitCounts.eva_unit_01, ...(rawObj?.evaHitCounts?.eva_unit_01 || {}) },
+    eva_unit_02: { ...def.evaHitCounts.eva_unit_02, ...(rawObj?.evaHitCounts?.eva_unit_02 || {}) }
+  };
   merged.evaCondition = {
     eva_unit_00: { ...defaultEvaSubsystemCondition(), ...(rawObj?.evaCondition?.eva_unit_00 || {}) },
     eva_unit_01: { ...defaultEvaSubsystemCondition(), ...(rawObj?.evaCondition?.eva_unit_01 || {}) },

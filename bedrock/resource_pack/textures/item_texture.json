@@ -122,6 +122,16 @@
         "textures/items/umbilical_cable_segment"
       ]
     },
+    "ngtimpact_eva_replacement_arm": {
+      "textures": [
+        "textures/items/eva_replacement_arm"
+      ]
+    },
+    "ngtimpact_eva_replacement_leg": {
+      "textures": [
+        "textures/items/eva_replacement_leg"
+      ]
+    },
     "ngtimpact_plugsuit_standard": {
       "textures": [
         "textures/items/plugsuit_standard"

@@ -366,7 +366,7 @@ def main():
         ("eva_ctrl_grapple", "EVA Control: Angel Grapple / Catch", 1, 4),
         ("eva_ctrl_weapon_cycle", "EVA Control: Cycle Weapon", 1, 1),
         ("eva_ctrl_positron_aim", "EVA Control: Positron Aim & Fire", 1, 1),
-        ("eva_ctrl_cable_toggle", "EVA Control: Umbilical Cable Link", 1, 1),
+        ("eva_ctrl_cable_toggle", "HUD Button: Detach Umbilical Cord", 1, 1),
         ("eva_ctrl_radio_panel", "EVA Control: Radio & Cockpit Panel", 1, 1),
         ("eva_ctrl_eject", "EVA Control: Emergency Entry Plug Eject", 1, 1),
     ]
@@ -469,7 +469,7 @@ def main():
         minx = miny = minz = 1e9
         maxx = maxy = maxz = -1e9
         for bone in gdata.get("bones", []):
-            if bone["name"] in ("umbilical_cable", "umbilical_plug") or bone["name"].startswith("cable_"):
+            if bone["name"] in ("umbilical_cable", "umbilical_plug", "black_umbilical_cord") or bone["name"].startswith("cable_"):
                 continue
             for c in bone.get("cubes", []):
                 ox, oy, oz = c["origin"]
@@ -491,9 +491,9 @@ def main():
     # - Players & All 6 NERV NPCs = 1.0 (exact 2-block Minecraft human height: 0.60 x 1.80 hitbox)
     # - EVAs, MP-EVAs, Angels & Lilith = 43 to 54 blocks tall (wingspan/length up to 76 blocks!)
     ENTITY_SCALES = {
-        "eva_unit_00": 6.8,             # 7.09 * 6.8 = 48.2 blocks tall
-        "eva_unit_01": 6.8,             # 7.24 * 6.8 = 49.2 blocks tall
-        "eva_unit_02": 6.8,             # 7.09 * 6.8 = 48.2 blocks tall
+        "eva_unit_00": 7.1,             # 6.89 * 7.1 = 48.9 blocks tall
+        "eva_unit_01": 7.1,             # 7.03 * 7.1 = 49.9 blocks tall
+        "eva_unit_02": 7.1,             # 6.89 * 7.1 = 48.9 blocks tall
         "mp_eva_s2": 5.6,               # 9.36 * 5.6 = 52.4 blocks tall
         "angel_mp_eva_s2_assault": 5.6, # 9.36 * 5.6 = 52.4 blocks tall
         "angel_sachiel": 9.5,           # 4.76 * 9.5 = 45.2 blocks tall
@@ -521,13 +521,45 @@ def main():
         is_giant = scale >= 4.0
         comps = {
             "minecraft:type_family": {"family": families},
-            "minecraft:health": {"value": hp, "max": hp},
             "minecraft:collision_box": {"width": fit_w, "height": fit_h},
             "minecraft:scale": {"value": scale},
             "minecraft:movement": {"value": 0.58 if rideable else (0.24 if is_npc else (0.42 if is_giant else 0.28))},
             "minecraft:physics": {"has_gravity": not is_flying, "has_collision": True},
             "minecraft:knockback_resistance": {"value": 1.0 if is_giant else 0.9}
         }
+        # Rideable EVAs omit minecraft:health so ZERO vanilla horse hearts render on the HUD!
+        # Instead, EVA health (1000 HP), directional hit zones (-40 limb / -60 core), battle wear (variant 0..3),
+        # severed 3D limbs + black umbilical cord (mark_variant bitmask 0..31), and Berserk/Shutdown pose (skin_id 0..2)
+        # are managed cleanly via Script API + damage_sensor!
+        bp_component_groups = {}
+        bp_events = {}
+        if rideable:
+            comps["minecraft:damage_sensor"] = {
+                "triggers": [{"cause": "all", "deals_damage": False}]
+            }
+            comps["minecraft:variant"] = {"value": 0}
+            comps["minecraft:mark_variant"] = {"value": 1}
+            comps["minecraft:skin_id"] = {"value": 0}
+            for w_lvl in range(4):
+                bp_component_groups[f"wear_{w_lvl}"] = {"minecraft:variant": {"value": w_lvl}}
+                bp_events[f"{ns}:wear_{w_lvl}"] = {
+                    "remove": {"component_groups": [f"wear_{k}" for k in range(4) if k != w_lvl]},
+                    "add": {"component_groups": [f"wear_{w_lvl}"]}
+                }
+            for p_lvl in range(3):
+                bp_component_groups[f"pose_{p_lvl}"] = {"minecraft:skin_id": {"value": p_lvl}}
+                bp_events[f"{ns}:pose_{p_lvl}"] = {
+                    "remove": {"component_groups": [f"pose_{k}" for k in range(3) if k != p_lvl]},
+                    "add": {"component_groups": [f"pose_{p_lvl}"]}
+                }
+            for mask in range(32):
+                bp_component_groups[f"parts_{mask}"] = {"minecraft:mark_variant": {"value": mask}}
+                bp_events[f"{ns}:parts_{mask}"] = {
+                    "remove": {"component_groups": [f"parts_{k}" for k in range(32) if k != mask]},
+                    "add": {"component_groups": [f"parts_{mask}"]}
+                }
+        else:
+            comps["minecraft:health"] = {"value": hp, "max": hp}
         if is_giant or scale >= 2.0 or is_npc:
             comps["minecraft:persistent"] = {}
             comps["minecraft:follow_range"] = {"value": 128, "max": 128}
@@ -605,24 +637,37 @@ def main():
         if loot_table:
             comps["minecraft:loot"] = {"table": loot_table}
 
+        bp_entity_body = {
+            "description": {
+                "identifier": f"{ns}:{eid}",
+                "is_spawnable": True,
+                "is_summonable": True
+            },
+            "components": comps
+        }
+        if bp_component_groups:
+            bp_entity_body["component_groups"] = bp_component_groups
+            bp_entity_body["events"] = bp_events
+
         write_json(BP / "entities" / f"{eid}.json", {
             "format_version": "1.26.60",
-            "minecraft:entity": {
-                "description": {
-                    "identifier": f"{ns}:{eid}",
-                    "is_spawnable": True,
-                    "is_summonable": True
-                },
-                "components": comps
-            }
+            "minecraft:entity": bp_entity_body
         })
+
+        rp_textures = {"default": f"textures/entity/{tex}"}
+        rp_rc = ["controller.render.default"]
+        if rideable:
+            rp_textures["dmg1"] = f"textures/entity/{tex}_dmg1"
+            rp_textures["dmg2"] = f"textures/entity/{tex}_dmg2"
+            rp_textures["dmg3"] = f"textures/entity/{tex}_dmg3"
+            rp_rc = ["controller.render.ngtimpact.eva"]
 
         rp_desc = {
             "identifier": f"{ns}:{eid}",
             "materials": {"default": "entity_alphatest"},
-            "textures": {"default": f"textures/entity/{tex}"},
+            "textures": rp_textures,
             "geometry": {"default": geo},
-            "render_controllers": ["controller.render.default"]
+            "render_controllers": rp_rc
         }
         if anim_map:
             rp_desc["animations"] = anim_map
@@ -632,13 +677,48 @@ def main():
             "minecraft:client_entity": {"description": rp_desc}
         })
 
-    # EVAs (all 3 share identical base_stats, with full idle/walk/attack/berserk + 3D cable sway!)
+    # Dynamic EVA Render Controller: 4 battle-wear skins (query.variant 0..3) + 3D severable limbs & pure-black cord (query.mark_variant bitmask!)
+    write_json(RP / "render_controllers" / "eva.render_controllers.json", {
+        "format_version": "1.8.0",
+        "render_controllers": {
+            "controller.render.ngtimpact.eva": {
+                "arrays": {
+                    "textures": {
+                        "Array.skins": [
+                            "Texture.default",
+                            "Texture.dmg1",
+                            "Texture.dmg2",
+                            "Texture.dmg3"
+                        ]
+                    }
+                },
+                "geometry": "Geometry.default",
+                "materials": [{"*": "Material.default"}],
+                "textures": ["Array.skins[query.variant]"],
+                "part_visibility": [
+                    {"*": True},
+                    {"black_umbilical_cord": "math.mod(query.mark_variant, 2) == 1"},
+                    {"arm_l": "math.mod(math.floor(query.mark_variant / 2), 2) == 0"},
+                    {"forearm_l": "math.mod(math.floor(query.mark_variant / 2), 2) == 0"},
+                    {"arm_r": "math.mod(math.floor(query.mark_variant / 4), 2) == 0"},
+                    {"forearm_r": "math.mod(math.floor(query.mark_variant / 4), 2) == 0"},
+                    {"leg_l": "math.mod(math.floor(query.mark_variant / 8), 2) == 0"},
+                    {"shin_l": "math.mod(math.floor(query.mark_variant / 8), 2) == 0"},
+                    {"leg_r": "math.mod(math.floor(query.mark_variant / 16), 2) == 0"},
+                    {"shin_r": "math.mod(math.floor(query.mark_variant / 16), 2) == 0"}
+                ]
+            }
+        }
+    })
+
+    # EVAs (all 3 share identical 1000 HP base_stats, with zero-jitter idle/walk/attack/berserk/shutdown!)
     eva_hp = evas["base_stats"]["max_health"]
     eva_anim_map = {
         "idle": "animation.ngtimpact.eva.idle",
         "walk": "animation.ngtimpact.eva.walk",
         "attack": "animation.ngtimpact.eva.attack",
         "berserk": "animation.ngtimpact.eva.berserk",
+        "shutdown": "animation.ngtimpact.eva.shutdown",
         "ctrl": "controller.animation.ngtimpact.eva"
     }
     for u in evas["units"]:
@@ -833,7 +913,139 @@ def main():
         "sound_definitions": sound_defs
     })
 
-    # 9. Bedrock Localization (HUD uses native onScreenDisplay & camera.fade — no Cooperative-AddOn-incompatible ui/ overrides)
+    # 9. Bedrock Entry Plug 180°/360° Glass Visor HUD JSON UI + Localization
+    write_json(RP / "ui" / "eva_hud.json", {
+        "namespace": "eva_hud",
+        "eva_visor_root": {
+            "type": "panel",
+            "size": ["100%", "100%"],
+            "layer": 1,
+            "controls": [
+                {"visor_glass@eva_hud.visor_glass_image": {}},
+                {"target_crosshair@eva_hud.weapon_crosshair_image": {}},
+                {"top_left_vitals@eva_hud.top_left_vitals_panel": {}},
+                {"top_right_timer@eva_hud.top_right_timer_panel": {}},
+                {"detach_badge@eva_hud.detach_cord_hud_badge": {}}
+            ],
+            "bindings": [
+                {
+                    "binding_name": "#actionbar_text",
+                    "binding_name_override": "#eva_raw_text"
+                },
+                {
+                    "binding_type": "view",
+                    "source_property_name": "(not ((#eva_raw_text - '§e§v§a') = #eva_raw_text))",
+                    "target_property_name": "#visible"
+                }
+            ]
+        },
+        "visor_glass_image": {
+            "type": "image",
+            "texture": "textures/ui/eva_visor_frame",
+            "size": ["100%", "100%"],
+            "alpha": 0.78,
+            "layer": 1
+        },
+        "weapon_crosshair_image": {
+            "type": "image",
+            "texture": "textures/ui/eva_crosshair",
+            "size": [44, 44],
+            "anchor_from": "center",
+            "anchor_to": "center",
+            "alpha": 0.88,
+            "layer": 2
+        },
+        "top_left_vitals_panel": {
+            "type": "image",
+            "texture": "textures/ui/eva_hud_panel_bg",
+            "size": [150, 56],
+            "offset": [10, 10],
+            "anchor_from": "top_left",
+            "anchor_to": "top_left",
+            "alpha": 0.88,
+            "layer": 3,
+            "controls": [
+                {
+                    "vitals_label": {
+                        "type": "label",
+                        "size": ["100% - 8px", "100% - 6px"],
+                        "offset": [4, 3],
+                        "anchor_from": "top_left",
+                        "anchor_to": "top_left",
+                        "font_scale_factor": 0.72,
+                        "shadow": True,
+                        "color": [0.85, 0.96, 1.0],
+                        "text": "§bENTRY PLUG 360° VISOR\n§a█ §fVERTICAL EVA HP (1000)\n§7CORE: §c-60 §8| §7LIMB: §e-40"
+                    }
+                }
+            ]
+        },
+        "top_right_timer_panel": {
+            "type": "image",
+            "texture": "textures/ui/eva_hud_panel_bg",
+            "size": [140, 38],
+            "offset": [-10, 10],
+            "anchor_from": "top_right",
+            "anchor_to": "top_right",
+            "alpha": 0.88,
+            "layer": 3,
+            "controls": [
+                {
+                    "timer_label": {
+                        "type": "label",
+                        "size": ["100% - 8px", "100% - 6px"],
+                        "offset": [4, 4],
+                        "anchor_from": "top_left",
+                        "anchor_to": "top_left",
+                        "font_scale_factor": 0.72,
+                        "shadow": True,
+                        "color": [1.0, 0.72, 0.22],
+                        "text": "§6BATTERY TIMER §f05:00 MAX\n§7GROUND CORD RECONNECT"
+                    }
+                }
+            ]
+        },
+        "detach_cord_hud_badge": {
+            "type": "image",
+            "texture": "textures/ui/eva_hud_panel_bg",
+            "size": [148, 24],
+            "offset": [-10, -44],
+            "anchor_from": "bottom_right",
+            "anchor_to": "bottom_right",
+            "alpha": 0.90,
+            "layer": 3,
+            "controls": [
+                {
+                    "detach_label": {
+                        "type": "label",
+                        "size": ["100% - 6px", "100% - 4px"],
+                        "offset": [3, 4],
+                        "anchor_from": "top_left",
+                        "anchor_to": "top_left",
+                        "font_scale_factor": 0.72,
+                        "shadow": True,
+                        "color": [1.0, 0.45, 0.25],
+                        "text": "§c[⚡ DETACH UMBILICAL CORD]"
+                    }
+                }
+            ]
+        }
+    })
+    write_json(RP / "ui" / "hud_screen.json", {
+        "namespace": "hud",
+        "root_panel": {
+            "modifications": [
+                {
+                    "array_name": "controls",
+                    "operation": "insert_front",
+                    "value": {
+                        "ngtimpact_eva_visor@eva_hud.eva_visor_root": {}
+                    }
+                }
+            ]
+        }
+    })
+
     (RP / "texts").mkdir(parents=True, exist_ok=True)
     (RP / "texts" / "languages.json").write_text(json.dumps(["en_US"], indent=2), encoding="utf-8")
     (RP / "texts" / "en_US.lang").write_text("\n".join(lang_lines) + "\n", encoding="utf-8")

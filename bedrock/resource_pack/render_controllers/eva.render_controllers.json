@@ -1,0 +1,58 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.ngtimpact.eva": {
+      "arrays": {
+        "textures": {
+          "Array.skins": [
+            "Texture.default",
+            "Texture.dmg1",
+            "Texture.dmg2",
+            "Texture.dmg3"
+          ]
+        }
+      },
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.skins[query.variant]"
+      ],
+      "part_visibility": [
+        {
+          "*": true
+        },
+        {
+          "black_umbilical_cord": "math.mod(query.mark_variant, 2) == 1"
+        },
+        {
+          "arm_l": "math.mod(math.floor(query.mark_variant / 2), 2) == 0"
+        },
+        {
+          "forearm_l": "math.mod(math.floor(query.mark_variant / 2), 2) == 0"
+        },
+        {
+          "arm_r": "math.mod(math.floor(query.mark_variant / 4), 2) == 0"
+        },
+        {
+          "forearm_r": "math.mod(math.floor(query.mark_variant / 4), 2) == 0"
+        },
+        {
+          "leg_l": "math.mod(math.floor(query.mark_variant / 8), 2) == 0"
+        },
+        {
+          "shin_l": "math.mod(math.floor(query.mark_variant / 8), 2) == 0"
+        },
+        {
+          "leg_r": "math.mod(math.floor(query.mark_variant / 16), 2) == 0"
+        },
+        {
+          "shin_r": "math.mod(math.floor(query.mark_variant / 16), 2) == 0"
+        }
+      ]
+    }
+  }
+}

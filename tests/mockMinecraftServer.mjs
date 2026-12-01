@@ -32,6 +32,8 @@ export class MockDimension {
       typeId,
       location: { ...(loc || { x: 0, y: 70, z: 0 }) },
       removed: false,
+      triggeredEvents: [],
+      triggerEvent: (ev) => { e.triggeredEvents.push(ev); },
       teleport: (newLoc) => { e.location = { ...newLoc }; },
       remove: () => {
         e.removed = true;
@@ -77,12 +79,15 @@ export class MockPlayer {
       setTitle: (title, opts) => this.titles.push({ title, opts })
     };
     this.cameraPreset = null;
+    this.viewDirection = { x: 0, y: 0, z: 1 };
     this.camera = {
       fade: (cfg) => fadesTriggered.push({ playerId: this.id, cfg }),
       setCamera: (preset) => { this.cameraPreset = preset; },
       clear: () => { this.cameraPreset = null; }
     };
   }
+  getViewDirection() { return this.viewDirection; }
+  teleport(newLoc) { this.location = { ...newLoc }; }
   getDynamicProperty(k) { return this.props.get(k); }
   setDynamicProperty(k, v) { this.props.set(k, v); }
   sendMessage(msg) { messagesSent.push({ playerId: this.id, msg }); }

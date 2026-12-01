@@ -394,8 +394,8 @@ export const SPEC = {
       },
       {
         "id": "umbilical_cable_segment",
-        "name": "Umbilical Cable Segment",
-        "color": "#384654",
+        "name": "Black Umbilical Cable Segment",
+        "color": "#0A0A0F",
         "stack_size": 64,
         "recipe": {
           "bakelite_plate": 2,
@@ -403,6 +403,30 @@ export const SPEC = {
           "nervsteel_ingot": 1
         },
         "output_count": 10
+      },
+      {
+        "id": "eva_replacement_arm",
+        "name": "3D EVA Replacement Arm",
+        "color": "#4D2488",
+        "stack_size": 4,
+        "recipe": {
+          "eva_armor_segment": 2,
+          "soul_matrix": 1,
+          "nervsteel_ingot": 2
+        },
+        "output_count": 1
+      },
+      {
+        "id": "eva_replacement_leg",
+        "name": "3D EVA Replacement Leg",
+        "color": "#4D2488",
+        "stack_size": 4,
+        "recipe": {
+          "eva_armor_segment": 2,
+          "soul_matrix": 1,
+          "nervsteel_ingot": 2
+        },
+        "output_count": 1
       },
       {
         "id": "plugsuit_standard",
@@ -756,7 +780,9 @@ export const SPEC = {
       ]
     },
     "base_stats": {
-      "max_health": 400,
+      "max_health": 1000,
+      "core_hit_damage": 60,
+      "limb_hit_damage": 40,
       "base_armor": 20,
       "base_speed": 0.58,
       "jump_height": 4.5,
