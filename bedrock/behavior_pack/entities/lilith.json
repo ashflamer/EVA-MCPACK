@@ -54,7 +54,8 @@
       "minecraft:interact": {
         "interactions": [
           {
-            "interact_text": "Collect Lilith Sample"
+            "interact_text": "Extract Lilith Sample (Use Glass Vial)",
+            "swing": true
           }
         ]
       }

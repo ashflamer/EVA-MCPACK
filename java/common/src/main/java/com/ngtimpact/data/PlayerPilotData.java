@@ -54,6 +54,11 @@ public final class PlayerPilotData {
     public boolean lclPassedThreshold = false;
     public long lclStartTick = 0L;
 
+    public int dummySessionsCompleted = 0;
+    public boolean volcanoProgSuitEquipped = false;
+    public boolean inRedLclRealm = false;
+    public String personalEnding = null; // Independent per-pilot ending (never altered by other players!)
+
     public PlayerPilotData() {}
 
     public PlayerPilotData(UUID id, String name) {

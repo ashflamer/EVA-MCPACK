@@ -118,6 +118,31 @@ public final class WorldStateData {
     public boolean lilithCustomRouteUnlocked = false;
 
     public boolean spearSacrificeComplete = false;
+
+    // Complete Survival Campaign Schedule, Far-Away Tokyo-2, Volcano 1-EVA Mission,
+    // 3-S2-MP-EVA Finale & Universal Final Title Card state
+    public int antarcticaX = 0;
+    public int antarcticaZ = 0;
+    public int tokyo2X = 2400;
+    public int tokyo2Z = 2400;
+    public boolean campaignScheduleActive = false;
+    public String nextScheduledAngelId = null;
+    public long nextScheduledAngelDueTick = 0L;
+    public String volcanoEvaId = null;
+    public boolean firearmsUnlocked = false;
+    public boolean final20DayPrepActive = false;
+
+    public int mpEvaFinaleStage = 0;
+    public long mpEvaFinaleStartedTick = 0L;
+    public long eva01DelayTicks = 6000L; // 5 minutes
+    public boolean eva02Impaled = false;
+    public boolean eva00Overloaded = false;
+    public boolean eva01Launched = false;
+    public int eva01LiftBlocks = 0;
+    public int mpEvasSpawned = 0;
+
+    public boolean campaignCompleted = false;
+    public String finalTitleCardKey = null;
     public String angel9Choice = null;
     public int mpEvaFinalePhase = 0;
 

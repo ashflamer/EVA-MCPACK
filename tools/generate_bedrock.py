@@ -631,7 +631,16 @@ def main():
             comps["minecraft:nameable"] = {"always_show": True, "allow_name_tag_renaming": False}
             comps["minecraft:interact"] = {
                 "interactions": [{
-                    "interact_text": "Extract Adam Sample & Trigger Second Impact" if eid == "adam_egg" else "Collect Lilith Sample"
+                    "interact_text": "Extract Adam Sample (Use Vial)" if eid == "adam_egg" else "Extract Lilith Sample (Use Glass Vial)",
+                    "swing": True
+                }]
+            }
+        if eid == "training_drone":
+            comps["minecraft:nameable"] = {"always_show": True, "allow_name_tag_renaming": False}
+            comps["minecraft:interact"] = {
+                "interactions": [{
+                    "interact_text": "Train Dummy System (+10% Sync)",
+                    "swing": True
                 }]
             }
         if loot_table:
@@ -842,6 +851,7 @@ def main():
         "second_impact_fog": {"color": "#7A1E24", "start": 32.0, "end": 180.0},
         "geofront_fog": {"color": "#133A2A", "start": 48.0, "end": 220.0},
         "lcl_void_black_fog": {"color": "#000000", "start": 0.5, "end": 4.0},
+        "lcl_red_liquid_fog": {"color": "#8B0A16", "start": 0.4, "end": 4.5},
         "eva_tactical_clear_fog": {"color": "#9BB8D6", "start": 180.0, "end": 320.0, "weather": True}
     }
     for fid, fcfg in fogs.items():

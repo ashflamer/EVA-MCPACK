@@ -21,6 +21,7 @@ import {
 } from "./stateManager.js";
 import { broadcastRadioTransmission, playSpatialAngelCue, playBgmForAll, broadcastSound } from "./audioSystem.js";
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
+import { scheduleNextCampaignAngel } from "./storySystem.js";
 import {
   enqueueCityDestruction,
   findGroundY,
@@ -777,6 +778,8 @@ export function completeAngelVictory(player, dimension, currentTick = 0) {
   saveWorldState(ws);
   appendCampaignEvent("victory", `${spec.name} neutralized (${ws.angelsDefeated.length}/10 complete)`, currentTick);
   ritsukoPostBattleAnalysis("victory", spec.id, currentTick);
+  // Advance exact Survival Campaign Minecraft-Day Schedule (10-13d Shamshel, 10d Ramiel, 5d Volcano -> Firearms, 10d gaps, 20d Final Prep!)
+  const nextSchedule = scheduleNextCampaignAngel(spec.id, currentTick);
   const defeatedId = spec.id;
   activeEncounter = null;
   syncEncounterToWorldState();

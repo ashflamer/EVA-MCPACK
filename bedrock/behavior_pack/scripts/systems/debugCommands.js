@@ -17,8 +17,8 @@ import {
 import { triggerCutscene } from "./cutsceneSystem.js";
 import { spawnAngelEncounter, neutralizeAngelAtField, damageActiveAngel, applyAngel9Choice } from "./angelSystem.js";
 import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice, openStoryCampaignDialog, getCurrentStoryMission } from "./storySystem.js";
-import { beginInstrumentalitySequence, resolveEnding, openInWorldClassifiedArchive } from "./lclRealmSystem.js";
-import { boardEva, boardNearestEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery, openEvaManufacturingMenu, toggleEvaCameraMode } from "./evaSystem.js";
+import { beginInstrumentalitySequence, resolveEnding, openInWorldClassifiedArchive, startSeeleMpEvaFinale, presentFinalTitleCardAndFinishCampaign } from "./lclRealmSystem.js";
+import { boardEva, boardNearestEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery, openEvaManufacturingMenu, toggleEvaCameraMode, trainWithDummySystem, deployVolcanoMissionEva } from "./evaSystem.js";
 import { buildNervHqAndTokyo2, findGroundY, flattenLocalBattleArena } from "./worldBuilder.js";
 import { computeCombatReadiness, ritsukoPreBattleBriefing } from "./tacticalAdvisor.js";
 import { SPEC } from "../data/specData.js";
@@ -351,6 +351,29 @@ export function handleDebugCommand(player, rawMessage, currentTick = 0) {
     case "trigger-cutscene": {
       const csId = (args[1] || "CS-01").toUpperCase();
       triggerCutscene(csId);
+      return true;
+    }
+
+    case "dummy-train": {
+      trainWithDummySystem(player, currentTick);
+      return true;
+    }
+
+    case "volcano-deploy": {
+      const evaArg = args[1] || null;
+      const res = deployVolcanoMissionEva(player, evaArg, currentTick);
+      if (!res.ok && res.message) player.sendMessage(res.message);
+      return true;
+    }
+
+    case "start-finale": {
+      startSeeleMpEvaFinale(player.dimension, currentTick);
+      return true;
+    }
+
+    case "final-card": {
+      const cardKey = args[1] || "yui_farewell";
+      presentFinalTitleCardAndFinishCampaign(cardKey, currentTick);
       return true;
     }
 

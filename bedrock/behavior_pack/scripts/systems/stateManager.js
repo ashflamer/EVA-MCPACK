@@ -126,6 +126,37 @@ export function defaultWorldState() {
       directionCounts: { N: 0, S: 0, E: 0, W: 0 },
       weaponCounts: {}
     },
+    antarcticaOrigin: null,
+    tokyo2Origin: null,
+    centralDogmaOrigin: null,
+    secretTerminalDogmaOrigin: null,
+    campaignSchedule: {
+      active: false,
+      stageIndex: 0,
+      nextAngelId: null,
+      nextAngelDueTick: 0,
+      daysRemaining: 0,
+      volcanoRadarAnnounced: false,
+      volcanoMissionActive: false,
+      volcanoEvaId: null,
+      firearmsUnlocked: false,
+      final20DayPrepActive: false,
+      final20DayDueTick: 0
+    },
+    mpEvaFinale: {
+      stage: 0,
+      startedTick: 0,
+      eva01DelayTicks: 6000,
+      eva01DelayRemainingSec: 300,
+      eva01Launched: false,
+      eva02Impaled: false,
+      eva00Overloaded: false,
+      eva01LiftProgress: 0,
+      mpEvasSpawned: 0,
+      blackoutRemainingTicks: 0
+    },
+    campaignCompleted: false,
+    finalTitleCardKey: null,
     config: {
       reduceFlashes: false,
       reduceScreenShake: false,
@@ -160,6 +191,11 @@ export function defaultPilotState(playerName) {
     hospitalCooldownUntilTick: 0,
     lclPulseScore: 0,
     lclLastSessionTick: 0,
+    dummySessionsCompleted: 0,
+    lastDummyTrainTick: -999,
+    volcanoProgSuitEquipped: false,
+    inRedLclRealm: false,
+    personalEnding: null,
     pilotingEvaId: null,
     bondedEvaId: null, // EVA this player crafted or ran their 1st mission in (+Sync & performance affinity!)
     equippedWeapon: "progressive_knife",
@@ -200,6 +236,8 @@ function mergeWorldState(rawObj) {
   const merged = { ...def, ...(rawObj || {}) };
   merged.recovery = { ...def.recovery, ...(rawObj?.recovery || {}) };
   merged.config = { ...def.config, ...(rawObj?.config || {}) };
+  merged.campaignSchedule = { ...def.campaignSchedule, ...(rawObj?.campaignSchedule || {}) };
+  merged.mpEvaFinale = { ...def.mpEvaFinale, ...(rawObj?.mpEvaFinale || {}) };
   merged.structuresBuilt = { ...def.structuresBuilt, ...(rawObj?.structuresBuilt || {}) };
   merged.evaAssemblyJobs = { ...(rawObj?.evaAssemblyJobs || {}) };
   merged.behavioralFlags = { ...def.behavioralFlags, ...(rawObj?.behavioralFlags || {}) };

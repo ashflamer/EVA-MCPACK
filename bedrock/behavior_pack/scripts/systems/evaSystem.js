@@ -15,7 +15,8 @@ import {
   saveEvaCondition,
   appendCampaignEvent,
   adjustSyncRate,
-  tryAddTrauma
+  tryAddTrauma,
+  TICKS_PER_CAMPAIGN_DAY
 } from "./stateManager.js";
 import { playSoundSafe, playReactiveEvaHum, broadcastRadioTransmission } from "./audioSystem.js";
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
@@ -1604,11 +1605,104 @@ export function tickEvaAssemblyJobsSecond(dimension, currentTick = 0) {
         `${job.designation} assembly COMPLETE! Giant 49-block unit standing live in the bay — board via the EVA or NERV Operations Manual!`,
         "§a"
       );
+
+      // Survival Campaign Rule: Finishing EVA-00 starts the 10-Minecraft-Day countdown to Angel 1 (Sachiel)!
+      if (evaId === "eva_unit_00" && !(ws.angelsDefeated || []).includes("sachiel") && !ws.campaignSchedule.active) {
+        const delayTicks = 10 * TICKS_PER_CAMPAIGN_DAY;
+        ws.campaignSchedule.active = true;
+        ws.campaignSchedule.stageIndex = 0;
+        ws.campaignSchedule.nextAngelId = "sachiel";
+        ws.campaignSchedule.nextAngelDueTick = currentTick + delayTicks;
+        ws.campaignSchedule.daysRemaining = 10;
+        broadcastRadioTransmission(
+          "maya",
+          "Maya Ibuki",
+          "§c[MAGI RADAR ALERT] EVA-00 activation detected! Pattern Blue projected in §e10 Minecraft Days§c — Angel 1 (Sachiel) inbound! Gather supplies and train on the Dummy System!",
+          "§c"
+        );
+      }
     }
   }
   ws.evaAssemblyJobs = jobs;
   saveWorldState(ws);
   return completed;
+}
+
+/**
+ * Dummy System Training Session — increases pilot Sync Rate by +10% per session (between Angel fights).
+ */
+export function trainWithDummySystem(player, currentTick = 0) {
+  const ps = getPilotState(player);
+  if ((currentTick - (ps.lastDummyTrainTick ?? -999)) < 20) {
+    return { ok: false, reason: "cooldown", syncRate: ps.syncRate };
+  }
+  const before = ps.syncRate ?? 45;
+  const after = Math.min(100, before + 10);
+  ps.syncRate = after;
+  ps.peakSyncRate = Math.max(ps.peakSyncRate ?? 45, after);
+  ps.dummySessionsCompleted = (ps.dummySessionsCompleted || 0) + 1;
+  ps.lastDummyTrainTick = currentTick;
+  savePilotState(player, ps);
+
+  try {
+    player.playSound("note.pling", { volume: 0.9, pitch: 1.35 });
+    player.sendMessage(
+      `§b[DUMMY SYSTEM TRAINING] §aSync Rate increased: §f${before}% -> §e${after}% §7(+10% | Sessions: ${ps.dummySessionsCompleted})`
+    );
+  } catch {}
+  return { ok: true, before, after, delta: after - before, sessions: ps.dummySessionsCompleted };
+}
+
+/**
+ * Strict 1-EVA Volcano Mission Entry — equips the Volcano Thermal Prog Suit on ONLY 1 EVA (EVA-01 or EVA-02).
+ */
+export function deployVolcanoMissionEva(player, evaId = null, currentTick = 0) {
+  const ws = getWorldState();
+  const ps = getPilotState(player);
+  const chosenEva = evaId || ps.pilotingEvaId || (ws.evaAssembled.eva_unit_01 ? "eva_unit_01" : (ws.evaAssembled.eva_unit_02 ? "eva_unit_02" : null));
+
+  if (!chosenEva || (chosenEva !== "eva_unit_01" && chosenEva !== "eva_unit_02")) {
+    return {
+      ok: false,
+      reason: "eva_01_or_02_required",
+      message: "§cOnly EVA-01 or EVA-02 (once built) can equip the Volcano Thermal Prog Suit for the Volcano mission!"
+    };
+  }
+  if (ws.campaignSchedule.volcanoEvaId && ws.campaignSchedule.volcanoEvaId !== chosenEva) {
+    return {
+      ok: false,
+      reason: "volcano_single_eva_limit",
+      assignedEva: ws.campaignSchedule.volcanoEvaId,
+      message: `§c[VOLCANO SAFETY LOCK] Only 1 EVA can enter the Volcano! ${ws.campaignSchedule.volcanoEvaId.toUpperCase()} is already deployed inside with the Prog Suit.`
+    };
+  }
+
+  ws.campaignSchedule.volcanoMissionActive = true;
+  ws.campaignSchedule.volcanoEvaId = chosenEva;
+  ps.volcanoProgSuitEquipped = true;
+  saveWorldState(ws);
+  savePilotState(player, ps);
+
+  try {
+    player.addEffect("fire_resistance", 24000, { amplifier: 1, showParticles: false });
+    player.onScreenDisplay?.setTitle("§6VOLCANO PROG SUIT ACTIVE", {
+      subtitle: `§e${chosenEva.toUpperCase()} — Descending into Mt. Hakone Caldera (1-EVA Thermal Spec)`,
+      fadeInDuration: 10,
+      stayDuration: 60,
+      fadeOutDuration: 20
+    });
+    if (ws.volcanoOrigin) {
+      player.teleport({ x: ws.volcanoOrigin.x, y: ws.volcanoOrigin.y + 2, z: ws.volcanoOrigin.z });
+    }
+  } catch {}
+
+  broadcastRadioTransmission(
+    "ritsuko",
+    "Ritsuko Akagi",
+    `${chosenEva.toUpperCase()} sealed inside D-Type Volcano Prog Suit! Only 1 EVA can operate at this depth — neutralize the whale-like Angel inside the magma chamber to unlock NERV's Positron & Pallet Rifles!`,
+    "§6"
+  );
+  return { ok: true, evaId: chosenEva, progSuitEquipped: true };
 }
 
 /**
