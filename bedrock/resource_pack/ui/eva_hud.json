@@ -1,5 +1,1215 @@
 {
   "namespace": "eva_hud",
+  "visor_glass_image": {
+    "type": "image",
+    "texture": "textures/ui/eva_visor_frame",
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "alpha": 0.72,
+    "layer": 1
+  },
+  "weapon_crosshair_image": {
+    "type": "image",
+    "texture": "textures/ui/eva_crosshair",
+    "size": [
+      44,
+      44
+    ],
+    "anchor_from": "center",
+    "anchor_to": "center",
+    "alpha": 0.9,
+    "layer": 2
+  },
+  "unit_badge_00": {
+    "type": "image",
+    "texture": "textures/ui/eva_unit_00",
+    "size": [
+      24,
+      24
+    ],
+    "offset": [
+      6,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 4,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a71\u00a70') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "unit_badge_01": {
+    "type": "image",
+    "texture": "textures/ui/eva_unit_01",
+    "size": [
+      24,
+      24
+    ],
+    "offset": [
+      6,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 4,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a71\u00a71') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "unit_badge_02": {
+    "type": "image",
+    "texture": "textures/ui/eva_unit_02",
+    "size": [
+      24,
+      24
+    ],
+    "offset": [
+      6,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 4,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a71\u00a72') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "unit_badge_berserk": {
+    "type": "image",
+    "texture": "textures/ui/eva_unit_berserk",
+    "size": [
+      24,
+      24
+    ],
+    "offset": [
+      6,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 4,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a71\u00a7c') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_0": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_0",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a70') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_1": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_1",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a71') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_2": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_2",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a72') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_3": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_3",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a73') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_4": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_4",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a74') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_5": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_5",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a75') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_6": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_6",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a76') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_7": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_7",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a77') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_8": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_8",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a78') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_9": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_9",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a79') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "hp_bar_10": {
+    "type": "image",
+    "texture": "textures/ui/eva_hp_bar_10",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      32,
+      6
+    ],
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a7a') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_tether": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_tether",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a7f') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_shutdown": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_shutdown",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a7e') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_berserk": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_berserk",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a7c') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_0": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_0",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a70') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_1": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_1",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a71') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_2": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_2",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a72') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_3": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_3",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a73') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_4": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_4",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a74') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_5": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_5",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a75') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_6": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_6",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a76') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_7": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_7",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a77') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_8": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_8",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a78') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_9": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_9",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a79') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "pwr_bar_10": {
+    "type": "image",
+    "texture": "textures/ui/eva_pwr_10",
+    "size": [
+      108,
+      24
+    ],
+    "offset": [
+      -6,
+      6
+    ],
+    "anchor_from": "top_right",
+    "anchor_to": "top_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a7a') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_0": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_0",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a70') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_1": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_1",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a71') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_2": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_2",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a72') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_3": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_3",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a73') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_4": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_4",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a74') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_5": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_5",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a75') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_6": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_6",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a76') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_7": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_7",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a77') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_8": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_8",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a78') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_9": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_9",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a79') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "boss_bar_10": {
+    "type": "image",
+    "texture": "textures/ui/eva_boss_10",
+    "size": [
+      130,
+      20
+    ],
+    "offset": [
+      0,
+      7
+    ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a7a') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "cord_badge_tether": {
+    "type": "image",
+    "texture": "textures/ui/eva_cord_tether",
+    "size": [
+      88,
+      17
+    ],
+    "offset": [
+      -6,
+      -40
+    ],
+    "anchor_from": "bottom_right",
+    "anchor_to": "bottom_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a75\u00a7a') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "cord_badge_batt": {
+    "type": "image",
+    "texture": "textures/ui/eva_cord_batt",
+    "size": [
+      88,
+      17
+    ],
+    "offset": [
+      -6,
+      -40
+    ],
+    "anchor_from": "bottom_right",
+    "anchor_to": "bottom_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a75\u00a7e') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "cord_badge_limb": {
+    "type": "image",
+    "texture": "textures/ui/eva_cord_limb",
+    "size": [
+      88,
+      17
+    ],
+    "offset": [
+      -6,
+      -40
+    ],
+    "anchor_from": "bottom_right",
+    "anchor_to": "bottom_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a75\u00a7c') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "cord_badge_dead": {
+    "type": "image",
+    "texture": "textures/ui/eva_cord_dead",
+    "size": [
+      88,
+      17
+    ],
+    "offset": [
+      -6,
+      -40
+    ],
+    "anchor_from": "bottom_right",
+    "anchor_to": "bottom_right",
+    "alpha": 0.94,
+    "layer": 3,
+    "bindings": [
+      {
+        "binding_name": "#actionbar_text",
+        "binding_name_override": "#eva_raw_text"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#eva_raw_text - '\u00a75\u00a74') = #eva_raw_text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
   "eva_visor_root": {
     "type": "panel",
     "size": [
@@ -15,13 +1225,136 @@
         "target_crosshair@eva_hud.weapon_crosshair_image": {}
       },
       {
-        "top_left_vitals@eva_hud.top_left_vitals_panel": {}
+        "unit_badge_00@eva_hud.unit_badge_00": {}
       },
       {
-        "top_right_timer@eva_hud.top_right_timer_panel": {}
+        "unit_badge_01@eva_hud.unit_badge_01": {}
       },
       {
-        "detach_badge@eva_hud.detach_cord_hud_badge": {}
+        "unit_badge_02@eva_hud.unit_badge_02": {}
+      },
+      {
+        "unit_badge_berserk@eva_hud.unit_badge_berserk": {}
+      },
+      {
+        "hp_bar_0@eva_hud.hp_bar_0": {}
+      },
+      {
+        "hp_bar_1@eva_hud.hp_bar_1": {}
+      },
+      {
+        "hp_bar_2@eva_hud.hp_bar_2": {}
+      },
+      {
+        "hp_bar_3@eva_hud.hp_bar_3": {}
+      },
+      {
+        "hp_bar_4@eva_hud.hp_bar_4": {}
+      },
+      {
+        "hp_bar_5@eva_hud.hp_bar_5": {}
+      },
+      {
+        "hp_bar_6@eva_hud.hp_bar_6": {}
+      },
+      {
+        "hp_bar_7@eva_hud.hp_bar_7": {}
+      },
+      {
+        "hp_bar_8@eva_hud.hp_bar_8": {}
+      },
+      {
+        "hp_bar_9@eva_hud.hp_bar_9": {}
+      },
+      {
+        "hp_bar_10@eva_hud.hp_bar_10": {}
+      },
+      {
+        "pwr_bar_tether@eva_hud.pwr_bar_tether": {}
+      },
+      {
+        "pwr_bar_shutdown@eva_hud.pwr_bar_shutdown": {}
+      },
+      {
+        "pwr_bar_berserk@eva_hud.pwr_bar_berserk": {}
+      },
+      {
+        "pwr_bar_0@eva_hud.pwr_bar_0": {}
+      },
+      {
+        "pwr_bar_1@eva_hud.pwr_bar_1": {}
+      },
+      {
+        "pwr_bar_2@eva_hud.pwr_bar_2": {}
+      },
+      {
+        "pwr_bar_3@eva_hud.pwr_bar_3": {}
+      },
+      {
+        "pwr_bar_4@eva_hud.pwr_bar_4": {}
+      },
+      {
+        "pwr_bar_5@eva_hud.pwr_bar_5": {}
+      },
+      {
+        "pwr_bar_6@eva_hud.pwr_bar_6": {}
+      },
+      {
+        "pwr_bar_7@eva_hud.pwr_bar_7": {}
+      },
+      {
+        "pwr_bar_8@eva_hud.pwr_bar_8": {}
+      },
+      {
+        "pwr_bar_9@eva_hud.pwr_bar_9": {}
+      },
+      {
+        "pwr_bar_10@eva_hud.pwr_bar_10": {}
+      },
+      {
+        "boss_bar_0@eva_hud.boss_bar_0": {}
+      },
+      {
+        "boss_bar_1@eva_hud.boss_bar_1": {}
+      },
+      {
+        "boss_bar_2@eva_hud.boss_bar_2": {}
+      },
+      {
+        "boss_bar_3@eva_hud.boss_bar_3": {}
+      },
+      {
+        "boss_bar_4@eva_hud.boss_bar_4": {}
+      },
+      {
+        "boss_bar_5@eva_hud.boss_bar_5": {}
+      },
+      {
+        "boss_bar_6@eva_hud.boss_bar_6": {}
+      },
+      {
+        "boss_bar_7@eva_hud.boss_bar_7": {}
+      },
+      {
+        "boss_bar_8@eva_hud.boss_bar_8": {}
+      },
+      {
+        "boss_bar_9@eva_hud.boss_bar_9": {}
+      },
+      {
+        "boss_bar_10@eva_hud.boss_bar_10": {}
+      },
+      {
+        "cord_badge_tether@eva_hud.cord_badge_tether": {}
+      },
+      {
+        "cord_badge_batt@eva_hud.cord_badge_batt": {}
+      },
+      {
+        "cord_badge_limb@eva_hud.cord_badge_limb": {}
+      },
+      {
+        "cord_badge_dead@eva_hud.cord_badge_dead": {}
       }
     ],
     "bindings": [
@@ -33,151 +1366,6 @@
         "binding_type": "view",
         "source_property_name": "(not ((#eva_raw_text - '\u00a7e\u00a7v\u00a7a') = #eva_raw_text))",
         "target_property_name": "#visible"
-      }
-    ]
-  },
-  "visor_glass_image": {
-    "type": "image",
-    "texture": "textures/ui/eva_visor_frame",
-    "size": [
-      "100%",
-      "100%"
-    ],
-    "alpha": 0.78,
-    "layer": 1
-  },
-  "weapon_crosshair_image": {
-    "type": "image",
-    "texture": "textures/ui/eva_crosshair",
-    "size": [
-      44,
-      44
-    ],
-    "anchor_from": "center",
-    "anchor_to": "center",
-    "alpha": 0.88,
-    "layer": 2
-  },
-  "top_left_vitals_panel": {
-    "type": "image",
-    "texture": "textures/ui/eva_hud_panel_bg",
-    "size": [
-      150,
-      56
-    ],
-    "offset": [
-      10,
-      10
-    ],
-    "anchor_from": "top_left",
-    "anchor_to": "top_left",
-    "alpha": 0.88,
-    "layer": 3,
-    "controls": [
-      {
-        "vitals_label": {
-          "type": "label",
-          "size": [
-            "100% - 8px",
-            "100% - 6px"
-          ],
-          "offset": [
-            4,
-            3
-          ],
-          "anchor_from": "top_left",
-          "anchor_to": "top_left",
-          "font_scale_factor": 0.72,
-          "shadow": true,
-          "color": [
-            0.85,
-            0.96,
-            1.0
-          ],
-          "text": "\u00a7bENTRY PLUG 360\u00b0 VISOR\n\u00a7a\u2588 \u00a7fVERTICAL EVA HP (1000)\n\u00a77CORE: \u00a7c-60 \u00a78| \u00a77LIMB: \u00a7e-40"
-        }
-      }
-    ]
-  },
-  "top_right_timer_panel": {
-    "type": "image",
-    "texture": "textures/ui/eva_hud_panel_bg",
-    "size": [
-      140,
-      38
-    ],
-    "offset": [
-      -10,
-      10
-    ],
-    "anchor_from": "top_right",
-    "anchor_to": "top_right",
-    "alpha": 0.88,
-    "layer": 3,
-    "controls": [
-      {
-        "timer_label": {
-          "type": "label",
-          "size": [
-            "100% - 8px",
-            "100% - 6px"
-          ],
-          "offset": [
-            4,
-            4
-          ],
-          "anchor_from": "top_left",
-          "anchor_to": "top_left",
-          "font_scale_factor": 0.72,
-          "shadow": true,
-          "color": [
-            1.0,
-            0.72,
-            0.22
-          ],
-          "text": "\u00a76BATTERY TIMER \u00a7f05:00 MAX\n\u00a77GROUND CORD RECONNECT"
-        }
-      }
-    ]
-  },
-  "detach_cord_hud_badge": {
-    "type": "image",
-    "texture": "textures/ui/eva_hud_panel_bg",
-    "size": [
-      148,
-      24
-    ],
-    "offset": [
-      -10,
-      -44
-    ],
-    "anchor_from": "bottom_right",
-    "anchor_to": "bottom_right",
-    "alpha": 0.9,
-    "layer": 3,
-    "controls": [
-      {
-        "detach_label": {
-          "type": "label",
-          "size": [
-            "100% - 6px",
-            "100% - 4px"
-          ],
-          "offset": [
-            3,
-            4
-          ],
-          "anchor_from": "top_left",
-          "anchor_to": "top_left",
-          "font_scale_factor": 0.72,
-          "shadow": true,
-          "color": [
-            1.0,
-            0.45,
-            0.25
-          ],
-          "text": "\u00a7c[\u26a1 DETACH UMBILICAL CORD]"
-        }
       }
     ]
   }
