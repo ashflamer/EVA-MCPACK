@@ -10,22 +10,21 @@
       "minecraft:type_family": {
         "family": [
           "nerv_drone",
-          "training",
-          "flying"
+          "training"
         ]
       },
       "minecraft:collision_box": {
-        "width": 1.25,
-        "height": 0.62
+        "width": 1.4,
+        "height": 0.72
       },
       "minecraft:scale": {
-        "value": 1.5
+        "value": 1.8
       },
       "minecraft:movement": {
         "value": 0.28
       },
       "minecraft:physics": {
-        "has_gravity": false,
+        "has_gravity": true,
         "has_collision": true
       },
       "minecraft:knockback_resistance": {
@@ -35,17 +34,11 @@
         "value": 120,
         "max": 120
       },
-      "minecraft:can_fly": {},
-      "minecraft:flying_speed": {
-        "value": 0.45
-      },
-      "minecraft:movement.fly": {},
-      "minecraft:navigation.fly": {
+      "minecraft:movement.basic": {},
+      "minecraft:jump.static": {},
+      "minecraft:navigation.walk": {
         "can_path_over_water": true,
-        "can_path_from_air": true
-      },
-      "minecraft:behavior.float": {
-        "priority": 0
+        "avoid_damage_blocks": true
       },
       "minecraft:nameable": {
         "always_show": true,
@@ -54,11 +47,20 @@
       "minecraft:interact": {
         "interactions": [
           {
-            "interact_text": "Train Dummy System (+10% Sync)",
-            "swing": true
+            "on_interact": {
+              "event": "ngtimpact:on_interact",
+              "target": "self"
+            },
+            "use_item": false,
+            "swing": true,
+            "cooldown": 0.4,
+            "interact_text": "Train Dummy System (+10% Sync)"
           }
         ]
       }
+    },
+    "events": {
+      "ngtimpact:on_interact": {}
     }
   }
 }

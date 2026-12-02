@@ -14,11 +14,11 @@
         ]
       },
       "minecraft:collision_box": {
-        "width": 4.84,
-        "height": 5.62
+        "width": 1.8,
+        "height": 5.4
       },
       "minecraft:scale": {
-        "value": 9.5
+        "value": 4.2
       },
       "minecraft:movement": {
         "value": 0.42
@@ -54,11 +54,20 @@
       "minecraft:interact": {
         "interactions": [
           {
-            "interact_text": "Extract Lilith Sample (Use Glass Vial)",
-            "swing": true
+            "on_interact": {
+              "event": "ngtimpact:on_interact",
+              "target": "self"
+            },
+            "use_item": false,
+            "swing": true,
+            "cooldown": 0.4,
+            "interact_text": "Extract Lilith Sample (Use Glass Vial)"
           }
         ]
       }
+    },
+    "events": {
+      "ngtimpact:on_interact": {}
     }
   }
 }

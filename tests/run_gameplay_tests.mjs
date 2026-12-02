@@ -1052,9 +1052,9 @@ test("29. True Canon Giant Scale (40-76 Blocks EVAs/Angels/Lilith, 2-Block NPCs)
     assert.equal(seat.lock_rider_rotation, 180, `${evaId} must allow full 360° look rotation inside Entry Plug!`);
   }
 
-  // 3. Colossal Angels, MP-EVAs & Lilith must all be giant (max dimension >= 43 blocks!)
+  // 3. Colossal Angels & MP-EVAs must all be giant (max dimension >= 43 blocks!), while Lilith fits comfortably inside 38-block Terminal Dogma (20-30 blocks)!
   for (const giantId of [
-    "mp_eva_s2", "lilith", "angel_sachiel", "angel_shamshel", "angel_ramiel",
+    "mp_eva_s2", "angel_sachiel", "angel_shamshel", "angel_ramiel",
     "angel_gaghiel", "angel_israfel", "angel_sandalphon", "angel_matarael",
     "angel_sahaquiel", "angel_bardiel_rogue", "angel_mp_eva_s2_assault"
   ]) {
@@ -1063,6 +1063,12 @@ test("29. True Canon Giant Scale (40-76 Blocks EVAs/Angels/Lilith, 2-Block NPCs)
     const scale = c["minecraft:scale"]?.value || 1.0;
     const maxDim = Math.max(c["minecraft:collision_box"].width, c["minecraft:collision_box"].height) * scale;
     assert.ok(maxDim >= 43.0, `${giantId} giant dimension ${maxDim.toFixed(2)} must be >= 43 blocks!`);
+  }
+  {
+    const bp = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/entities/lilith.json"), "utf-8"));
+    const c = bp["minecraft:entity"].components;
+    const lilithH = c["minecraft:collision_box"].height * (c["minecraft:scale"]?.value || 1.0);
+    assert.ok(lilithH >= 20.0 && lilithH <= 30.0, `Lilith scaled height ${lilithH.toFixed(2)} must fit cleanly inside 38-block Terminal Dogma containment vault!`);
   }
 
   // 4. Boarding an EVA activates unobstructed 360° panoramic camera, toggling switches to wide giant 3rd-person, ejecting clears it
@@ -1122,8 +1128,10 @@ test("30. Anti-Jitter Guards, Full Movement/Fighting Suite (All 5 Weapons, All 1
   const nvAfterRefresh = p.effects.filter(e => e.effect === "night_vision");
   assert.ok(nvAfterRefresh.length > countBeforeRefresh && nvAfterRefresh.at(-1).dur >= 400, "5-second tick must refresh night_vision (>= 400 ticks) to prevent strobe-flashing!");
 
-  // Simulate Shift/Sneak dismount (ridingComponent disappears) -> auto-clears camera, night_vision, and cockpit state!
+  // Simulate Shift/Sneak dismount (ridingComponent disappears for 3 sync ticks = 1.5s debounce) -> auto-clears camera, night_vision, and cockpit state!
   p.ridingComponent = null;
+  syncMountedEvaPilot(p);
+  syncMountedEvaPilot(p);
   tickPilotedEvaSecond(p, 120);
   assert.equal(getPilotState(p).pilotingEvaId, null, "Shift/Sneak dismount must automatically exit EVA cockpit state!");
   assert.equal(p.cameraPreset, null, "Shift/Sneak dismount must clear custom camera preset!");
@@ -1533,10 +1541,14 @@ test("35. Entire-World Evangelion Generation: Native Overworld Surface Features,
   const biomesJson = JSON.parse(fs.readFileSync(biomesPath, "utf-8"));
   assert.equal(biomesJson.biomes.default.water_surface_color, "#8E161E", "Global water must be Second Impact Crimson Red Sea!");
 
-  // 3. Verify Infinite Streaming Evangelion Sector Engine across multiple far-away sectors (never generates duplicates!)
+  // 3. Verify Infinite Streaming defaults OFF (one fixed HQ & Antarctica!) and works cleanly ONLY when explicitly opted in!
   const { dim, players } = setupFreshWorld(1);
   const p = players[0];
   clearStructureBuildQueue();
+  assert.equal(getWorldState().config.infiniteWorldStreaming, false, "infiniteWorldStreaming must default to FALSE so no random HQs spawn while moving!");
+  const wsOpt = getWorldState();
+  wsOpt.config.infiniteWorldStreaming = true;
+  saveWorldState(wsOpt);
 
   // Sector (0,0) is reserved for Tokyo-2 Core -> returns core_sector
   p.location = { x: 10, y: 70, z: 10 };
@@ -2411,6 +2423,76 @@ test("50. 3-S2-MP-EVA Halo Sky Ascension (+150 Blocks, 1st & 3rd Person Safe) + 
   }
   const granted = grantEvaHotbarControls(p);
   assert.ok(granted >= 9, "Boarding must grant handheld A.T. Field, Prog Knife, Pallet Rifle & Cockpit Controls!");
+});
+
+test("51. Live Playtest Fixes: Pack v2.3.0 Cache-Bust, Zero EVA Kick-Out, Spawnable Helicopter, Fitted Lilith, Realistic Volcano, NPC/Training Interactions & Active EVA HUD", () => {
+  // 1. Pack version bumped to [2, 3, 0] across BP, RP & GameTest (prevents stale Bedrock mobile cache!)
+  const bpMan = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/manifest.json"), "utf-8"));
+  const rpMan = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/manifest.json"), "utf-8"));
+  assert.deepEqual(bpMan.header.version, [2, 3, 0]);
+  assert.deepEqual(rpMan.header.version, [2, 3, 0]);
+
+  // 2. Render controller format_version 1.10.0 so query.property() hides unheld 3D weapons & A.T. Field cleanly!
+  const rc = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/render_controllers/eva.render_controllers.json"), "utf-8"));
+  assert.equal(rc.format_version, "1.10.0");
+
+  // 3. EVAs are tamed, breathable, no float bucking, and boarding FAR AWAY NEVER teleports or throws the pilot out!
+  const eva01Bp = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/entities/eva_unit_01.json"), "utf-8"))["minecraft:entity"].components;
+  assert.ok(eva01Bp["minecraft:is_tamed"], "EVA must include minecraft:is_tamed so rider is never bucked!");
+  assert.ok(eva01Bp["minecraft:behavior.player_ride_tamed"], "EVA must include player_ride_tamed!");
+  assert.ok(eva01Bp["minecraft:breathable"], "EVA must include breathable so rider never suffocates!");
+  assert.equal(eva01Bp["minecraft:behavior.float"], undefined, "EVA must omit behavior.float so terrain/water never throws rider out!");
+
+  // 4. SEELE Helicopter has compact spawnable collision_box so Spawn Egg works anywhere!
+  const heliBp = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/entities/seele_helicopter.json"), "utf-8"))["minecraft:entity"].components;
+  assert.ok(heliBp["minecraft:collision_box"].width <= 1.6, "SEELE Helicopter collision_box must be compact & spawnable!");
+
+  // 5. Lilith fits cleanly inside the 38-block Terminal Dogma Containment Vault!
+  const lilithBp = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/entities/lilith.json"), "utf-8"))["minecraft:entity"].components;
+  assert.ok(lilithBp["minecraft:scale"].value <= 4.5, "Lilith scale must fit comfortably inside Terminal Dogma chamber!");
+
+  // 6. All 6 NPCs & grounded Training Drone have real on_interact events + use_item: false + swing: true!
+  for (const eid of ["npc_misato", "npc_ritsuko", "npc_maya", "npc_makoto", "npc_shigeru", "npc_kaworu", "training_drone"]) {
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${eid}.json`), "utf-8"))["minecraft:entity"];
+    const inter = bp.components["minecraft:interact"]?.interactions?.[0];
+    assert.ok(inter && inter.on_interact && inter.use_item === false && inter.swing === true, `${eid} must declare Bedrock mobile-friendly on_interact!`);
+    assert.ok(bp.events && bp.events["ngtimpact:on_interact"], `${eid} must register ngtimpact:on_interact event!`);
+  }
+  const droneBp = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/entities/training_drone.json"), "utf-8"))["minecraft:entity"].components;
+  assert.equal(droneBp["minecraft:physics"].has_gravity, true, "Training Drone must be grounded at eye level so players always reach it!");
+
+  // 7. EVA HUD binds natively inside hud.hud_actionbar_text via $actionbar_text!
+  const hudScreen = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/ui/hud_screen.json"), "utf-8"));
+  const evaHud = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/ui/eva_hud.json"), "utf-8"));
+  assert.ok(hudScreen.hud_actionbar_text, "hud_screen.json must attach EVA visor directly inside hud_actionbar_text!");
+  assert.ok(String(evaHud.eva_visor_root.visible).includes("$actionbar_text"), "eva_visor_root must bind natively to $actionbar_text!");
+
+  // 8. Boarding an EVA 500 blocks away from Tokyo-2 anchors a local field socket, NEVER throws out a mounted rider, & pushes EVA HUD immediately!
+  const { dim, players } = setupFreshWorld(1);
+  const p = players[0];
+  buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 }, { survivalMode: false });
+  p.location = { x: 600, y: 70, z: 600 };
+  const evaEnt = dim.spawnEntity("ngtimpact:eva_unit_01", { x: 600, y: 70, z: 600 });
+  p.ridingComponent = { entityRidingOn: evaEnt };
+  const bRes = boardEva(p, "eva_unit_01", { fromMountedEntity: true });
+  assert.equal(bRes.ok, true);
+  assert.equal(bRes.cable.pointId, "field_socket", "Distant EVA boarding must anchor a local field socket instead of snapping to Tokyo-2!");
+  assert.ok(p.actionBars[p.actionBars.length - 1].startsWith("§e§v§a"), "Boarding EVA must immediately push §e§v§a custom EVA HUD!");
+
+  // Walking past 44m while actively riding auto-detaches cable instead of calling player.teleport() & throwing pilot out!
+  let teleported = false;
+  const origTp = p.teleport.bind(p);
+  p.teleport = (...args) => { teleported = true; return origTp(...args); };
+  p.location = { x: 660, y: 70, z: 600 };
+  tickPilotedEvaSecond(p, 40);
+  assert.equal(teleported, false, "MUST NEVER call player.teleport() while actively riding an EVA!");
+  assert.equal(getPilotState(p).pilotingEvaId, "eva_unit_01", "Pilot must remain seated inside EVA-01!");
+
+  // Even 2 missed ride-sync checks do NOT falsely kick the pilot out!
+  p.ridingComponent = null;
+  syncMountedEvaPilot(p);
+  syncMountedEvaPilot(p);
+  assert.equal(getPilotState(p).pilotingEvaId, "eva_unit_01", "Transient riding ticks must NOT kick pilot out!");
 });
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

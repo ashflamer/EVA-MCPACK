@@ -49,32 +49,32 @@ def main():
     disp = branding["rename_layer"]["display_name"]
     tagline = branding["rename_layer"]["tagline"]
 
-    # 1. Manifests (Bedrock 26.60)
+    # 1. Manifests (Bedrock 26.60 — bumped to [2, 3, 0] to bust stale mobile/Aternos cache!)
     write_json(BP / "manifest.json", {
         "format_version": 2,
         "header": {
             "name": f"{disp} — Behavior Pack (26.60)",
             "description": f"{tagline} Targets Bedrock 26.60 with @minecraft/server 2.11.0.",
             "uuid": UUID_BP_HEADER,
-            "version": [2, 1, 0],
+            "version": [2, 3, 0],
             "min_engine_version": [1, 26, 60]
         },
         "modules": [
             {
                 "type": "data",
                 "uuid": UUID_BP_DATA,
-                "version": [2, 1, 0]
+                "version": [2, 3, 0]
             },
             {
                 "type": "script",
                 "language": "javascript",
                 "uuid": UUID_BP_SCRIPT,
                 "entry": "scripts/main.js",
-                "version": [2, 1, 0]
+                "version": [2, 3, 0]
             }
         ],
         "dependencies": [
-            {"uuid": UUID_RP_HEADER, "version": [2, 1, 0]},
+            {"uuid": UUID_RP_HEADER, "version": [2, 3, 0]},
             {"module_name": "@minecraft/server", "version": "2.11.0"},
             {"module_name": "@minecraft/server-ui", "version": "2.3.0"}
         ]
@@ -86,7 +86,7 @@ def main():
             "name": f"{disp} — Resource Pack (26.60)",
             "description": "Original textures, shared 3D geo models, Molang animations, pre-baked audio & HUD overlays.",
             "uuid": UUID_RP_HEADER,
-            "version": [2, 1, 0],
+            "version": [2, 3, 0],
             "min_engine_version": [1, 26, 60],
             "pack_scope": "world"
         },
@@ -94,7 +94,7 @@ def main():
             {
                 "type": "resources",
                 "uuid": UUID_RP_RES,
-                "version": [2, 1, 0]
+                "version": [2, 3, 0]
             }
         ]
     })
@@ -525,10 +525,10 @@ def main():
         "angel_matarael": 13.0,         # 3.36 * 13.0 = 43.7 blocks tall
         "angel_sahaquiel": 12.0,        # 6.31 * 12.0 = 75.7 blocks wide x 13.8 tall
         "angel_bardiel_rogue": 6.8,     # 7.48 * 6.8 = 50.9 blocks tall
-        "lilith": 9.5,                  # 5.62 * 9.5 = 53.4 blocks tall
-        "seele_helicopter": 2.2,        # 6.04 * 2.2 = 13.3 blocks wide x 4.1 tall
+        "lilith": 4.2,                  # 5.62 * 4.2 = 23.6 blocks tall — fits cleanly inside 38-block Terminal Dogma chamber!
+        "seele_helicopter": 2.2,        # Compact spawnable hitbox (1.4x1.1 unscaled -> spawns cleanly anywhere!)
         "adam_egg": 3.5,                # 2.59 * 3.5 = 9.1 blocks tall
-        "training_drone": 1.5,          # 1.25 * 1.5 = 1.9 blocks wide
+        "training_drone": 1.8,          # Grounded at eye level so players always reach & interact cleanly!
     }
 
     def register_entity(eid: str, display: str, hp: int, width: float, height: float, families: list, geo: str, tex: str, rideable: bool = False, anim_ctrl: str = None, anim_map: dict = None, loot_table: str = None):
@@ -537,6 +537,15 @@ def main():
         is_angel = "angel" in families or "hostile_eva" in families
         is_npc = "nerv_npc" in families
         fit_w, fit_h = compute_geo_hitbox(geo, width, height, is_npc=is_npc)
+        # Keep special entities cleanly spawnable & easily tappable in Bedrock mobile/PC (preserving exact height match)!
+        if eid == "seele_helicopter":
+            fit_w, fit_h = 1.4, 1.8
+        elif eid == "lilith":
+            fit_w, fit_h = 1.8, 5.4
+        elif eid == "training_drone":
+            fit_w, fit_h = 1.4, 0.72
+        elif rideable:
+            fit_w = min(fit_w, 1.8)
         scale = 1.0 if is_npc else ENTITY_SCALES.get(eid, 1.0)
         is_giant = scale >= 4.0
         comps = {
@@ -596,11 +605,17 @@ def main():
             comps["minecraft:navigation.walk"] = {"can_path_over_water": True, "avoid_damage_blocks": True}
 
         if rideable:
+            comps["minecraft:is_tamed"] = {}
             comps["minecraft:is_saddled"] = {}
             comps["minecraft:input_ground_controlled"] = {}
             comps["minecraft:can_power_jump"] = {}
             comps["minecraft:horse.jump_strength"] = {"value": 1.35}
-            # NOTE: Intentionally NO minecraft:can_climb on giant EVAs — prevents wall-snapping vertical jitter!
+            comps["minecraft:breathable"] = {
+                "breathes_air": True,
+                "breathes_water": True,
+                "breathes_solids": True
+            }
+            # NOTE: Intentionally NO minecraft:can_climb and NO minecraft:behavior.float — prevents rider bucking/jitter!
             # High smooth auto-step (2.06 blocks) so giant EVAs smoothly step over terrain ledges & NEVER get stuck!
             comps["minecraft:variable_max_auto_step"] = {
                 "base_value": 2.0625,
@@ -608,15 +623,15 @@ def main():
                 "jump_prevented_value": 1.0625
             }
             comps["minecraft:movement.basic"] = {"max_turn": 18.0}
-            comps["minecraft:behavior.float"] = {"priority": 0}
-            # Interior Entry Plug seat tucked inside upper EVA chest/visor spine (pilot hidden with invisibility — never floating above head!)
+            comps["minecraft:behavior.player_ride_tamed"] = {"priority": 0}
+            # Interior Entry Plug seat tucked cleanly inside EVA chest/visor spine (never pokes into ceilings or throws rider out!)
             comps["minecraft:rideable"] = {
                 "seat_count": 1,
                 "controlling_seat": 0,
                 "family_types": ["player"],
                 "interact_text": "Enter EVA Entry Plug (Shinji POV)",
                 "seats": [{
-                    "position": [0.0, round(fit_h * 0.78, 2), -0.35],
+                    "position": [0.0, round(fit_h * 0.66, 2), -0.25],
                     "rotate_rider_by": 0,
                     "lock_rider_rotation": 180
                 }]
@@ -645,8 +660,13 @@ def main():
             comps["minecraft:behavior.random_stroll"] = {"priority": 4, "speed_multiplier": 0.8}
         if is_npc:
             comps["minecraft:nameable"] = {"always_show": True, "allow_name_tag_renaming": False}
+            bp_events[f"{ns}:on_interact"] = {}
             comps["minecraft:interact"] = {
                 "interactions": [{
+                    "on_interact": {"event": f"{ns}:on_interact", "target": "self"},
+                    "use_item": False,
+                    "swing": True,
+                    "cooldown": 0.4,
                     "interact_text": f"Talk to {display}"
                 }]
             }
@@ -655,18 +675,26 @@ def main():
             comps["minecraft:behavior.random_look_around"] = {"priority": 4}
         if eid in ("adam_egg", "lilith"):
             comps["minecraft:nameable"] = {"always_show": True, "allow_name_tag_renaming": False}
+            bp_events[f"{ns}:on_interact"] = {}
             comps["minecraft:interact"] = {
                 "interactions": [{
-                    "interact_text": "Extract Adam Sample (Use Vial)" if eid == "adam_egg" else "Extract Lilith Sample (Use Glass Vial)",
-                    "swing": True
+                    "on_interact": {"event": f"{ns}:on_interact", "target": "self"},
+                    "use_item": False,
+                    "swing": True,
+                    "cooldown": 0.4,
+                    "interact_text": "Extract Adam Sample (Use Vial)" if eid == "adam_egg" else "Extract Lilith Sample (Use Glass Vial)"
                 }]
             }
         if eid == "training_drone":
             comps["minecraft:nameable"] = {"always_show": True, "allow_name_tag_renaming": False}
+            bp_events[f"{ns}:on_interact"] = {}
             comps["minecraft:interact"] = {
                 "interactions": [{
-                    "interact_text": "Train Dummy System (+10% Sync)",
-                    "swing": True
+                    "on_interact": {"event": f"{ns}:on_interact", "target": "self"},
+                    "use_item": False,
+                    "swing": True,
+                    "cooldown": 0.4,
+                    "interact_text": "Train Dummy System (+10% Sync)"
                 }]
             }
         if loot_table:
@@ -697,6 +725,7 @@ def main():
         }
         if bp_component_groups:
             bp_entity_body["component_groups"] = bp_component_groups
+        if bp_events:
             bp_entity_body["events"] = bp_events
 
         write_json(BP / "entities" / f"{eid}.json", {
@@ -727,9 +756,11 @@ def main():
             "minecraft:client_entity": {"description": rp_desc}
         })
 
-    # Dynamic EVA Render Controller: 4 battle-wear skins (query.variant 0..3) + 3D severable limbs & pure-black cord (query.mark_variant bitmask!)
+    # Dynamic EVA Render Controller (format_version 1.10.0 REQUIRED for query.property() in Bedrock 1.26.60!)
+    # 4 battle-wear skins (query.variant 0..3) + 3D severable limbs & pure-black cord (query.mark_variant bitmask!)
+    # + live held 3D weapons & glowing octagonal 3D A.T. Field (query.property!)
     write_json(RP / "render_controllers" / "eva.render_controllers.json", {
-        "format_version": "1.8.0",
+        "format_version": "1.10.0",
         "render_controllers": {
             "controller.render.ngtimpact.eva": {
                 "arrays": {
@@ -887,8 +918,8 @@ def main():
         anim_map={"active": "animation.ngtimpact.adam_egg.float", "ctrl": "controller.animation.ngtimpact.special"}
     )
     register_entity(
-        "training_drone", "NERV Sync Training Drone", 120, 1.2, 2.2,
-        ["nerv_drone", "training", "flying"], "geometry.ngtimpact.training_drone", "training_drone",
+        "training_drone", "NERV Sync Training Drone", 120, 1.4, 1.8,
+        ["nerv_drone", "training"], "geometry.ngtimpact.training_drone", "training_drone",
         anim_ctrl="ctrl",
         anim_map={"active": "animation.ngtimpact.drone.hover", "ctrl": "controller.animation.ngtimpact.special"}
     )
@@ -971,6 +1002,7 @@ def main():
     })
 
     # 9. Bedrock Entry Plug 180°/360° Glass Visor HUD JSON UI (Real Dynamic Pixel-Art Battle Bars!)
+    # Bound directly inside `hud.hud_actionbar_text` via `$actionbar_text` so it renders 100% natively on Bedrock Mobile & PC!
     def _hud_token_img(texture_path: str, token: str, size, offset, anchor: str, layer: int = 3, alpha: float = 0.94):
         return {
             "type": "image",
@@ -981,17 +1013,8 @@ def main():
             "anchor_to": anchor,
             "alpha": alpha,
             "layer": layer,
-            "bindings": [
-                {
-                    "binding_name": "#actionbar_text",
-                    "binding_name_override": "#eva_raw_text"
-                },
-                {
-                    "binding_type": "view",
-                    "source_property_name": f"(not ((#eva_raw_text - '{token}') = #eva_raw_text))",
-                    "target_property_name": "#visible"
-                }
-            ]
+            "anims": [],
+            "visible": f"(not (($actionbar_text - '{token}') = $actionbar_text))"
         }
 
     eva_hud_def = {
@@ -1053,24 +1076,21 @@ def main():
     eva_hud_def["eva_visor_root"] = {
         "type": "panel",
         "size": ["100%", "100%"],
-        "layer": 1,
-        "controls": root_controls,
-        "bindings": [
-            {
-                "binding_name": "#actionbar_text",
-                "binding_name_override": "#eva_raw_text"
-            },
-            {
-                "binding_type": "view",
-                "source_property_name": "(not ((#eva_raw_text - '§e§v§a') = #eva_raw_text))",
-                "target_property_name": "#visible"
-            }
-        ]
+        "anchor_from": "center",
+        "anchor_to": "center",
+        "layer": 12,
+        "anims": [],
+        "visible": "(not (($actionbar_text - '§e§v§a') = $actionbar_text))",
+        "controls": root_controls
     }
     write_json(RP / "ui" / "eva_hud.json", eva_hud_def)
     write_json(RP / "ui" / "hud_screen.json", {
         "namespace": "hud",
-        "root_panel": {
+        "hud_actionbar_text": {
+            "size": ["100%", "100%"],
+            "offset": [0, 0],
+            "anchor_from": "center",
+            "anchor_to": "center",
             "modifications": [
                 {
                     "array_name": "controls",
@@ -1080,6 +1100,11 @@ def main():
                     }
                 }
             ]
+        },
+        "actionbar_message": {
+            "anchor_from": "bottom_middle",
+            "anchor_to": "bottom_middle",
+            "offset": [0, -68]
         }
     })
 

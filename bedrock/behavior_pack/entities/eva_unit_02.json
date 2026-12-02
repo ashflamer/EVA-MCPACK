@@ -31,7 +31,7 @@
         ]
       },
       "minecraft:collision_box": {
-        "width": 1.81,
+        "width": 1.8,
         "height": 6.89
       },
       "minecraft:scale": {
@@ -77,18 +77,24 @@
         "can_path_over_water": true,
         "avoid_damage_blocks": true
       },
+      "minecraft:is_tamed": {},
       "minecraft:is_saddled": {},
       "minecraft:input_ground_controlled": {},
       "minecraft:can_power_jump": {},
       "minecraft:horse.jump_strength": {
         "value": 1.35
       },
+      "minecraft:breathable": {
+        "breathes_air": true,
+        "breathes_water": true,
+        "breathes_solids": true
+      },
       "minecraft:variable_max_auto_step": {
         "base_value": 2.0625,
         "controlled_value": 2.0625,
         "jump_prevented_value": 1.0625
       },
-      "minecraft:behavior.float": {
+      "minecraft:behavior.player_ride_tamed": {
         "priority": 0
       },
       "minecraft:rideable": {
@@ -102,8 +108,8 @@
           {
             "position": [
               0.0,
-              5.37,
-              -0.35
+              4.55,
+              -0.25
             ],
             "rotate_rider_by": 0,
             "lock_rider_rotation": 180

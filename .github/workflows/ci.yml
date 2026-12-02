@@ -46,16 +46,7 @@ jobs:
           mkdir -p /tmp/bds_data/behavior_packs /tmp/bds_data/resource_packs /tmp/bds_data/worlds/third_impact_live
           cp -r bedrock/behavior_pack /tmp/bds_data/behavior_packs/third_impact_bp
           cp -r bedrock/resource_pack /tmp/bds_data/resource_packs/third_impact_rp
-          cat > /tmp/bds_data/worlds/third_impact_live/world_behavior_packs.json <<'EOF'
-          [
-            { "pack_id": "4e475449-2660-4b50-8001-000000000001", "version": [2, 1, 0] }
-          ]
-          EOF
-          cat > /tmp/bds_data/worlds/third_impact_live/world_resource_packs.json <<'EOF'
-          [
-            { "pack_id": "4e475449-2660-4c50-8002-000000000001", "version": [2, 1, 0] }
-          ]
-          EOF
+          python3 -c 'import json; bp=json.load(open("bedrock/behavior_pack/manifest.json"))["header"]; rp=json.load(open("bedrock/resource_pack/manifest.json"))["header"]; json.dump([{"pack_id":bp["uuid"],"version":bp["version"]}], open("/tmp/bds_data/worlds/third_impact_live/world_behavior_packs.json","w"), indent=2); json.dump([{"pack_id":rp["uuid"],"version":rp["version"]}], open("/tmp/bds_data/worlds/third_impact_live/world_resource_packs.json","w"), indent=2)'
 
           mkfifo /tmp/bds_in
           exec 3<>/tmp/bds_in
