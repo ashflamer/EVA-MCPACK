@@ -606,6 +606,8 @@ export function initializeThirdImpactPack() {
       }
       if (players10.length > 0 && players10[0].dimension) {
         tickNpcCoPilotEvas(players10[0].dimension, tickCounter);
+        // 10-tick steering keeps yaw and velocity updates frequent enough to look smooth on low-FPS clients.
+        tickActiveAngelAISecond(players10[0].dimension, tickCounter);
       }
     }
 
@@ -620,7 +622,6 @@ export function initializeThirdImpactPack() {
       const allPlayers = world.getAllPlayers();
       const primaryDim = allPlayers.length > 0 ? allPlayers[0].dimension : null;
       tickEvaAssemblyJobsSecond(primaryDim, tickCounter);
-      tickActiveAngelAISecond(primaryDim, tickCounter);
       tickCampaignScheduleSecond(primaryDim, tickCounter, {
         onSpawnAngel: spawnAngelEncounter,
         onLaunchFinale: startSeeleMpEvaFinale

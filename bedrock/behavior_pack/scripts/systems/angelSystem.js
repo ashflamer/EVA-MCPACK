@@ -31,6 +31,7 @@ import {
   returnEvasToCentralDogmaStands
 } from "./worldBuilder.js";
 import { damageEvaHull } from "./evaSystem.js";
+import { steerEntitySmoothly } from "./motionUtils.js";
 import {
   ritsukoPreBattleBriefing,
   ritsukoWeaknessDiscovered,
@@ -335,11 +336,15 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
 
   const ents = getLiveAngelEntities(dim, enc.spec.id);
   const isFlying = FLYING_ANGEL_IDS.has(enc.spec.id);
+  const motionByEntity = enc._motionByEntity instanceof Map
+    ? enc._motionByEntity
+    : (enc._motionByEntity = new Map());
 
-  // Steer physical Angel aggressively with active flanking & anti-stuck recovery so NO Angel EVER stands frozen!
+  // Smooth velocity steering replaces multi-block teleports. Model animation and physical motion now
+  // share the same cadence, and a rare bounded recovery teleport is reserved for genuinely blocked actors.
   for (const ent of ents) {
     try {
-      const cur = ent.location || enc.location;
+      let cur = ent.location || enc.location;
       let target = players[0];
       let bestD = Infinity;
       for (const p of players) {
@@ -352,59 +357,92 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
       const dz = tgt.z - cur.z;
       const dist = Math.hypot(dx, dz) || 1;
       const desiredRange = enc.spec.id === "ramiel" ? 24 : (isFlying ? 15 : 8);
+      const turnTarget = { x: tgt.x, y: tgt.y, z: tgt.z };
 
-      // Track stuck counter per encounter — if an Angel barely moved, unstick it cleanly!
-      if (enc._lastPos) {
-        const moved = Math.hypot(cur.x - enc._lastPos.x, cur.z - enc._lastPos.z);
-        enc._stuckTicks = moved < 1.2 ? (enc._stuckTicks || 0) + 1 : 0;
-      }
-      enc._lastPos = { x: cur.x, y: cur.y, z: cur.z };
-
-      let nx = cur.x;
-      let nz = cur.z;
       const strafeDir = ((Math.floor(currentTick / 120) % 2) === 0) ? 1 : -1;
       const perpX = (-dz / dist) * strafeDir;
       const perpZ = (dx / dist) * strafeDir;
-
+      let moveX = 0;
+      let moveZ = 0;
       if (dist > desiredRange) {
-        // Fast active pursuit + slight weave so Angels aggressively close distance and NEVER stand idle!
-        const step = dist > 30 ? (isFlying ? 5.6 : 4.6) : (isFlying ? 4.2 : 3.4);
-        nx = cur.x + (dx / dist) * Math.min(step, dist - desiredRange * 0.55) + perpX * 0.85;
-        nz = cur.z + (dz / dist) * Math.min(step, dist - desiredRange * 0.55) + perpZ * 0.85;
+        // Target displacement per 10-tick update, with a small side-step to avoid a rigid bee-line.
+        const approach = dist > 30 ? (isFlying ? 1.30 : 1.0) : (isFlying ? 1.0 : 0.8);
+        const radial = Math.min(approach, Math.max(0, dist - desiredRange * 0.55));
+        moveX = (dx / dist) * radial + perpX * 0.12;
+        moveZ = (dz / dist) * radial + perpZ * 0.12;
       } else {
-        // Active combat orbit / flanking strafe at engagement range — Angels NEVER freeze in one spot!
-        const orbitSpeed = enc.spec.id === "ramiel" ? 3.4 : (isFlying ? 3.2 : 2.4);
-        nx = cur.x + perpX * orbitSpeed;
-        nz = cur.z + perpZ * orbitSpeed;
+        // Slow stable orbit per update instead of sudden multi-block strafing jumps.
+        const orbit = (enc.spec.id === "ramiel" ? 0.60 : (isFlying ? 0.65 : 0.55));
+        moveX = perpX * orbit;
+        moveZ = perpZ * orbit;
       }
 
-      // Anti-stuck recovery: if trapped on a ledge/wall for >= 2 ticks, cleanly vault onto open flank!
-      if ((enc._stuckTicks || 0) >= 2) {
-        nx = tgt.x + perpX * Math.max(8, desiredRange * 0.85);
-        nz = tgt.z + perpZ * Math.max(8, desiredRange * 0.85);
-        enc._stuckTicks = 0;
+      // Track each physical Angel independently; only repeated near-zero displacement while commanded
+      // to move counts as a collision lock. Recovery is measured in game ticks, not call count.
+      let previousMotion = motionByEntity.get(ent);
+      const commandedDistance = Math.hypot(moveX, moveZ);
+      if (!previousMotion) {
+        previousMotion = {
+          position: { x: cur.x, y: cur.y, z: cur.z },
+          tick: currentTick,
+          stuckTicks: 0
+        };
+        motionByEntity.set(ent, previousMotion);
+      } else {
+        const elapsedTicks = Math.max(1, Math.min(20, currentTick - previousMotion.tick));
+        const moved = Math.hypot(cur.x - previousMotion.position.x, cur.z - previousMotion.position.z);
+        const blockedThreshold = Math.max(0.08, Math.min(0.25, commandedDistance * 0.25));
+        previousMotion.stuckTicks = commandedDistance > 0.08 && moved < blockedThreshold
+          ? Math.min(200, previousMotion.stuckTicks + elapsedTicks)
+          : 0;
+        previousMotion.position = { x: cur.x, y: cur.y, z: cur.z };
+        previousMotion.tick = currentTick;
       }
 
-      const groundY = findGroundY(dim, nx, nz, tgt.y);
+      if (previousMotion.stuckTicks >= 100 && typeof ent.teleport === "function") {
+        // A bounded recovery step is reserved for an actor blocked for five full seconds.
+        const recoveryRadius = Math.max(8, desiredRange * 0.85);
+        const recovery = {
+          x: tgt.x + perpX * recoveryRadius,
+          y: Number.isFinite(cur.y) ? cur.y : tgt.y,
+          z: tgt.z + perpZ * recoveryRadius
+        };
+        try {
+          ent.teleport(recovery, { facingLocation: tgt });
+          cur = ent.location || recovery;
+          previousMotion.stuckTicks = 0;
+          previousMotion.position = { x: cur.x, y: cur.y, z: cur.z };
+          previousMotion.tick = currentTick;
+        } catch {}
+      }
+
+      const safeNx = Number.isFinite(cur.x + moveX) ? cur.x + moveX : (cur.x || 0);
+      const safeNz = Number.isFinite(cur.z + moveZ) ? cur.z + moveZ : (cur.z || 0);
+      const groundY = findGroundY(dim, safeNx, safeNz, tgt.y);
       const hoverHeight = enc.spec.id === "sahaquiel"
         ? Math.max(8, 28 - Math.min(20, Math.floor((currentTick % 600) / 30)))
         : (enc.spec.id === "ramiel" ? 18 : 14);
-      const rawNy = isFlying ? groundY + hoverHeight + Math.sin(currentTick / 20) * 2.2 : groundY;
-      // Strict finite-number & vertical-bound guards so NO Angel EVER clips underground, vanishes, or throws NaN!
-      const safeNx = Number.isFinite(nx) ? nx : (cur.x || 0);
-      const safeNz = Number.isFinite(nz) ? nz : (cur.z || 0);
-      const safeNy = Number.isFinite(rawNy) ? Math.max(-58, Math.min(290, rawNy)) : Math.max(-58, (tgt.y || 70));
-      enc.location = { x: Math.round(safeNx), y: Math.round(safeNy), z: Math.round(safeNz) };
+      const rawNy = isFlying ? groundY + hoverHeight : groundY;
+      const safeNy = Number.isFinite(rawNy)
+        ? Math.max(-58, Math.min(290, rawNy))
+        : Math.max(-58, Math.min(290, Number.isFinite(tgt.y) ? tgt.y : 70));
+      const yError = safeNy - (Number.isFinite(cur.y) ? cur.y : safeNy);
+      const verticalVelocity = isFlying
+        ? Math.max(-0.04, Math.min(0.04, yError * 0.01))
+        : 0;
+      const projectedY = Math.max(-58, Math.min(290, (Number.isFinite(cur.y) ? cur.y : safeNy) + verticalVelocity * 10));
+      enc.location = {
+        x: Math.round(safeNx),
+        y: Math.round(projectedY),
+        z: Math.round(safeNz)
+      };
 
-      if (typeof ent.teleport === "function") {
-        ent.teleport({ x: safeNx, y: safeNy, z: safeNz }, { facingLocation: tgt });
-      }
-      // Subtle forward velocity impulse triggers Bedrock's native walk/swim/crawl bone animations smoothly!
-      if (typeof ent.applyImpulse === "function" && dist > 3) {
-        try {
-          ent.applyImpulse({ x: (dx / dist) * 0.14, y: isFlying ? 0.02 : 0, z: (dz / dist) * 0.14 });
-        } catch {}
-      }
+      // `applyImpulse` advances the actor continuously in Bedrock physics; fallback only moves <=0.45 blocks per update.
+      steerEntitySmoothly(ent, {
+        x: moveX / 10,
+        y: verticalVelocity,
+        z: moveZ / 10
+      }, cur, turnTarget, { fallbackStep: 0.35, fallbackTicks: 10, maxTurnDegrees: 8 });
     } catch {}
   }
 

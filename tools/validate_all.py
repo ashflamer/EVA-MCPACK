@@ -14,6 +14,7 @@ Verifies:
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -291,6 +292,85 @@ def check_anti_jitter_and_giant_scale():
         fail("Anti-jitter violation: eva.walk pelvis must use smooth sine/cos wave (no sharp math.abs cusp!)")
 
 
+def check_mobile_4gb_profile():
+    """Enforce the v2.7.0 fine-voxel mesh, texture and animation budgets for low-memory phones."""
+    profile = json.loads((ROOT / "spec" / "mobile_profile.json").read_text(encoding="utf-8"))
+    budget = profile["asset_budgets"]
+    motion = profile["motion_budgets"]
+    if profile.get("version") != "2.7.0":
+        fail("Mobile profile version must match v2.7.0")
+    java_profile_path = ROOT / "java" / "common" / "src" / "main" / "resources" / "data" / "ngtimpact" / "spec" / "mobile_profile.json"
+    if not java_profile_path.exists() or json.loads(java_profile_path.read_text(encoding="utf-8")) != profile:
+        fail("Java datapack mobile profile must mirror spec/mobile_profile.json")
+
+    for pack in ("behavior_pack", "resource_pack", "gametest_pack"):
+        manifest_path = ROOT / "bedrock" / pack / "manifest.json"
+        if not manifest_path.exists():
+            fail(f"Missing {pack} manifest")
+            continue
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("header", {}).get("version") != [2, 7, 0]:
+            fail(f"{pack} manifest must be version [2, 7, 0]")
+
+    geo_dir = ROOT / "bedrock" / "resource_pack" / "models" / "entity"
+    giant_geos = sorted(
+        [*geo_dir.glob("eva_unit_*.geo.json"), geo_dir / "mp_eva_s2.geo.json", *geo_dir.glob("angel_*.geo.json")]
+    )
+    giant_geos = [path for path in giant_geos if path.exists()]
+    eva_count = sum(path.name.startswith("eva_unit_") for path in giant_geos)
+    angel_count = sum(path.name.startswith("angel_") for path in giant_geos)
+    if eva_count != 3 or angel_count != 10:
+        fail(f"Mobile giant roster mismatch: expected 3 EVAs + 10 Angels, found {eva_count} + {angel_count}")
+
+    for path in giant_geos:
+        source_geo = json.loads(path.read_text(encoding="utf-8"))
+        data = source_geo["minecraft:geometry"][0]
+        java_geo_path = ROOT / "java" / "common" / "src" / "main" / "resources" / "assets" / "ngtimpact" / "geo" / path.name
+        if not java_geo_path.exists() or json.loads(java_geo_path.read_text(encoding="utf-8")) != source_geo:
+            fail(f"{path.name}: Java geo model must mirror the Bedrock mobile mesh")
+        cubes = sum(len(bone.get("cubes", [])) for bone in data.get("bones", []))
+        desc = data["description"]
+        width, height = desc.get("texture_width", 0), desc.get("texture_height", 0)
+        triangles = cubes * budget["triangles_per_cube_estimate"]
+        voxel_step = budget.get("geometry_voxel_grid_step", 0)
+        if voxel_step > 0:
+            def is_grid_aligned(value):
+                units = value / voxel_step
+                return abs(units - round(units)) < 0.001
+
+            for bone in data.get("bones", []):
+                values = list(bone.get("pivot", []))
+                for cube in bone.get("cubes", []):
+                    values.extend(cube.get("origin", []))
+                    values.extend(cube.get("size", []))
+                    values.extend(cube.get("pivot", []))
+                if not all(is_grid_aligned(value) for value in values):
+                    fail(f"{path.name}: geometry is not snapped to the {voxel_step:g}-block voxel grid")
+                    break
+        if cubes <= 0 or cubes > budget["max_giant_cubes"]:
+            fail(f"{path.name}: {cubes} cubes exceeds the mobile cap of {budget['max_giant_cubes']}")
+        if triangles > budget["max_estimated_triangles_per_giant"]:
+            fail(f"{path.name}: estimated {triangles} triangles exceeds mobile cap")
+        if width > budget["max_giant_texture_width"] or height > budget["max_giant_texture_height"]:
+            fail(f"{path.name}: {width}x{height} texture exceeds mobile cap")
+        if width * height > budget["max_giant_texture_pixels"]:
+            fail(f"{path.name}: atlas pixel budget exceeded")
+        if width * height * 4 > budget["max_giant_rgba_atlas_bytes"]:
+            fail(f"{path.name}: decoded RGBA atlas memory budget exceeded")
+
+    anim_path = ROOT / "bedrock" / "resource_pack" / "animations" / "ngtimpact.animation.json"
+    animations = json.loads(anim_path.read_text(encoding="utf-8"))["animations"]
+    java_anim_path = ROOT / "java" / "common" / "src" / "main" / "resources" / "assets" / "ngtimpact" / "animations" / "ngtimpact.animation.json"
+    if not java_anim_path.exists() or json.loads(java_anim_path.read_text(encoding="utf-8"))["animations"] != animations:
+        fail("Java and Bedrock generated animation tracks must stay in sync")
+    sine_freq_re = re.compile(r"math\.(?:sin|cos)\(\s*query\.anim_time\s*\*\s*(\d+(?:\.\d+)?)")
+    frequencies = [float(m.group(1)) for m in sine_freq_re.finditer(json.dumps(animations))]
+    if not frequencies:
+        fail("No sinusoidal animation frequencies found to validate")
+    elif max(frequencies) > motion["max_sinusoidal_frequency_radians_per_second"]:
+        fail(f"Sinusoidal animation rate {max(frequencies):.3f} rad/s exceeds mobile cap")
+
+
 def check_survival_craftability():
     """Verify 100% pure-Survival craftability: EVERY recipe ingredient is obtainable from ores, drops, interactions, or crafting!"""
     bp = ROOT / "bedrock" / "behavior_pack"
@@ -344,6 +424,7 @@ def main():
     if not java_only:
         check_bedrock_schemas()
         check_anti_jitter_and_giant_scale()
+        check_mobile_4gb_profile()
         check_survival_craftability()
         png_cnt, ogg_cnt = check_binary_headers()
 

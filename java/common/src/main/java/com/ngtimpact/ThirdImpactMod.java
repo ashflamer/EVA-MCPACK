@@ -32,7 +32,7 @@ public final class ThirdImpactMod {
         if (initialized) return;
         initialized = true;
 
-        LOGGER.info("[{}] Initializing {} v2.1.0 on {} (MC 26.3 / Java 25)", MOD_ID, DISPLAY_NAME, loaderName);
+        LOGGER.info("[{}] Initializing {} v2.7.0 on {} (MC 26.3 / Java 25)", MOD_ID, DISPLAY_NAME, loaderName);
         ThirdImpactConfig.load();
         ModRegistries.registerAll();
         ModEntityTypes.registerAll();

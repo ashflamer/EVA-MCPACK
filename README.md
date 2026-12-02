@@ -1,4 +1,4 @@
-# Neon Genesis: Third Impact (v2.6.0)
+# Neon Genesis: Third Impact (v2.7.0)
 
 > *"The Angels are coming. The Evas are waiting. The choice — always — is yours."*
 
@@ -6,12 +6,12 @@ Parallel **Minecraft Java Edition 26.3** (Fabric + NeoForge, Java 25) and **Mine
 
 ---
 
-## Visual Showcase (v2.6.0 Studio Anime EVAs, All 10 Studio Anime Angels, 1-to-3 Player AI Co-Pilot Squad & Entry Plug HUD)
+## Visual Showcase (v2.7.0 Fine-Voxel EVAs & Angels, Smooth Motion & 4 GB Mobile Profile)
 
 ### Studio Anime 3D Hero Close-Ups (EVA Units 01/00/02, MP-EVA S2, Sachiel, Ramiel, Bardiel & Chest-Impaled Lilith)
 ![Studio Anime 3D Hero Close-Ups](preview/visual_showcase_closeups.png)
 
-### All 10 Studio Anime Angels & MP-EVA S2 Complete Overhaul (Zero-Glitch Locomotion & Silhouettes)
+### All 10 Studio Anime Angels & MP-EVA S2 Complete Overhaul (Smooth Locomotion & Silhouettes)
 ![All 10 Studio Anime Angels Overhaul](preview/visual_overhaul_showcase.png)
 
 ### Live Motion, 3D Held Weapons, Octagonal A.T. Field & Angel Attack Kinematics
@@ -53,9 +53,15 @@ Parallel **Minecraft Java Edition 26.3** (Fabric + NeoForge, Java 25) and **Mine
 ---
 
 ## Aternos Servers & Low-End Devices
-- **Zero lag spikes:** All Angel destruction runs through a main-thread **time-sliced queue** (96 blocks/tick default, **32 blocks/tick** in Low-End Mode).
-- **Compact footprint:** All 92 OGG Vorbis audio tracks (BGM, SFX, & original character voices) & 116 textures total ~1.33 MB for fast server downloads.
+- **Time-sliced world edits:** Angel destruction uses a main-thread queue (96 blocks/tick default, **32 blocks/tick** in Low-End Mode).
+- **Compact downloads:** 92 OGG Vorbis audio tracks (BGM, SFX, & character voices) and 116 textures total roughly 1.33 MB.
 - **Enable Low-End / Accessibility Mode anytime:** Bedrock `/ngtimpact:config` (or use your NERV Operations Manual) | Java `/ngtimpact config low-end-toggle` & `reduce-flashes-toggle`.
+
+## v2.7.0 Fine-Voxel Mobile Profile
+- The EVA-01/00/02 and all 10 Angel rigs use original procedural voxel geometry, styled after the crisp block forms in your Sketchfab references; no Sketchfab mesh files are bundled. Visual references: [EVA-01](https://sketchfab.com/3d-models/evangelion-01voxel-62c58882035b402cbfd24e3a045ca66a), [EVA-00](https://sketchfab.com/3d-models/evangelion-00voxel-795da8b09bbd478698c7bbfeec4e076b), [EVA-02](https://sketchfab.com/3d-models/evangelion-02voxel-c9f8da3f5ae841c59e327d8fc3b12475).
+- Automated budget: **at most 128 cubes / 1,536 estimated triangles per giant**, with each atlas capped at **512×512 RGBA** (1 MiB decoded). EVA and Angel geometry is snapped to a **0.25-block grid** and uses four discrete pixel-shading bands; the hero EVA rigs stay at about 115–118 cubes, retaining stepped detail without importing 33k-triangle reference meshes.
+- Sinusoidal bone motion is capped at **8 radians/second**; angel and NPC co-pilot movement is velocity-steered with bounded impulses instead of multi-block teleports. A small bounded step is only a compatibility fallback.
+- Suggested starting settings for a 4 GB phone: **6 chunks**, **Simple** graphics, **Minimal** particles, and in-game Low-End Mode enabled. This is an optimization target, **not a guarantee of identical FPS or compatibility on every 2020 phone**; Minecraft version, chipset, world size and other packs still matter.
 
 ## Key Features
 - **5-Act Story & Playable Antarctica Prologue:** Uncover Adam's Egg (Act 0), rebuild **Tokyo-2** (explicitly tagged as an AU `deliberate_deviation` from canonical Hakone) & awaken NERV HQ in the Geofront (Act 1), survive 9 Angels (Act 2–3), and face SEELE's **Mass-Production S²-Engine EVA Finale** (`is_angel: false` — Units 00 & 02 deploy first; Unit 01 ascends suspended in the sky) before the pitch-black **LCL Void** (Act 4).
@@ -77,8 +83,8 @@ Parallel **Minecraft Java Edition 26.3** (Fabric + NeoForge, Java 25) and **Mine
 | **Soul Alloy Deposit** | Diamond Pickaxe+ | `-58 .. -32` | `-96 .. -36` | 1 Soul Alloy Ingot |
 | **Deep Adam Trace Deposit** | Diamond Pickaxe+ | `-58 .. -44` | `-148 .. -96` | 1 Adam Sample |
 
-## Release Status: `INTERNAL TEST READY`
-- **Automated & Live Server Verification (PASSED):** `validate_all.py` (482 JSONs, 232 PNGs, 184 OGGs, 0 errors/TODOs), **28/28** automated end-to-end tests, Mojang `mct v0.21.0` (0 errors, 0 warnings), and live Mojang Bedrock Dedicated Server `1.26.66.1` (`DEFAULT` Overworld, `pack_loaded=1`, `summon_ok=24/24`, `block_ok=33/33`, `cmd_ok=2`, 0 Content Log errors).
-- **Pending Human Sign-Off for `RELEASE READY`:** Complete the graphical client & multi-player checklist in **`PLAYTEST_CHECKLIST.md`** (Bedrock `.mcaddon` + Java Fabric & NeoForge Gradle builds).
+## Release Status: `AUTOMATED QA PASSED — DEVICE SIGN-OFF PENDING`
+- **Passed on v2.7.0 sources:** repository validator (553 JSON, 325 PNG, 196 OGG, 24 Java sources, 14 Bedrock JS modules; 0 errors/TODOs), **55/55** deterministic gameplay tests, and Mojang Creator Tools `mct v0.21.0` validation of the rebuilt `.mcaddon` (no validation errors; advisory recommendations only).
+- **Not yet a real-device performance claim:** Complete **`PLAYTEST_CHECKLIST.md`** on a Bedrock client and a 2020-era 4 GB phone, including multiplayer and smooth-motion checks. The Java Fabric/NeoForge builds and live Bedrock server test are also still pending; this workspace has no Java/Gradle runtime.
 
 For full lore, parity matrix, traceability, and update steps, see `PLAYTEST_CHECKLIST.md`, `LORE.md`, `PLATFORM_NOTES.md`, `TRACEABILITY.md`, and `UPDATE_RUNBOOK.md`.

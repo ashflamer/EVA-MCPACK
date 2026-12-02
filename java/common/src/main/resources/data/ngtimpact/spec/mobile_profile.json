@@ -1,0 +1,29 @@
+{
+  "profile_id": "mobile_4gb_2020",
+  "version": "2.7.0",
+  "target": "2020-era Bedrock phones with 4 GB RAM; performance target, not a universal device/FPS guarantee",
+  "visual_style": "crisp, nearest-neighbor fine-voxel anime shading",
+  "asset_budgets": {
+    "max_giant_cubes": 128,
+    "triangles_per_cube_estimate": 12,
+    "max_estimated_triangles_per_giant": 1536,
+    "geometry_voxel_grid_step": 0.25,
+    "armor_shading_steps": 4,
+    "max_giant_texture_width": 512,
+    "max_giant_texture_height": 512,
+    "max_giant_texture_pixels": 262144,
+    "max_giant_rgba_atlas_bytes": 1048576
+  },
+  "motion_budgets": {
+    "max_sinusoidal_frequency_radians_per_second": 8.0,
+    "max_horizontal_impulse_blocks_per_tick": 0.16,
+    "max_vertical_impulse_blocks_per_tick": 0.08,
+    "normal_motion_uses_teleport": false
+  },
+  "recommended_in_game_settings": {
+    "render_distance_chunks": 6,
+    "graphics_mode": "Simple",
+    "particles": "Minimal",
+    "low_end_mode": true
+  }
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Procedural Asset Generator for Neon Genesis: Third Impact (v2.1.0)
+Procedural Asset Generator for Neon Genesis: Third Impact (v2.7.0)
 Generates 100% original textures (PNG), shared Bedrock/GeckoLib 3D models (.geo.json),
 Molang animations (.animation.json), and OGG Vorbis music/SFX/pre-baked variants
 from the single source of truth in spec/.
