@@ -1,0 +1,38 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "ngtimpact:recipe_plugsuit_rei"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "ingredients": [
+      {
+        "item": "ngtimpact:bakelite_composite"
+      },
+      {
+        "item": "ngtimpact:bakelite_composite"
+      },
+      {
+        "item": "ngtimpact:bakelite_composite"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:crystallized_lcl"
+      },
+      {
+        "item": "ngtimpact:magi_circuit_fragment"
+      }
+    ],
+    "unlock": {
+      "context": "AlwaysUnlocked"
+    },
+    "result": {
+      "item": "ngtimpact:plugsuit_rei",
+      "count": 1
+    }
+  }
+}

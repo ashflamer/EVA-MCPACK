@@ -1,0 +1,22 @@
+{
+  "format_version": "1.26.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ngtimpact:plugsuit_asuka",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ngtimpact_plugsuit_asuka",
+      "minecraft:max_stack_size": 1,
+      "minecraft:display_name": {
+        "value": "Asuka Langley Soryu Plugsuit 02 (Second Child)"
+      },
+      "minecraft:wearable": {
+        "slot": "slot.armor.chest",
+        "protection": 8
+      }
+    }
+  }
+}

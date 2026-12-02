@@ -2029,12 +2029,14 @@ def main():
         skin.save(JRES / f"textures/entity/{nid}.png")
         previews.append((nid, npc_geo, skin))
 
-    # --- 3b. SHINJI IKARI PLUGSUIT 01 WEARABLE ARMOR + SDAT PLAYER + GENDO LETTER GRAPHICS ---
+    # --- 3b. WEARABLE 3D PLUGSUITS FOR ALL 3 CHILDREN (SHINJI 01 / REI 00 / ASUKA 02) + SDAT + GENDO LETTER ---
     armor_dir = BRP / "textures/models/armor"
     armor_dir.mkdir(parents=True, exist_ok=True)
     for suit_file, base_col, navy_col, accent_col, glow_col in [
-        ("plugsuit_shinji_1.png", (240, 245, 255, 255), (26, 42, 92, 255), (26, 118, 224, 255), (255, 140, 28, 255)),
-        ("plugsuit_eva01_1.png",  (76, 36, 138, 255),   (20, 18, 34, 255), (68, 255, 48, 255),  (255, 146, 28, 255)),
+        ("plugsuit_shinji_1.png", (240, 245, 255, 255), (26, 42, 92, 255),  (26, 118, 224, 255), (255, 140, 28, 255)),
+        ("plugsuit_rei_1.png",    (246, 250, 255, 255), (28, 34, 46, 255),  (212, 232, 252, 255),(0, 212, 255, 255)),
+        ("plugsuit_asuka_1.png",  (214, 28, 38, 255),   (140, 14, 24, 255), (242, 118, 28, 255), (62, 238, 96, 255)),
+        ("plugsuit_eva01_1.png",  (76, 36, 138, 255),   (20, 18, 34, 255),  (68, 255, 48, 255),  (255, 146, 28, 255)),
     ]:
         arm = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
         ad = ImageDraw.Draw(arm, "RGBA")
@@ -2042,18 +2044,23 @@ def main():
         ad.rectangle([16, 16, 39, 31], fill=base_col)
         ad.rectangle([20, 20, 27, 31], fill=navy_col)  # Front chest panel
         ad.rectangle([21, 21, 26, 24], fill=accent_col)
-        ad.rectangle([22, 22, 25, 23], fill=glow_col)  # Iconic orange chest sync monitor
+        ad.rectangle([22, 22, 25, 23], fill=glow_col)  # Iconic chest sync monitor
         ad.rectangle([20, 29, 27, 31], fill=accent_col)  # Waist harness belt
         ad.rectangle([32, 20, 39, 31], fill=navy_col)  # Back dorsal spine panel
         ad.line([(35, 20), (35, 31)], fill=glow_col, width=2)
         ad.rectangle([40, 16, 55, 31], fill=navy_col)  # Sleeves
-        ad.rectangle([40, 20, 55, 23], fill=base_col)  # White shoulder caps
-        ad.rectangle([40, 29, 55, 30], fill=glow_col)  # Orange wrist gauges
+        ad.rectangle([40, 20, 55, 23], fill=base_col)  # Shoulder caps
+        ad.rectangle([40, 29, 55, 30], fill=glow_col)  # Wrist gauges
         arm.save(armor_dir / suit_file)
 
     att_dir = BRP / "attachables"
     att_dir.mkdir(parents=True, exist_ok=True)
-    for item_id, tex_stem in [("plugsuit_standard", "plugsuit_shinji_1"), ("plugsuit_eva01", "plugsuit_eva01_1")]:
+    for item_id, tex_stem in [
+        ("plugsuit_standard", "plugsuit_shinji_1"),
+        ("plugsuit_rei", "plugsuit_rei_1"),
+        ("plugsuit_asuka", "plugsuit_asuka_1"),
+        ("plugsuit_eva01", "plugsuit_eva01_1"),
+    ]:
         write_json(att_dir / f"{item_id}.json", {
             "format_version": "1.10.0",
             "minecraft:attachable": {
@@ -2071,7 +2078,7 @@ def main():
             }
         })
 
-    # Crisp 32x32 Anime Pixel-Art Icons for Shinji's SDAT Player, Gendo's Letter & Plugsuit 01!
+    # Crisp 32x32 Anime Pixel-Art Icons for Shinji's SDAT Player, Gendo's Letter & ALL 3 Children's Plugsuits!
     for icon_root in (BRP / "textures/items", JRES / "textures/item"):
         icon_root.mkdir(parents=True, exist_ok=True)
         # 1. Shinji's SDAT Cassette Player (Track 25/26)
@@ -2098,17 +2105,22 @@ def main():
         gld.point((15, 16), fill=(255, 190, 120, 255))
         gl.save(icon_root / "gendo_letter.png")
 
-        # 3. Shinji Ikari Plugsuit 01 Icon
-        ps_ic = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-        psd = ImageDraw.Draw(ps_ic, "RGBA")
-        psd.rectangle([9, 4, 22, 28], fill=(238, 244, 255, 255), outline=(22, 34, 68, 255))
-        psd.rectangle([4, 6, 9, 20], fill=(28, 46, 102, 255), outline=(18, 26, 54, 255))
-        psd.rectangle([22, 6, 27, 20], fill=(28, 46, 102, 255), outline=(18, 26, 54, 255))
-        psd.rectangle([11, 8, 20, 15], fill=(26, 118, 224, 255))
-        psd.rectangle([13, 10, 18, 12], fill=(255, 140, 28, 255))
-        psd.rectangle([4, 17, 9, 19], fill=(255, 140, 28, 255))
-        psd.rectangle([22, 17, 27, 19], fill=(255, 140, 28, 255))
-        ps_ic.save(icon_root / "plugsuit_standard.png")
+        # 3. All 3 Children's Plugsuit Icons (Shinji 01 / Rei 00 / Asuka 02)
+        for p_fname, body_c, sleeve_c, chest_c, gauge_c in [
+            ("plugsuit_standard.png", (238, 244, 255, 255), (28, 46, 102, 255),  (26, 118, 224, 255), (255, 140, 28, 255)),
+            ("plugsuit_rei.png",      (246, 250, 255, 255), (34, 40, 54, 255),   (206, 228, 248, 255),(0, 212, 255, 255)),
+            ("plugsuit_asuka.png",    (216, 28, 40, 255),   (150, 16, 26, 255),  (242, 118, 28, 255), (62, 238, 96, 255)),
+        ]:
+            ps_ic = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+            psd = ImageDraw.Draw(ps_ic, "RGBA")
+            psd.rectangle([9, 4, 22, 28], fill=body_c, outline=(22, 28, 44, 255))
+            psd.rectangle([4, 6, 9, 20], fill=sleeve_c, outline=(18, 22, 36, 255))
+            psd.rectangle([22, 6, 27, 20], fill=sleeve_c, outline=(18, 22, 36, 255))
+            psd.rectangle([11, 8, 20, 15], fill=chest_c)
+            psd.rectangle([13, 10, 18, 12], fill=gauge_c)
+            psd.rectangle([4, 17, 9, 19], fill=gauge_c)
+            psd.rectangle([22, 17, 27, 19], fill=gauge_c)
+            ps_ic.save(icon_root / p_fname)
 
     # --- 4. UPGRADED 3D SPECIAL ENTITIES ---
     for sid, fn in [

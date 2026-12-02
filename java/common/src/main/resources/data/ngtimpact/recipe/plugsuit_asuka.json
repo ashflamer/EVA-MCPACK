@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "ngtimpact:bakelite_composite",
+    "ngtimpact:bakelite_composite",
+    "ngtimpact:bakelite_composite",
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:crystallized_lcl",
+    "ngtimpact:magi_circuit_fragment"
+  ],
+  "result": {
+    "id": "ngtimpact:plugsuit_asuka",
+    "count": 1
+  }
+}

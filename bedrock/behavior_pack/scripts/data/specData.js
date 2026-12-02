@@ -441,6 +441,30 @@ export const SPEC = {
         "output_count": 1
       },
       {
+        "id": "plugsuit_rei",
+        "name": "Rei Ayanami Plugsuit 00 (First Child)",
+        "color": "#EAF4FF",
+        "stack_size": 1,
+        "recipe": {
+          "bakelite_composite": 3,
+          "crystallized_lcl": 2,
+          "magi_circuit_fragment": 1
+        },
+        "output_count": 1
+      },
+      {
+        "id": "plugsuit_asuka",
+        "name": "Asuka Langley Soryu Plugsuit 02 (Second Child)",
+        "color": "#D21E28",
+        "stack_size": 1,
+        "recipe": {
+          "bakelite_composite": 3,
+          "crystallized_lcl": 2,
+          "magi_circuit_fragment": 1
+        },
+        "output_count": 1
+      },
+      {
         "id": "plugsuit_eva01",
         "name": "Plugsuit 01 (Lilith Resonance)",
         "color": "#4B2E83",

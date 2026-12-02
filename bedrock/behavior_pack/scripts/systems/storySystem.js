@@ -595,6 +595,8 @@ export const PILOT_PERSONAS = {
     designation: "Third Child",
     unitId: "eva_unit_01",
     unitName: "EVA Unit-01 (Test Type)",
+    plugsuitItem: "ngtimpact:plugsuit_standard",
+    plugsuitIcon: "textures/items/plugsuit_standard",
     color: "§d",
     motto: "I mustn't run away. I mustn't run away. I mustn't run away!"
   },
@@ -604,6 +606,8 @@ export const PILOT_PERSONAS = {
     designation: "First Child",
     unitId: "eva_unit_00",
     unitName: "EVA Unit-00 (Prototype)",
+    plugsuitItem: "ngtimpact:plugsuit_rei",
+    plugsuitIcon: "textures/items/plugsuit_rei",
     color: "§b",
     motto: "If I die, I can be replaced... No. I am myself."
   },
@@ -613,6 +617,8 @@ export const PILOT_PERSONAS = {
     designation: "Second Child",
     unitId: "eva_unit_02",
     unitName: "EVA Unit-02 (Production Model)",
+    plugsuitItem: "ngtimpact:plugsuit_asuka",
+    plugsuitIcon: "textures/items/plugsuit_asuka",
     color: "§c",
     motto: "Anta baka?! Watch how a real Evangelion pilot fights!"
   }
@@ -790,18 +796,123 @@ export function getPilotPersona(player) {
   return PILOT_PERSONAS[ps.pilotCharacter] || PILOT_PERSONAS.shinji;
 }
 
-export function setPilotPersona(player, personaId) {
+/**
+ * Automatic 3-Pilot Co-Op Squad Assignment on Join:
+ * - Player 1 -> Shinji Ikari (Third Child — EVA-01 + Shinji Plugsuit 01)
+ * - Player 2 -> Rei Ayanami (First Child — EVA-00 + Rei Plugsuit 00)
+ * - Player 3 -> Asuka Langley Soryu (Second Child — EVA-02 + Asuka Plugsuit 02)
+ * - Player 4+ cycles cleanly and can still switch anytime via Gendo's Letter!
+ */
+export function assignSquadPersonaOnJoin(player) {
+  const ws = getWorldState();
+  if (!ws.squadRoster) ws.squadRoster = { shinji: null, rei: null, asuka: null };
+  const order = ["shinji", "rei", "asuka"];
+
+  // Keep existing slot if rejoining
+  let assignedId = order.find(id => ws.squadRoster[id] === player.id);
+  if (!assignedId) {
+    // Take first unclaimed slot (preferring Shinji -> Rei -> Asuka)
+    assignedId = order.find(id => !ws.squadRoster[id]);
+  }
+  if (!assignedId) {
+    const allOnline = world.getAllPlayers ? world.getAllPlayers() : [];
+    assignedId = order[Math.max(0, allOnline.length - 1) % order.length];
+  } else {
+    ws.squadRoster[assignedId] = player.id;
+    saveWorldState(ws);
+  }
+
+  const ps = getPilotState(player);
+  ps.pilotCharacter = assignedId;
+  ps.bondedEvaId = PILOT_PERSONAS[assignedId].unitId;
+  savePilotState(player, ps);
+  return PILOT_PERSONAS[assignedId];
+}
+
+export function setPilotPersona(player, personaId, grantSuit = true) {
   if (!PILOT_PERSONAS[personaId]) return false;
+  const ws = getWorldState();
+  if (!ws.squadRoster) ws.squadRoster = { shinji: null, rei: null, asuka: null };
+  for (const k of ["shinji", "rei", "asuka"]) {
+    if (ws.squadRoster[k] === player.id) ws.squadRoster[k] = null;
+  }
+  ws.squadRoster[personaId] = player.id;
+  saveWorldState(ws);
+
   const ps = getPilotState(player);
   ps.pilotCharacter = personaId;
-  if (personaId === "shinji") ps.bondedEvaId = "eva_unit_01";
-  else if (personaId === "rei") ps.bondedEvaId = "eva_unit_00";
-  else if (personaId === "asuka") ps.bondedEvaId = "eva_unit_02";
+  ps.bondedEvaId = PILOT_PERSONAS[personaId].unitId;
   savePilotState(player, ps);
+
   const persona = PILOT_PERSONAS[personaId];
+  if (grantSuit) {
+    try {
+      const inv = player.getComponent("minecraft:inventory")?.container;
+      if (inv) inv.addItem(new ItemStack(persona.plugsuitItem, 1));
+    } catch {}
+  }
   player.sendMessage(`${persona.color}[PILOT IDENTITY] §fYou are now playing as ${persona.color}§l${persona.name} §7(${persona.designation} — ${persona.unitName})§f!`);
   player.sendMessage(`§7"${persona.motto}"`);
   return true;
+}
+
+/**
+ * Ensures the requested EVA units (or ALL 3 EVAs in Co-Op!) stand ready on the Central Dogma / Tokyo-2 Launch Bays!
+ */
+export function ensureSquadEvasReady(dimension, ws, evaIds = ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
+  if (!dimension) return [];
+  const bay = ws.hqOrigin || ws.centralDogmaOrigin || { x: 0, y: 70, z: 0 };
+  const offsets = {
+    eva_unit_00: { dx: -10, dz: 18, tag: "§bEVA UNIT-00 (REI)" },
+    eva_unit_01: { dx: 0,   dz: 18, tag: "§dEVA UNIT-01 (SHINJI)" },
+    eva_unit_02: { dx: 10,  dz: 18, tag: "§cEVA UNIT-02 (ASUKA)" }
+  };
+  const ready = [];
+  for (const eid of evaIds) {
+    ws.evaAssembled[eid] = true;
+    try {
+      const evaType = `ngtimpact:${eid}`;
+      const existing = dimension.getEntities({ type: evaType });
+      if (existing && existing.length > 0) {
+        ready.push(eid);
+        continue;
+      }
+      const off = offsets[eid] || { dx: 6, dz: 18, tag: eid };
+      const spawned = dimension.spawnEntity(evaType, { x: bay.x + off.dx, y: bay.y + 1, z: bay.z + off.dz });
+      if (spawned) {
+        spawned.nameTag = off.tag;
+        ready.push(eid);
+      }
+    } catch {}
+  }
+  saveWorldState(ws);
+  return ready;
+}
+
+/**
+ * Rallies ALL connected co-op squad members together to Central Dogma and deploys all 3 EVAs side-by-side!
+ */
+export function rallyCoopSquadToCentralDogma(initiator, includeAllThreeEvas = true) {
+  let ws = getWorldState();
+  if (!ws.structuresBuilt.tokyo2 && initiator && initiator.dimension) {
+    buildNervHqAndTokyo2(initiator.dimension, initiator.location || { x: 0, y: 70, z: 0 }, {
+      survivalMode: true,
+      farFromAntarctica: true
+    });
+    ws = getWorldState();
+  }
+  const dogma = ws.centralDogmaOrigin || ws.hqOrigin || initiator?.location || { x: 0, y: 70, z: 0 };
+  const allPlayers = world.getAllPlayers ? world.getAllPlayers() : (initiator ? [initiator] : []);
+  allPlayers.forEach((p, idx) => {
+    try {
+      p.teleport({ x: dogma.x + (idx - 1) * 2, y: dogma.y + 1, z: dogma.z });
+      p.sendMessage("§b[NERV CO-OP SQUAD RALLY] §fAll Evangelion Pilots assembled in §eCentral Dogma§f — Units 00, 01 & 02 are fueled and ready on the launch bays!");
+    } catch {}
+  });
+  const spawnedEvas = includeAllThreeEvas && initiator?.dimension
+    ? ensureSquadEvasReady(initiator.dimension, ws, ["eva_unit_00", "eva_unit_01", "eva_unit_02"])
+    : [];
+  return { ralliedCount: allPlayers.length, spawnedEvas };
 }
 
 /**
@@ -831,7 +942,7 @@ export function useSdatPlayer(player, currentTick = 0) {
 
 /**
  * Plays a full scripted Neon Genesis Evangelion Anime Episode (Title Card + Japanese/English Subtitle +
- * Multi-Beat Character Dialogue + Auto-Readies EVA-01/02 in Central Dogma + Spawns Episode Angel)!
+ * Multi-Beat Character Dialogue + Full Co-Op Squad Teleport & All-3-EVA Launch Readiness + Episode Angel)!
  */
 export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
   const ep = ANIME_EPISODES.find(e => e.ep === episodeNum) || ANIME_EPISODES[1];
@@ -856,55 +967,57 @@ export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
     });
   }
   const latestWs = getWorldState();
+  const allPlayers = world.getAllPlayers ? world.getAllPlayers() : (player ? [player] : []);
+  const isCoop = allPlayers.length >= 2;
 
-  // Ensure Shinji is standing inside Central Dogma / Tokyo-2 with EVA-01 ready in Cage 01!
+  // Ensure the ENTIRE squad stands together in Central Dogma with matching Plugsuits & EVAs ready!
   const dogma = latestWs.centralDogmaOrigin || latestWs.hqOrigin || player.location || { x: 0, y: 70, z: 0 };
   if (ep.ep >= 1 && player && player.dimension) {
     const dim = player.dimension;
-    // Teleport Shinji to Central Dogma if still back at Antarctica
-    try {
-      const loc = player.location || { x: 0, y: 70, z: 0 };
-      const distSq = (loc.x - dogma.x) ** 2 + (loc.z - dogma.z) ** 2;
-      if (distSq > 160 * 160) {
-        player.teleport({ x: dogma.x, y: dogma.y + 1, z: dogma.z });
-      }
-    } catch {}
-    // Auto-spawn the Episode's EVA (e.g., EVA-01 in Cage 01!) if none exists nearby so Shinji can board immediately!
-    if (ep.autoDeployEva) {
+    // Teleport ALL online squad members together to Central Dogma if anyone is far away
+    allPlayers.forEach((p, idx) => {
       try {
-        const evaType = `ngtimpact:${ep.autoDeployEva}`;
-        const existing = dim.getEntities({ type: evaType });
-        if (!existing || existing.length === 0) {
-          const bay = latestWs.hqOrigin || dogma;
-          const spawnedEva = dim.spawnEntity(evaType, { x: bay.x + 6, y: bay.y + 1, z: bay.z + 18 });
-          if (spawnedEva) {
-            spawnedEva.nameTag = ep.autoDeployEva === "eva_unit_01" ? "§dEVA UNIT-01 (SHINJI)" : (ep.autoDeployEva === "eva_unit_02" ? "§cEVA UNIT-02 (ASUKA)" : "§bEVA UNIT-00 (REI)");
+        const loc = p.location || { x: 0, y: 70, z: 0 };
+        const distSq = (loc.x - dogma.x) ** 2 + (loc.z - dogma.z) ** 2;
+        if (distSq > 160 * 160) {
+          p.teleport({ x: dogma.x + (idx - 1) * 2, y: dogma.y + 1, z: dogma.z });
+        }
+      } catch {}
+    });
+
+    // In 2+ player Co-Op, spawn ALL 3 EVAs (00, 01, 02) side-by-side so every Child launches together!
+    const targetEvas = isCoop
+      ? ["eva_unit_00", "eva_unit_01", "eva_unit_02"]
+      : (ep.autoDeployEva ? [ep.autoDeployEva] : []);
+    if (targetEvas.length > 0) {
+      ensureSquadEvasReady(dim, latestWs, targetEvas);
+    }
+
+    // Equip EVERY online pilot with their Child's matching wearable Plugsuit & Episode signature weapon!
+    for (const p of allPlayers) {
+      const pPersona = getPilotPersona(p);
+      try {
+        const inv = p.getComponent("minecraft:inventory")?.container;
+        if (inv) {
+          let hasPlugsuit = false;
+          let hasWpn = !ep.grantWeapon;
+          const size = typeof inv.size === "number" ? inv.size : 0;
+          for (let i = 0; i < size; i++) {
+            const item = inv.getItem(i);
+            if (!item) continue;
+            if (item.typeId === pPersona.plugsuitItem || item.typeId === "ngtimpact:plugsuit_eva01") hasPlugsuit = true;
+            if (ep.grantWeapon && item.typeId === `ngtimpact:${ep.grantWeapon}`) hasWpn = true;
           }
+          if (!hasPlugsuit) inv.addItem(new ItemStack(pPersona.plugsuitItem, 1));
+          if (!hasWpn && ep.grantWeapon) inv.addItem(new ItemStack(`ngtimpact:${ep.grantWeapon}`, 1));
         }
       } catch {}
     }
-    // Equip Shinji's Plugsuit 01 & Episode signature weapon if needed!
-    try {
-      const inv = player.getComponent("minecraft:inventory")?.container;
-      if (inv) {
-        let hasPlugsuit = false;
-        let hasWpn = !ep.grantWeapon;
-        const size = typeof inv.size === "number" ? inv.size : 0;
-        for (let i = 0; i < size; i++) {
-          const item = inv.getItem(i);
-          if (!item) continue;
-          if (item.typeId === "ngtimpact:plugsuit_standard" || item.typeId === "ngtimpact:plugsuit_eva01") hasPlugsuit = true;
-          if (ep.grantWeapon && item.typeId === `ngtimpact:${ep.grantWeapon}`) hasWpn = true;
-        }
-        if (!hasPlugsuit) inv.addItem(new ItemStack("ngtimpact:plugsuit_standard", 1));
-        if (!hasWpn && ep.grantWeapon) inv.addItem(new ItemStack(`ngtimpact:${ep.grantWeapon}`, 1));
-      }
-    } catch {}
   }
 
   // Authentic Neon Genesis Evangelion Anime Episode Title Card (Japanese + English + BGM + Sting!)
   playBgmForAll(ep.bgm || "bgm_02_geofront", 0.70);
-  for (const p of world.getAllPlayers()) {
+  for (const p of allPlayers) {
     try {
       p.camera?.fade({ fadeColor: { red: 0.02, green: 0.02, blue: 0.05 }, fadeTime: { fadeInTime: 0.35, holdTime: 1.0, fadeOutTime: 0.65 } });
       p.onScreenDisplay?.setTitle(`§f§l${ep.jp}`, {
@@ -917,6 +1030,9 @@ export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
     p.sendMessage(`§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
     p.sendMessage(`§f§l${ep.jp}  §8//  §6§l${ep.title}`);
     p.sendMessage(`§e[OBJECTIVE] §f${ep.objective}`);
+    if (isCoop) {
+      p.sendMessage(`§b[CO-OP SQUAD ACTIVE] §fAll 3 EVAs (§b00§f, §d01§f, §c02§f) are deployed on the launch bays for your squad!`);
+    }
     p.sendMessage(`§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
   }
 
@@ -945,20 +1061,22 @@ export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
     try { system.runTimeout(triggerSpawn, 60); } catch { triggerSpawn(); }
   }
 
-  // Special Episode 24: Guide Shinji directly to Kaworu & Lilith in Terminal Dogma!
-  if (ep.ep === 24 && latestWs.terminalDogmaOrigin && player) {
-    try {
-      player.teleport({ x: latestWs.terminalDogmaOrigin.x, y: latestWs.terminalDogmaOrigin.y + 1, z: latestWs.terminalDogmaOrigin.z - 4 });
-    } catch {}
+  // Special Episode 24: Guide entire squad directly to Kaworu & Lilith in Terminal Dogma!
+  if (ep.ep === 24 && latestWs.terminalDogmaOrigin) {
+    allPlayers.forEach((p, idx) => {
+      try {
+        p.teleport({ x: latestWs.terminalDogmaOrigin.x + (idx - 1), y: latestWs.terminalDogmaOrigin.y + 1, z: latestWs.terminalDogmaOrigin.z - 4 });
+      } catch {}
+    });
   }
 
-  return { episode: ep.ep, title: ep.title, angelId: ep.angelId, persona: ps.pilotCharacter };
+  return { episode: ep.ep, title: ep.title, angelId: ep.angelId, persona: ps.pilotCharacter, coopSquad: isCoop };
 }
 
 /**
- * Opens Shinji Ikari's Anime Episode Story Journal (triggered by using Gendo's Summons Letter!).
- * Lets the player play straight through ALL 12 iconic Evangelion Episodes, equip Shinji's Plugsuit 01,
- * jump into EVA-01 immediately, play SDAT Track 25/26, or switch Child identity in multiplayer!
+ * Opens the NERV Pilot Story Journal & Co-Op Squad Command Menu (triggered by Gendo's Summons Letter!).
+ * Shows live 3-Child Co-Op Roster (Shinji / Rei / Asuka), personalized Plugsuit/EVA launch, Squad Rally,
+ * SDAT Cassette Player, and Full 12-Episode Select!
  */
 export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn = null) {
   const ws = getWorldState();
@@ -969,12 +1087,21 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
   const curIdx = ANIME_EPISODES.findIndex(e => e.ep === curEp.ep);
   const nextEp = ANIME_EPISODES[Math.min(ANIME_EPISODES.length - 1, curIdx + 1)];
 
+  // Build live Co-Op Squad Roster line
+  const onlinePlayers = world.getAllPlayers ? world.getAllPlayers() : [player];
+  const rosterSlots = ["shinji", "rei", "asuka"].map(cid => {
+    const match = onlinePlayers.find(op => getPilotState(op).pilotCharacter === cid);
+    const pp = PILOT_PERSONAS[cid];
+    return `${pp.color}${pp.name.split(" ")[0]}§7: §f${match ? match.name : "Open"}`;
+  }).join(" §8| ");
+
   const form = new ActionFormData()
     .title(`§6╔ NEON GENESIS EVANGELION — ${persona.name.toUpperCase()} ╗`)
     .body(
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       `§fPilot: ${persona.color}§l${persona.name} §7(${persona.designation})\n` +
       `§fAssigned Unit: §e${persona.unitName} §8| §fSync: §a${ps.syncRate}%\n` +
+      `§fCo-Op Squad (${onlinePlayers.length}): ${rosterSlots}\n` +
       `§fCurrent Episode: §6${curEp.jp}\n` +
       `§f${curEp.title}\n` +
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
@@ -982,11 +1109,12 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
       `§7"${persona.motto}"`
     )
     .button(`▶ PLAY NEXT: Ep.${nextEp.ep} — ${nextEp.title.split(":")[1]?.trim() || nextEp.title}`, "textures/items/gendo_letter")
-    .button("⚡ Equip Shinji Plugsuit 01 + Prog Knife", "textures/items/plugsuit_standard")
-    .button("🤖 Launch / Board EVA Unit-01 NOW", "textures/items/eva_ctrl_primary_strike")
+    .button(`⚡ Equip ${persona.name.split(" ")[0]}'s Plugsuit + Prog Knife`, persona.plugsuitIcon)
+    .button(`🤖 Launch / Board ${persona.unitName.split(" ")[1] || "EVA"} NOW`, "textures/items/eva_ctrl_primary_strike")
     .button(`🎧 Play SDAT Cassette (Track ${ps.sdatTrack || 25})`, "textures/items/sdat_player")
     .button("📜 Episode Select (Ep. 01 – End of Eva)", "textures/items/nerv_field_guide")
-    .button("👤 Switch Child (Shinji / Rei / Asuka)", "textures/items/sync_crystal");
+    .button("👤 Switch Child (Shinji / Rei / Asuka)", "textures/items/sync_crystal")
+    .button("👥 Rally Co-Op Squad & Deploy All 3 EVAs", "textures/items/eva_ctrl_radio_panel");
 
   form.show(player).then(res => {
     if (res.canceled) return;
@@ -996,12 +1124,13 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
       try {
         const inv = player.getComponent("minecraft:inventory")?.container;
         if (inv) {
-          inv.addItem(new ItemStack("ngtimpact:plugsuit_standard", 1));
+          inv.addItem(new ItemStack(persona.plugsuitItem, 1));
           inv.addItem(new ItemStack("ngtimpact:progressive_knife", 1));
         }
       } catch {}
-      player.sendMessage("§b[NERV LOCKER] §fEquipped §eShinji Ikari Plugsuit 01§f & §eProgressive Knife (PKN-01C)§f! Put the Plugsuit into your Chest Armor slot!");
+      player.sendMessage(`§b[NERV LOCKER] §fEquipped ${persona.color}${persona.name}'s Plugsuit§f & §eProgressive Knife (PKN-01C)§f! Put the Plugsuit into your Chest Armor slot!`);
     } else if (res.selection === 2) {
+      if (player.dimension) ensureSquadEvasReady(player.dimension, getWorldState(), [persona.unitId]);
       if (typeof boardEvaFn === "function") boardEvaFn(player);
       else playAnimeEpisode(player, Math.max(1, curEpNum), spawnAngelFn);
     } else if (res.selection === 3) {
@@ -1021,17 +1150,19 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
     } else if (res.selection === 5) {
       const charForm = new ActionFormData()
         .title("§b╔ SELECT EVANGELION PILOT IDENTITY ╗")
-        .body("§fChoose which Child you are playing as in this Neon Genesis Evangelion storyline:")
+        .body("§fChoose which Child you are playing as (auto-grants your matching 3D wearable Plugsuit!):")
         .button("Shinji Ikari — Third Child (EVA-01)", "textures/items/plugsuit_standard")
-        .button("Rei Ayanami — First Child (EVA-00)", "textures/items/sync_crystal")
-        .button("Asuka Langley Soryu — Second Child (EVA-02)", "textures/items/eva_ctrl_primary_strike");
+        .button("Rei Ayanami — First Child (EVA-00)", "textures/items/plugsuit_rei")
+        .button("Asuka Langley Soryu — Second Child (EVA-02)", "textures/items/plugsuit_asuka");
       charForm.show(player).then(cRes => {
         if (cRes.canceled) return;
         const ids = ["shinji", "rei", "asuka"];
-        if (ids[cRes.selection]) setPilotPersona(player, ids[cRes.selection]);
+        if (ids[cRes.selection]) setPilotPersona(player, ids[cRes.selection], true);
       }).catch(() => {});
+    } else if (res.selection === 6) {
+      rallyCoopSquadToCentralDogma(player, true);
     }
   }).catch(() => {});
-  return { episode: curEp.ep, persona: persona.id };
+  return { episode: curEp.ep, persona: persona.id, squadSize: onlinePlayers.length };
 }
 

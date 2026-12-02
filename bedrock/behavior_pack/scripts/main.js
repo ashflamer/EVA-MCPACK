@@ -30,7 +30,9 @@ import {
   openMagiTerminalMenu,
   openStoryCampaignDialog,
   useSdatPlayer,
-  openShinjiStoryJournal
+  openShinjiStoryJournal,
+  assignSquadPersonaOnJoin,
+  ensureSquadEvasReady
 } from "./systems/storySystem.js";
 import { interactWithNpc, tryTriggerMonologue } from "./systems/npcSystem.js";
 import {
@@ -324,21 +326,24 @@ export function initializeThirdImpactPack() {
       const isLateJoin = ws.act > 0 || ws.angelsDefeated.length > 0 || Boolean(ws.activeEncounterSync) || ws.recovery.active;
       ps.joinedMidCampaign = isLateJoin;
       savePilotState(player, ps);
+
+      // Auto-assign 3-Pilot Co-Op Squad role: Player 1 = Shinji (01), Player 2 = Rei (00), Player 3 = Asuka (02)!
+      const persona = assignSquadPersonaOnJoin(player);
       giveItemSafe(player, "ngtimpact:gendo_letter", 1);
       giveItemSafe(player, "ngtimpact:sdat_player", 1);
-      giveItemSafe(player, "ngtimpact:plugsuit_standard", 1);
+      giveItemSafe(player, persona.plugsuitItem, 1);
       giveItemSafe(player, "ngtimpact:nerv_field_guide", 1);
       giveItemSafe(player, "ngtimpact:empty_sample_vial", 1);
       try {
-        player.onScreenDisplay?.setTitle("§d§lSHINJI IKARI — THIRD CHILD", {
-          subtitle: "§6Use Gendo's Letter to Play Full Anime Storyline (Ep.01 – End of Eva)",
+        player.onScreenDisplay?.setTitle(`${persona.color}§l${persona.name.toUpperCase()} — ${persona.designation.toUpperCase()}`, {
+          subtitle: `§6Assigned ${persona.unitName} • Use Gendo's Letter for Story & Co-Op Squad`,
           fadeInDuration: 10,
           stayDuration: 80,
           fadeOutDuration: 20
         });
       } catch {}
       player.sendMessage(`§9[${SPEC.branding.rename_layer.display_name}] §f${SPEC.branding.accessibility_defaults.content_warning_notice}`);
-      player.sendMessage("§d[SHINJI IKARI — THIRD CHILD] §fYou received §eGendo's Summons Letter§f (Full Anime Episode Storyline), §bShinji's SDAT Player§f, §9Shinji Plugsuit 01§f (wear on Chest!), & §eNERV Operations Manual§f!");
+      player.sendMessage(`${persona.color}[${persona.name.toUpperCase()} — ${persona.designation.toUpperCase()}] §fAssigned §e${persona.unitName}§f! Equipped §eGendo's Letter§f (12-Episode Story & Co-Op Squad), §bSDAT Player§f & your wearable §9Plugsuit§f (Chest slot)!`);
       if (ws.act === 0 && !isLateJoin) {
         // Act 0 spawns ONLY the Antarctica Expedition Dome here; Tokyo-2 & Underground Central Dogma
         // build FAR, FAR AWAY (+2400, +2400) when the player fills the Glass Vial on Adam's Egg!
@@ -349,6 +354,13 @@ export function initializeThirdImpactPack() {
           }, 80);
         }
       } else if (isLateJoin) {
+        // Teleport late-joining co-op friend straight to Central Dogma & ready their assigned EVA!
+        const latestWs = getWorldState();
+        const dogma = latestWs.centralDogmaOrigin || latestWs.hqOrigin;
+        if (dogma) {
+          try { player.teleport({ x: dogma.x, y: dogma.y + 1, z: dogma.z }); } catch {}
+          if (player.dimension) ensureSquadEvasReady(player.dimension, latestWs, [persona.unitId]);
+        }
         handlePilotReconnect(player, tickCounter);
       }
     } else {

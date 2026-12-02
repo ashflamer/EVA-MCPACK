@@ -114,7 +114,10 @@ import {
   setPilotPersona,
   useSdatPlayer,
   playAnimeEpisode,
-  openShinjiStoryJournal
+  openShinjiStoryJournal,
+  assignSquadPersonaOnJoin,
+  ensureSquadEvasReady,
+  rallyCoopSquadToCentralDogma
 } from "../bedrock/behavior_pack/scripts/systems/storySystem.js";
 import {
   enqueueCityDestruction,
@@ -2433,11 +2436,11 @@ test("50. 3-S2-MP-EVA Halo Sky Ascension (+150 Blocks, 1st & 3rd Person Safe) + 
 });
 
 test("51. Live Playtest Fixes: Pack v2.3.0 Cache-Bust, Zero EVA Kick-Out, Spawnable Helicopter, Fitted Lilith, Realistic Volcano, NPC/Training Interactions & Active EVA HUD", () => {
-  // 1. Pack version bumped to [2, 4, 0] across BP, RP & GameTest (prevents stale Bedrock mobile cache!)
+  // 1. Pack version bumped to [2, 5, 0] across BP, RP & GameTest (prevents stale Bedrock mobile cache!)
   const bpMan = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/manifest.json"), "utf-8"));
   const rpMan = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/manifest.json"), "utf-8"));
-  assert.deepEqual(bpMan.header.version, [2, 4, 0]);
-  assert.deepEqual(rpMan.header.version, [2, 4, 0]);
+  assert.deepEqual(bpMan.header.version, [2, 5, 0]);
+  assert.deepEqual(rpMan.header.version, [2, 5, 0]);
 
   // 2. Render controller format_version 1.10.0 so query.property() hides unheld 3D weapons & A.T. Field cleanly!
   const rc = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/render_controllers/eva.render_controllers.json"), "utf-8"));
@@ -2556,6 +2559,53 @@ test("52. Studio Anime EVA Remodel + Shinji Ikari Identity (Plugsuit 01, SDAT Pl
   __uiMock.nextSelection = 3; // SDAT button in Shinji Story Journal
   const jRes = openShinjiStoryJournal(shinji);
   assert.equal(jRes.persona, "shinji");
+});
+
+test("53. Full 3-Pilot Co-Op Auto-Squad Mode (Auto Shinji/Rei/Asuka, Wearable Plugsuits 01/00/02, All-3-EVA Co-Op Launch & Squad Rally)", () => {
+  // 1. All 3 Children have wearable chestplate Plugsuits + Bedrock 3D attachables + custom armor textures!
+  for (const [itemId, texStem] of [
+    ["plugsuit_standard", "plugsuit_shinji_1"],
+    ["plugsuit_rei", "plugsuit_rei_1"],
+    ["plugsuit_asuka", "plugsuit_asuka_1"]
+  ]) {
+    const it = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/items/${itemId}.json`), "utf-8"))["minecraft:item"];
+    assert.equal(it.components["minecraft:wearable"].slot, "slot.armor.chest", `${itemId} must be wearable on chest slot!`);
+    assert.ok(fs.existsSync(path.resolve(`bedrock/resource_pack/attachables/${itemId}.json`)), `${itemId} must have Bedrock attachable!`);
+    assert.ok(fs.existsSync(path.resolve(`bedrock/resource_pack/textures/models/armor/${texStem}.png`)), `${texStem}.png armor texture must exist!`);
+  }
+
+  // 2. 3 players joining auto-assign strictly into Shinji (EVA-01), Rei (EVA-00), Asuka (EVA-02)!
+  const { dim, players } = setupFreshWorld(3);
+  const [p1, p2, p3] = players;
+  const r1 = assignSquadPersonaOnJoin(p1);
+  const r2 = assignSquadPersonaOnJoin(p2);
+  const r3 = assignSquadPersonaOnJoin(p3);
+  assert.equal(r1.id, "shinji");
+  assert.equal(r1.plugsuitItem, "ngtimpact:plugsuit_standard");
+  assert.equal(r2.id, "rei");
+  assert.equal(r2.plugsuitItem, "ngtimpact:plugsuit_rei");
+  assert.equal(r3.id, "asuka");
+  assert.equal(r3.plugsuitItem, "ngtimpact:plugsuit_asuka");
+
+  // 3. Launching Episode 01 in 3-player Co-Op spawns ALL 3 EVAs (00, 01, 02) & teleports ALL 3 squad members together!
+  p1.location = { x: 0, y: 70, z: 0 };
+  p2.location = { x: 10, y: 70, z: 5 };
+  p3.location = { x: -12, y: 70, z: -8 };
+  const epRes = playAnimeEpisode(p1, 1, (d, aid, pos) => spawnAngelEncounter(d, aid, pos));
+  assert.equal(epRes.coopSquad, true, "2+ online players must activate Co-Op Squad launch!");
+  assert.ok(dim.getEntities({ type: "ngtimpact:eva_unit_00" }).length >= 1, "Co-Op Episode launch must deploy EVA-00 for Rei!");
+  assert.ok(dim.getEntities({ type: "ngtimpact:eva_unit_01" }).length >= 1, "Co-Op Episode launch must deploy EVA-01 for Shinji!");
+  assert.ok(dim.getEntities({ type: "ngtimpact:eva_unit_02" }).length >= 1, "Co-Op Episode launch must deploy EVA-02 for Asuka!");
+  // All 3 players moved from Antarctica (0,0) to distant Tokyo-2 Central Dogma (+2400, +2400) together!
+  for (const pl of [p1, p2, p3]) {
+    assert.ok(pl.location.x > 1000 && pl.location.z > 1000, `${pl.name} must teleport together with squad to Central Dogma!`);
+    assert.ok(pl.titles.some(t => String(t.title).includes("第壱話")), `${pl.name} must see Episode 01 anime title card!`);
+  }
+
+  // 4. Rally Co-Op Squad regroups all 3 players cleanly!
+  const rally = rallyCoopSquadToCentralDogma(p2, true);
+  assert.equal(rally.ralliedCount, 3);
+  assert.equal(rally.spawnedEvas.length, 3);
 });
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
