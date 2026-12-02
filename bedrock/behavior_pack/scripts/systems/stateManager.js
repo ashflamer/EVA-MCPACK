@@ -165,7 +165,7 @@ export function defaultWorldState() {
       fullScaleEvas: true,
       subtitlesAlwaysOn: true,
       suppressVanillaHostiles: true,
-      infiniteWorldStreaming: true
+      infiniteWorldStreaming: false
     }
   };
 }
@@ -197,6 +197,8 @@ export function defaultPilotState(playerName) {
     inRedLclRealm: false,
     personalEnding: null,
     pilotingEvaId: null,
+    boardedAtTick: 0,
+    missedRideChecks: 0,
     bondedEvaId: null, // EVA this player crafted or ran their 1st mission in (+Sync & performance affinity!)
     equippedWeapon: "progressive_knife",
     umbilicalConnected: true,

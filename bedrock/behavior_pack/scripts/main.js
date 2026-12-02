@@ -392,6 +392,12 @@ export function initializeThirdImpactPack() {
       if (!attacker || attacker.typeId !== "minecraft:player") return;
       syncMountedEvaPilot(attacker);
       try {
+        // Punching / attacking a Dummy System Training Drone ALSO triggers Dummy Sync Training (+10% Sync)!
+        const target = ev.hitEntity;
+        if (target && target.typeId === "ngtimpact:training_drone") {
+          trainWithDummySystem(attacker, tickCounter);
+          return;
+        }
         const eq = attacker.getComponent("minecraft:equippable");
         const held = eq && typeof eq.getEquipment === "function" ? eq.getEquipment("Mainhand") : null;
         const heldId = held?.typeId;
@@ -404,7 +410,6 @@ export function initializeThirdImpactPack() {
         }
         // Any EVA pilot punching an Angel directly with EVA fists still deals real multiplayer combat damage!
         const ps = getPilotState(attacker);
-        const target = ev.hitEntity;
         if (ps.pilotingEvaId && target && typeof target.typeId === "string" && (target.typeId.startsWith("ngtimpact:angel_") || target.typeId === "ngtimpact:mp_eva_s2")) {
           const enc = getActiveEncounter() || ensureActiveEncounterForNearbyAngels(attacker.dimension, attacker.location);
           if (enc) {
@@ -432,36 +437,62 @@ export function initializeThirdImpactPack() {
         openEvaManufacturingMenu(player, block.location, tickCounter);
       } else if (block.typeId === "ngtimpact:lcl_tank") {
         runLclSyncCalibration(player, tickCounter);
+      } else if (block.typeId === "ngtimpact:sync_rate_monitor") {
+        trainWithDummySystem(player, tickCounter);
+      }
+    });
+  }
+
+  const lastEntityInteractTick = new Map();
+  function dispatchEntityInteract(player, target) {
+    if (!player || !target) return;
+    const tid = target.typeId || "";
+    const dedupKey = `${player.id}:${tid}`;
+    const prevTick = lastEntityInteractTick.get(dedupKey) ?? -999;
+    if (tickCounter - prevTick >= 0 && tickCounter - prevTick < 8 && tickCounter > 0) return;
+    lastEntityInteractTick.set(dedupKey, tickCounter);
+
+    if (tid === "ngtimpact:adam_egg" || tid === "ngtimpact:lilith") {
+      useEmptyVialOnSampleTarget(player, target, tickCounter);
+    } else if (tid === "ngtimpact:training_drone") {
+      trainWithDummySystem(player, tickCounter);
+    } else if (tid.startsWith("ngtimpact:eva_unit_")) {
+      const evaId = tid.replace("ngtimpact:", "");
+      try {
+        const eq = player.getComponent && player.getComponent("minecraft:equippable");
+        const held = eq && typeof eq.getEquipment === "function" ? eq.getEquipment("Mainhand") : null;
+        if (held && (held.typeId === "ngtimpact:eva_replacement_arm" || held.typeId === "ngtimpact:eva_replacement_leg")) {
+          reattachEvaLimb(player, held.typeId, evaId, tickCounter);
+          return;
+        }
+      } catch {}
+      // NEVER mark fromMountedEntity: true before Bedrock's rideable component actually confirms riding — prevents throwing the player out!
+      const boarded = boardEva(player, evaId, { fromMountedEntity: false, allowTeammateShare: true, currentTick: tickCounter });
+      if (boarded.ok) grantEvaHotbarControls(player);
+    } else if (tid.startsWith("ngtimpact:npc_")) {
+      interactWithNpc(player, tid.replace("ngtimpact:npc_", ""));
+    }
+  }
+
+  // Dual-hook (beforeEvents + afterEvents) so mobile touch & PC ALWAYS open NPCs, Training Grounds, Adam's Egg & Lilith!
+  if (world.beforeEvents && world.beforeEvents.playerInteractWithEntity) {
+    world.beforeEvents.playerInteractWithEntity.subscribe(ev => {
+      const player = ev.player;
+      const target = ev.target;
+      const tid = target?.typeId || "";
+      if (tid.startsWith("ngtimpact:npc_") || tid === "ngtimpact:training_drone" || tid === "ngtimpact:adam_egg" || tid === "ngtimpact:lilith") {
+        if (typeof system?.run === "function") {
+          system.run(() => dispatchEntityInteract(player, target));
+        } else {
+          dispatchEntityInteract(player, target);
+        }
       }
     });
   }
 
   if (world.afterEvents.playerInteractWithEntity) {
     world.afterEvents.playerInteractWithEntity.subscribe(ev => {
-      const player = ev.player;
-      const target = ev.target;
-      if (!player || !target) return;
-
-      const tid = target.typeId || "";
-      if (tid === "ngtimpact:adam_egg" || tid === "ngtimpact:lilith") {
-        useEmptyVialOnSampleTarget(player, target, tickCounter);
-      } else if (tid === "ngtimpact:training_drone") {
-        trainWithDummySystem(player, tickCounter);
-      } else if (tid.startsWith("ngtimpact:eva_unit_")) {
-        const evaId = tid.replace("ngtimpact:", "");
-        try {
-          const eq = player.getComponent && player.getComponent("minecraft:equippable");
-          const held = eq && typeof eq.getEquipment === "function" ? eq.getEquipment("Mainhand") : null;
-          if (held && (held.typeId === "ngtimpact:eva_replacement_arm" || held.typeId === "ngtimpact:eva_replacement_leg")) {
-            reattachEvaLimb(player, held.typeId, evaId, tickCounter);
-            return;
-          }
-        } catch {}
-        const boarded = boardEva(player, evaId, { fromMountedEntity: true, allowTeammateShare: true });
-        if (boarded.ok) grantEvaHotbarControls(player);
-      } else if (tid.startsWith("ngtimpact:npc_")) {
-        interactWithNpc(player, tid.replace("ngtimpact:npc_", ""));
-      }
+      dispatchEntityInteract(ev.player, ev.target);
     });
   }
 
@@ -549,9 +580,6 @@ export function initializeThirdImpactPack() {
 
       for (const player of allPlayers) {
         tickPilotedEvaSecond(player, tickCounter);
-        if (tickCounter % 40 === 0) {
-          streamEvangelionWorldSector(player);
-        }
         if (player.location && player.location.y < 48 && ws.blackoutRemainingSec === 0) {
           try {
             player.addEffect("night_vision", 400, { amplifier: 0, showParticles: false });

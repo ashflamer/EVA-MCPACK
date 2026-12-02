@@ -52,6 +52,13 @@
       "minecraft:interact": {
         "interactions": [
           {
+            "on_interact": {
+              "event": "ngtimpact:on_interact",
+              "target": "self"
+            },
+            "use_item": false,
+            "swing": true,
+            "cooldown": 0.4,
             "interact_text": "Talk to Kaworu Nagisa"
           }
         ]
@@ -67,6 +74,9 @@
       "minecraft:behavior.random_look_around": {
         "priority": 4
       }
+    },
+    "events": {
+      "ngtimpact:on_interact": {}
     }
   }
 }

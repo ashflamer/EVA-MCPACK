@@ -37,17 +37,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 4,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a71\u00a70') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a71\u00a70') = $actionbar_text))"
   },
   "unit_badge_01": {
     "type": "image",
@@ -64,17 +55,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 4,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a71\u00a71') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a71\u00a71') = $actionbar_text))"
   },
   "unit_badge_02": {
     "type": "image",
@@ -91,17 +73,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 4,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a71\u00a72') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a71\u00a72') = $actionbar_text))"
   },
   "unit_badge_berserk": {
     "type": "image",
@@ -118,17 +91,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 4,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a71\u00a7c') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a71\u00a7c') = $actionbar_text))"
   },
   "hp_bar_0": {
     "type": "image",
@@ -145,17 +109,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a70') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a70') = $actionbar_text))"
   },
   "hp_bar_1": {
     "type": "image",
@@ -172,17 +127,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a71') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a71') = $actionbar_text))"
   },
   "hp_bar_2": {
     "type": "image",
@@ -199,17 +145,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a72') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a72') = $actionbar_text))"
   },
   "hp_bar_3": {
     "type": "image",
@@ -226,17 +163,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a73') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a73') = $actionbar_text))"
   },
   "hp_bar_4": {
     "type": "image",
@@ -253,17 +181,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a74') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a74') = $actionbar_text))"
   },
   "hp_bar_5": {
     "type": "image",
@@ -280,17 +199,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a75') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a75') = $actionbar_text))"
   },
   "hp_bar_6": {
     "type": "image",
@@ -307,17 +217,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a76') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a76') = $actionbar_text))"
   },
   "hp_bar_7": {
     "type": "image",
@@ -334,17 +235,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a77') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a77') = $actionbar_text))"
   },
   "hp_bar_8": {
     "type": "image",
@@ -361,17 +253,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a78') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a78') = $actionbar_text))"
   },
   "hp_bar_9": {
     "type": "image",
@@ -388,17 +271,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a79') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a79') = $actionbar_text))"
   },
   "hp_bar_10": {
     "type": "image",
@@ -415,17 +289,8 @@
     "anchor_to": "top_left",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a72\u00a7a') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a72\u00a7a') = $actionbar_text))"
   },
   "pwr_bar_tether": {
     "type": "image",
@@ -442,17 +307,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a7f') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a7f') = $actionbar_text))"
   },
   "pwr_bar_shutdown": {
     "type": "image",
@@ -469,17 +325,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a7e') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a7e') = $actionbar_text))"
   },
   "pwr_bar_berserk": {
     "type": "image",
@@ -496,17 +343,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a7c') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a7c') = $actionbar_text))"
   },
   "pwr_bar_0": {
     "type": "image",
@@ -523,17 +361,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a70') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a70') = $actionbar_text))"
   },
   "pwr_bar_1": {
     "type": "image",
@@ -550,17 +379,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a71') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a71') = $actionbar_text))"
   },
   "pwr_bar_2": {
     "type": "image",
@@ -577,17 +397,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a72') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a72') = $actionbar_text))"
   },
   "pwr_bar_3": {
     "type": "image",
@@ -604,17 +415,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a73') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a73') = $actionbar_text))"
   },
   "pwr_bar_4": {
     "type": "image",
@@ -631,17 +433,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a74') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a74') = $actionbar_text))"
   },
   "pwr_bar_5": {
     "type": "image",
@@ -658,17 +451,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a75') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a75') = $actionbar_text))"
   },
   "pwr_bar_6": {
     "type": "image",
@@ -685,17 +469,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a76') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a76') = $actionbar_text))"
   },
   "pwr_bar_7": {
     "type": "image",
@@ -712,17 +487,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a77') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a77') = $actionbar_text))"
   },
   "pwr_bar_8": {
     "type": "image",
@@ -739,17 +505,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a78') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a78') = $actionbar_text))"
   },
   "pwr_bar_9": {
     "type": "image",
@@ -766,17 +523,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a79') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a79') = $actionbar_text))"
   },
   "pwr_bar_10": {
     "type": "image",
@@ -793,17 +541,8 @@
     "anchor_to": "top_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a73\u00a7a') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a73\u00a7a') = $actionbar_text))"
   },
   "boss_bar_0": {
     "type": "image",
@@ -820,17 +559,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a70') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a70') = $actionbar_text))"
   },
   "boss_bar_1": {
     "type": "image",
@@ -847,17 +577,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a71') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a71') = $actionbar_text))"
   },
   "boss_bar_2": {
     "type": "image",
@@ -874,17 +595,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a72') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a72') = $actionbar_text))"
   },
   "boss_bar_3": {
     "type": "image",
@@ -901,17 +613,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a73') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a73') = $actionbar_text))"
   },
   "boss_bar_4": {
     "type": "image",
@@ -928,17 +631,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a74') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a74') = $actionbar_text))"
   },
   "boss_bar_5": {
     "type": "image",
@@ -955,17 +649,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a75') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a75') = $actionbar_text))"
   },
   "boss_bar_6": {
     "type": "image",
@@ -982,17 +667,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a76') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a76') = $actionbar_text))"
   },
   "boss_bar_7": {
     "type": "image",
@@ -1009,17 +685,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a77') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a77') = $actionbar_text))"
   },
   "boss_bar_8": {
     "type": "image",
@@ -1036,17 +703,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a78') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a78') = $actionbar_text))"
   },
   "boss_bar_9": {
     "type": "image",
@@ -1063,17 +721,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a79') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a79') = $actionbar_text))"
   },
   "boss_bar_10": {
     "type": "image",
@@ -1090,17 +739,8 @@
     "anchor_to": "top_middle",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a74\u00a7a') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a74\u00a7a') = $actionbar_text))"
   },
   "cord_badge_tether": {
     "type": "image",
@@ -1117,17 +757,8 @@
     "anchor_to": "bottom_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a75\u00a7a') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a75\u00a7a') = $actionbar_text))"
   },
   "cord_badge_batt": {
     "type": "image",
@@ -1144,17 +775,8 @@
     "anchor_to": "bottom_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a75\u00a7e') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a75\u00a7e') = $actionbar_text))"
   },
   "cord_badge_limb": {
     "type": "image",
@@ -1171,17 +793,8 @@
     "anchor_to": "bottom_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a75\u00a7c') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a75\u00a7c') = $actionbar_text))"
   },
   "cord_badge_dead": {
     "type": "image",
@@ -1198,17 +811,8 @@
     "anchor_to": "bottom_right",
     "alpha": 0.94,
     "layer": 3,
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a75\u00a74') = #eva_raw_text))",
-        "target_property_name": "#visible"
-      }
-    ]
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a75\u00a74') = $actionbar_text))"
   },
   "eva_visor_root": {
     "type": "panel",
@@ -1216,7 +820,11 @@
       "100%",
       "100%"
     ],
-    "layer": 1,
+    "anchor_from": "center",
+    "anchor_to": "center",
+    "layer": 12,
+    "anims": [],
+    "visible": "(not (($actionbar_text - '\u00a7e\u00a7v\u00a7a') = $actionbar_text))",
     "controls": [
       {
         "visor_glass@eva_hud.visor_glass_image": {}
@@ -1355,17 +963,6 @@
       },
       {
         "cord_badge_dead@eva_hud.cord_badge_dead": {}
-      }
-    ],
-    "bindings": [
-      {
-        "binding_name": "#actionbar_text",
-        "binding_name_override": "#eva_raw_text"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#eva_raw_text - '\u00a7e\u00a7v\u00a7a') = #eva_raw_text))",
-        "target_property_name": "#visible"
       }
     ]
   }

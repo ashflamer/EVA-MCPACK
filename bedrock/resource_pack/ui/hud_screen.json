@@ -1,6 +1,16 @@
 {
   "namespace": "hud",
-  "root_panel": {
+  "hud_actionbar_text": {
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "offset": [
+      0,
+      0
+    ],
+    "anchor_from": "center",
+    "anchor_to": "center",
     "modifications": [
       {
         "array_name": "controls",
@@ -9,6 +19,14 @@
           "ngtimpact_eva_visor@eva_hud.eva_visor_root": {}
         }
       }
+    ]
+  },
+  "actionbar_message": {
+    "anchor_from": "bottom_middle",
+    "anchor_to": "bottom_middle",
+    "offset": [
+      0,
+      -68
     ]
   }
 }

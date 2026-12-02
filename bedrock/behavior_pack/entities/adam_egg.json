@@ -52,11 +52,20 @@
       "minecraft:interact": {
         "interactions": [
           {
-            "interact_text": "Extract Adam Sample (Use Vial)",
-            "swing": true
+            "on_interact": {
+              "event": "ngtimpact:on_interact",
+              "target": "self"
+            },
+            "use_item": false,
+            "swing": true,
+            "cooldown": 0.4,
+            "interact_text": "Extract Adam Sample (Use Vial)"
           }
         ]
       }
+    },
+    "events": {
+      "ngtimpact:on_interact": {}
     }
   }
 }

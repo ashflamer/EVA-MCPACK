@@ -110,9 +110,23 @@ function pushFillBox(fills, x1, y1, z1, x2, y2, z2, blockType, mode = "") {
     return;
   }
 
-  const stepX = 16;
-  const stepY = 10;
-  const stepZ = 16;
+  const isBulkFlat = (
+    blockType === "minecraft:air" ||
+    blockType === "minecraft:deepslate" ||
+    blockType === "minecraft:stone" ||
+    blockType === "minecraft:red_terracotta" ||
+    blockType === "minecraft:snow" ||
+    blockType === "minecraft:blackstone" ||
+    blockType === "minecraft:basalt" ||
+    blockType === "minecraft:obsidian" ||
+    blockType === "minecraft:magma" ||
+    blockType === "minecraft:lava" ||
+    blockType === "ngtimpact:obsidian_ridge_stone" ||
+    blockType === "ngtimpact:nerv_plating"
+  );
+  const stepX = isBulkFlat ? 32 : 16;
+  const stepY = isBulkFlat ? 16 : 10;
+  const stepZ = isBulkFlat ? 32 : 16;
   for (let cx = minX; cx <= maxX; cx += stepX) {
     const ex = Math.min(maxX, cx + stepX - 1);
     for (let cy = minY; cy <= maxY; cy += stepY) {
@@ -151,8 +165,8 @@ export function tickStructureBuildQueue() {
   const ws = getWorldState();
   const lowEnd = Boolean(ws.config.lowEndMode);
   // Mobile / Low-End friendly chunk-remesh pacing: prevents GPU hitching during city retraction!
-  const fillInterval = lowEnd ? 6 : 3;
-  const blockBudget = lowEnd ? 12 : 24;
+  const fillInterval = lowEnd ? 6 : 4;
+  const blockBudget = lowEnd ? 12 : 20;
   const job = structureQueue[0];
   let processed = 0;
 
@@ -168,6 +182,16 @@ export function tickStructureBuildQueue() {
           job.dimension.runCommand(`fill ${f.x1} ${f.y1} ${f.z1} ${f.x2} ${f.y2} ${f.z2} ${f.blockType}${suffix}`);
         }
       } catch {}
+    }
+    // Spawn NPCs, Training Targets & Lilith early once floor foundation fills finish (players never wait for the whole volcano/skyscrapers!)
+    if (!job.entitiesSpawned && job.entities.length > 0 && job.fillIndex >= Math.min(24, job.fills.length)) {
+      job.entitiesSpawned = true;
+      for (const ent of job.entities) {
+        try {
+          const spawned = job.dimension && job.dimension.spawnEntity(ent.typeId, ent.pos);
+          if (spawned && ent.nameTag) spawned.nameTag = ent.nameTag;
+        } catch {}
+      }
     }
     if (job.fillIndex < job.fills.length || job.blocks.length > 0 || (job.entities.length > 0 && !job.entitiesSpawned)) {
       return processed;
@@ -398,7 +422,12 @@ export function buildAntarcticaPrologueSite(dimension, origin) {
   const fills = [];
   const blocks = [];
 
-  // Compact ice pad + 21x21x16 tall dome (only ~12 small fills!)
+  // Clean super-flat Antarctica snow & crimson red-earth rim (clears ALL jungle/forest trees on ANY seed!)
+  pushFillBox(fills, ox - 26, oy - 3, oz - 26, ox + 26, oy - 2, oz + 26, "minecraft:stone");
+  pushFillBox(fills, ox - 26, oy - 1, oz - 26, ox + 26, oy - 1, oz + 26, "minecraft:red_terracotta");
+  pushFillBox(fills, ox - 18, oy - 1, oz - 18, ox + 18, oy - 1, oz + 18, "minecraft:snow");
+  pushFillBox(fills, ox - 26, oy, oz - 26, ox + 26, oy + 26, oz + 26, "minecraft:air");
+  // Compact ice pad + 21x21x16 tall dome
   pushFillBox(fills, ox - 10, oy - 2, oz - 10, ox + 10, oy - 1, oz + 10, "minecraft:packed_ice");
   pushFillBox(fills, ox - 10, oy, oz - 10, ox + 10, oy + 15, oz + 10, "ngtimpact:antarctic_lab_hull", "hollow");
   pushFillBox(fills, ox - 6, oy + 15, oz - 6, ox + 6, oy + 15, oz + 6, "minecraft:glass");
@@ -482,9 +511,14 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
   const blocks = [];
   const furnishMachines = !opts.survivalMode;
 
-  // --- 1. FLAT BATTLE PLAZA FOUNDATION (+-38 blocks — smooth plain fighting ground!) ---
-  pushFillBox(fills, hqX - 36, hqY - 2, hqZ - 36, hqX + 36, hqY - 1, hqZ + 36, "ngtimpact:nerv_plating");
-  pushFillBox(fills, hqX - 36, hqY, hqZ - 36, hqX + 36, hqY + 8, hqZ + 36, "minecraft:air");
+  // --- 1. SUPER-FLAT CRIMSON RED-BLOCK SECOND IMPACT GROUND (+-48 blocks — ZERO jungle trees/hills on ANY seed!) ---
+  // Solid sub-foundation so NOTHING ever floats over rivers/ravines + full crimson red top surface!
+  pushFillBox(fills, hqX - 48, hqY - 4, hqZ - 48, hqX + 48, hqY - 2, hqZ + 48, "minecraft:deepslate");
+  pushFillBox(fills, hqX - 48, hqY - 1, hqZ - 48, hqX + 48, hqY - 1, hqZ + 48, "minecraft:red_terracotta");
+  // Central NERV battle plaza inlaid smoothly flush into the crimson Second Impact plain
+  pushFillBox(fills, hqX - 30, hqY - 1, hqZ - 30, hqX + 30, hqY - 1, hqZ + 30, "ngtimpact:nerv_plating");
+  // Clear ALL vanilla jungle canopies, bamboo & hills high into the sky (36 blocks clear air!)
+  pushFillBox(fills, hqX - 48, hqY, hqZ - 48, hqX + 48, hqY + 36, hqZ + 48, "minecraft:air");
 
   // --- 2. NERV HQ PYRAMID (21x21 base, 14 blocks tall — clean stepped silhouette, few fills!) ---
   for (let step = 0; step < 5; step++) {
@@ -553,26 +587,53 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
     blocks.push({ pos: { x: t.x, y: hqY + t.h + 1, z: t.z }, type: "minecraft:sea_lantern" });
   }
 
-  // --- 5. MT. HAKONE VOLCANIC CALDERA (hqX - 34, hqY, hqZ + 2 — compact dramatic volcano!) ---
-  const volX = hqX - 34;
+  // --- 5. REALISTIC TOWERING MT. HAKONE STRATOVOLCANO (44-block wide basalt/blackstone cone, 34 blocks tall, deep lava caldera & fissures!) ---
+  const volX = hqX - 38;
   const volZ = hqZ + 2;
-  for (let step = 0; step < 5; step++) {
-    const r = 10 - step * 2;
-    pushFillBox(fills, volX - r, hqY + step * 5, volZ - r, volX + r, hqY + step * 5 + 4, volZ + r, step >= 3 ? "ngtimpact:obsidian_ridge_stone" : "ngtimpact:scorched_earth");
+  // 11 organically tapered circular volcanic strata (wide rounded mountain base -> jagged caldera rim — NOT a tiny orange cup!)
+  const volcanoLayers = [
+    { yOff: 0,  h: 4, r: 22, mat: "minecraft:deepslate" },
+    { yOff: 4,  h: 3, r: 20, mat: "minecraft:blackstone" },
+    { yOff: 7,  h: 3, r: 18, mat: "minecraft:basalt" },
+    { yOff: 10, h: 3, r: 16, mat: "minecraft:blackstone" },
+    { yOff: 13, h: 3, r: 14, mat: "ngtimpact:obsidian_ridge_stone" },
+    { yOff: 16, h: 3, r: 13, mat: "minecraft:basalt" },
+    { yOff: 19, h: 3, r: 11, mat: "minecraft:blackstone" },
+    { yOff: 22, h: 3, r: 10, mat: "ngtimpact:obsidian_ridge_stone" },
+    { yOff: 25, h: 3, r: 9,  mat: "minecraft:obsidian" },
+    { yOff: 28, h: 3, r: 8,  mat: "minecraft:blackstone" },
+    { yOff: 31, h: 3, r: 7,  mat: "minecraft:obsidian" }
+  ];
+  for (const layer of volcanoLayers) {
+    // Octagonal circular approximation using 2 overlapping rectangles (zero square-box look, ultra-low fill count!)
+    const r = layer.r;
+    const rc = Math.max(3, Math.round(r * 0.72));
+    pushFillBox(fills, volX - r,  hqY + layer.yOff, volZ - rc, volX + r,  hqY + layer.yOff + layer.h - 1, volZ + rc, layer.mat);
+    pushFillBox(fills, volX - rc, hqY + layer.yOff, volZ - r,  volX + rc, hqY + layer.yOff + layer.h - 1, volZ + r,  layer.mat);
   }
-  pushFillBox(fills, volX - 3, hqY + 18, volZ - 3, volX + 3, hqY + 25, volZ + 3, "minecraft:air");
-  pushFillBox(fills, volX - 3, hqY + 18, volZ - 3, volX + 3, hqY + 21, volZ + 3, "minecraft:lava");
-  ws.volcanoOrigin = { x: volX, y: hqY + 25, z: volZ };
+  // Deep recessed glowing volcanic caldera crater (radius 5, 12 blocks deep!) + real lava lake + magma vents
+  pushFillBox(fills, volX - 5, hqY + 22, volZ - 5, volX + 5, hqY + 35, volZ + 5, "minecraft:air");
+  pushFillBox(fills, volX - 5, hqY + 21, volZ - 5, volX + 5, hqY + 21, volZ + 5, "minecraft:magma");
+  pushFillBox(fills, volX - 4, hqY + 22, volZ - 4, volX + 4, hqY + 26, volZ + 4, "minecraft:lava");
+  // Natural glowing magma fissures running down the volcanic slopes
+  for (const [fx, fz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (let step = 0; step < 6; step++) {
+      const dist = 7 + step * 2;
+      const fy = Math.max(hqY + 2, hqY + 30 - step * 5);
+      blocks.push({ pos: { x: volX + fx * dist, y: fy, z: volZ + fz * dist }, type: step % 2 === 0 ? "minecraft:magma" : "minecraft:lava" });
+    }
+  }
+  ws.volcanoOrigin = { x: volX, y: hqY + 35, z: volZ };
 
-  // --- 6. UNDERGROUND TERMINAL DOGMA CATHEDRAL (58-block tall chamber directly below HQ!) ---
+  // --- 6. UNDERGROUND TERMINAL DOGMA CONTAINMENT VAULT (38-block tall x 28x28 wide — fits 23.6-block Lilith with 14+ blocks of headroom!) ---
   const shaftX = hqX - 5;
   const shaftZ = hqZ - 6;
-  const dogmaY = Math.max(-52, hqY - 58);
-  const cavernTopY = Math.min(hqY - 4, dogmaY + 54);
+  const dogmaY = Math.max(-52, hqY - 56);
+  const cavernTopY = Math.min(hqY - 6, dogmaY + 38);
   pushFillBox(fills, shaftX, dogmaY, shaftZ, shaftX, hqY, shaftZ, "minecraft:air");
-  pushFillBox(fills, shaftX - 10, dogmaY - 1, shaftZ - 6, shaftX + 10, cavernTopY, shaftZ + 14, "ngtimpact:central_dogma_concrete", "hollow");
-  pushFillBox(fills, shaftX - 9, dogmaY - 1, shaftZ - 5, shaftX + 9, dogmaY - 1, shaftZ + 13, "ngtimpact:lcl_pool_block");
-  pushFillBox(fills, shaftX - 1, dogmaY - 1, shaftZ - 4, shaftX + 1, dogmaY - 1, shaftZ + 6, "ngtimpact:nerv_plating");
+  pushFillBox(fills, shaftX - 14, dogmaY - 1, shaftZ - 10, shaftX + 14, cavernTopY, shaftZ + 18, "ngtimpact:central_dogma_concrete", "hollow");
+  pushFillBox(fills, shaftX - 13, dogmaY - 1, shaftZ - 9, shaftX + 13, dogmaY - 1, shaftZ + 17, "ngtimpact:lcl_pool_block");
+  pushFillBox(fills, shaftX - 2, dogmaY - 1, shaftZ - 8, shaftX + 2, dogmaY - 1, shaftZ + 6, "ngtimpact:nerv_plating");
   for (let sy = dogmaY; sy <= hqY; sy += 2) {
     blocks.push({ pos: { x: shaftX, y: sy, z: shaftZ - 1 }, type: "minecraft:ladder" });
   }
@@ -595,9 +656,12 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
   }
   ws.centralDogmaHangarOrigin = { x: hqX, y: hangarY, z: hqZ + 16, stands };
   ws.centralDogmaOrigin = { x: hqX, y: hangarY, z: hqZ + 14 };
-  // Survival workstations right inside Underground Central Dogma so players can gather, craft & talk to NPCs immediately!
+  // Interactive NERV Training Grounds + Survival Workstations right inside Underground Central Dogma!
   blocks.push({ pos: { x: hqX - 6, y: hangarY, z: hqZ + 12 }, type: "minecraft:crafting_table" });
   blocks.push({ pos: { x: hqX - 5, y: hangarY, z: hqZ + 12 }, type: "minecraft:furnace" });
+  blocks.push({ pos: { x: hqX - 8, y: hangarY, z: hqZ + 12 }, type: "ngtimpact:sync_rate_monitor" });
+  blocks.push({ pos: { x: hqX + 8, y: hangarY, z: hqZ + 12 }, type: "ngtimpact:lcl_tank" });
+  blocks.push({ pos: { x: hqX,     y: hangarY, z: hqZ + 11 }, type: "ngtimpact:magi_terminal" });
   // Secret Terminal Dogma Entrance tucked behind a dim iron-bar security alcove in Central Dogma's west wall!
   // Verified unobstructed 3-block-high corridor + vertical access shaft + continuous ladder straight down to Lilith's Chamber!
   const corrMinX = Math.min(shaftX, hqX - 16);
@@ -672,10 +736,10 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
     { typeId: "ngtimpact:npc_makoto",  pos: { x: hqX + 5, y: npcY, z: npcBaseZ + 1 }, nameTag: "§aMakoto Hyuga §7[Talk]" },
     { typeId: "ngtimpact:npc_shigeru", pos: { x: hqX - 5, y: npcY, z: npcBaseZ + 1 }, nameTag: "§aShigeru Aoba §7[Talk]" },
     { typeId: "ngtimpact:npc_kaworu",  pos: { x: hqX + 7, y: npcY, z: npcBaseZ - 2 }, nameTag: "§dKaworu Nagisa §7[Talk]" },
-    { typeId: "ngtimpact:training_drone", pos: { x: hqX - 8, y: npcY + 1, z: npcBaseZ + 2 }, nameTag: "§eDummy System Drone §7[+10% Sync]" },
-    { typeId: "ngtimpact:training_drone", pos: { x: hqX + 8, y: npcY + 1, z: npcBaseZ + 2 }, nameTag: "§eDummy System Drone §7[+10% Sync]" },
-    { typeId: "ngtimpact:lilith",      pos: { x: shaftX,  y: dogmaY, z: shaftZ + 8 }, nameTag: "§cLilith §7[Use Glass Vial]" },
-    { typeId: "ngtimpact:seele_helicopter", pos: { x: hqX, y: hqY + 34, z: hqZ - 20 }, nameTag: "§4SEELE Patrol Helicopter" }
+    { typeId: "ngtimpact:training_drone", pos: { x: hqX - 8, y: npcY, z: npcBaseZ + 2 }, nameTag: "§eDummy System Training Target §7[Tap or Hit: +10% Sync]" },
+    { typeId: "ngtimpact:training_drone", pos: { x: hqX + 8, y: npcY, z: npcBaseZ + 2 }, nameTag: "§eDummy System Training Target §7[Tap or Hit: +10% Sync]" },
+    { typeId: "ngtimpact:lilith",      pos: { x: shaftX,  y: dogmaY, z: shaftZ + 10 }, nameTag: "§cLilith §7[Use Glass Vial]" },
+    { typeId: "ngtimpact:seele_helicopter", pos: { x: hqX, y: hqY + 22, z: hqZ - 20 }, nameTag: "§4SEELE Patrol Helicopter" }
   ];
 
   ws.structuresBuilt.nervHq = true;
@@ -873,6 +937,25 @@ export function assignUmbilicalCableToEva(evaId, preferredPos = null) {
     point: p,
     dist: preferredPos ? Math.hypot((preferredPos.x ?? 0) - p.x, (preferredPos.z ?? 0) - p.z) : idx
   })).sort((a, b) => a.dist - b.dist);
+
+  // If EVA is boarded far away from Tokyo-2 hubs (e.g., Creative spawn anywhere), anchor a local field umbilical socket
+  // right at the EVA's position so boarding NEVER teleports or throws the pilot out of the EVA!
+  if (preferredPos && ordered[0] && ordered[0].dist > 42) {
+    const fieldAssignment = {
+      evaId,
+      pointId: "field_socket",
+      pointIndex: -1,
+      cableSlot: 1,
+      x: Math.floor(preferredPos.x ?? 0),
+      y: Math.floor(preferredPos.y ?? 70),
+      z: Math.floor(preferredPos.z ?? 0),
+      maxRange: 44,
+      color: "solid_black"
+    };
+    ws.umbilicalAssignments[evaId] = fieldAssignment;
+    saveWorldState(ws);
+    return fieldAssignment;
+  }
 
   let chosen = ordered[0];
   let cableSlot = 1;

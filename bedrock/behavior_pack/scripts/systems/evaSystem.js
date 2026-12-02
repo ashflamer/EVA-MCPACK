@@ -865,6 +865,8 @@ export function boardEva(player, evaId, options = {}) {
 
   ps.pilotingEvaId = evaId;
   ps.evaMountedEntityDetected = Boolean(options.fromMountedEntity);
+  ps.boardedAtTick = typeof options.currentTick === "number" ? options.currentTick : 0;
+  ps.missedRideChecks = 0;
   ps.umbilicalConnected = ws.blackoutRemainingSec <= 0;
   ps.batteryTier = 1;
   ps.batterySecondsLeft = Math.max(60, Math.round(baseBattery * energyFactor));
@@ -882,6 +884,17 @@ export function boardEva(player, evaId, options = {}) {
 
   const camMode = applyEvaPanoramicCamera(player, ps.evaCameraMode || "panoramic_visor");
   playEntryPlugSyncSequence(player, unitSpec);
+  // Immediately trigger Entry Plug Glass Visor & Pixel-Art EVA Battle HUD on screen (0ms delay!)
+  try {
+    const uTok = evaId === "eva_unit_00" ? "§1§0" : (evaId === "eva_unit_02" ? "§1§2" : "§1§1");
+    const hpSeg = Math.max(0, Math.min(10, Math.round((getEvaHullHp(evaId) / EVA_MAX_HULL_HP) * 10)));
+    const hpHex = "0123456789a"[hpSeg];
+    const pTok = ps.umbilicalConnected ? "§3§f" : "§3§a";
+    const sTok = ps.umbilicalConnected ? "§5§a" : "§5§e";
+    player.onScreenDisplay.setActionBar(
+      `§e§v§a${uTok}§2§${hpHex}${pTok}${sTok}§r§d${evaId.replace("eva_unit_", "EVA-")} §8▪ §a${getEvaHullHp(evaId)} HP §8▪ ${ps.umbilicalConnected ? "§b⚡INF" : "§6🔋05:00"} §8▪ §fSYNC ${ps.syncRate}%`
+    );
+  } catch {}
 
   const panel = unitSpec.cockpit_panel;
   const affinityTag = ps.bondedEvaId === evaId
@@ -989,27 +1002,34 @@ export function syncMountedEvaPilot(player) {
       }
       return true;
     }
-    if (!ps.evaMountedEntityDetected) {
+    if (!ps.evaMountedEntityDetected || (ps.missedRideChecks || 0) > 0) {
       ps.evaMountedEntityDetected = true;
+      ps.missedRideChecks = 0;
       savePilotState(player, ps);
     }
     return false;
   }
 
-  // If the player dismounted from a live EVA entity, cleanly exit Entry Plug state
+  // Only exit Entry Plug after 3 consecutive unmounted checks (prevents transient tick glitches from kicking pilot out!)
   if (ps.pilotingEvaId && ps.evaMountedEntityDetected) {
-    ejectFromEva(player, false);
+    ps.missedRideChecks = (ps.missedRideChecks || 0) + 1;
+    if (ps.missedRideChecks < 3) {
+      savePilotState(player, ps);
+      return false;
+    }
+    ejectFromEva(player, false, { skipStopRiding: true });
     return true;
   }
   return false;
 }
 
-export function ejectFromEva(player, emergency = false) {
+export function ejectFromEva(player, emergency = false, options = {}) {
   const ps = getPilotState(player);
   if (!ps.pilotingEvaId) return false;
   const oldEva = ps.pilotingEvaId;
   ps.pilotingEvaId = null;
   ps.evaMountedEntityDetected = false;
+  ps.missedRideChecks = 0;
   ps.atFieldActive = false;
   ps.berserkRemainingSec = 0;
   savePilotState(player, ps);
@@ -1023,7 +1043,9 @@ export function ejectFromEva(player, emergency = false) {
     }
     if (typeof player.runCommand === "function") {
       try { player.runCommand("fog @s remove eva_optical"); } catch {}
-      try { player.runCommand("ride @s stop_riding"); } catch {}
+      if (!options.skipStopRiding) {
+        try { player.runCommand("ride @s stop_riding"); } catch {}
+      }
     }
   } catch {}
   playSoundSafe(player, "ngtimpact.sfx.entry_plug_hatch", { volume: 0.9 });
@@ -1139,6 +1161,12 @@ export function tickPilotedEvaSecond(player, tickCount) {
   }
 
   // Enforce ground umbilical cable tether range when connected, OR auto-reconnect if detached & walking over a ground hub!
+  // CRITICAL: NEVER call player.teleport() while the player is actively riding an EVA — in Bedrock that throws the player out of the seat!
+  let isActivelyRidingEva = false;
+  try {
+    const riding = player.getComponent && player.getComponent("minecraft:riding");
+    isActivelyRidingEva = Boolean(riding && riding.entityRidingOn && typeof riding.entityRidingOn.typeId === "string" && riding.entityRidingOn.typeId.startsWith("ngtimpact:eva_unit_"));
+  } catch {}
   if (ps.umbilicalConnected && !isShutdown && player.location) {
     const cable = ws.umbilicalAssignments?.[evaId];
     if (cable) {
@@ -1147,16 +1175,21 @@ export function tickPilotedEvaSecond(player, tickCount) {
       const dist = Math.hypot(dx, dz);
       const maxR = cable.maxRange || 44;
       if (dist > maxR && dist > 0.1) {
-        const clampedX = cable.x + (dx / dist) * (maxR - 1);
-        const clampedZ = cable.z + (dz / dist) * (maxR - 1);
-        try {
-          if (typeof player.teleport === "function") {
-            player.teleport({ x: clampedX, y: player.location.y, z: clampedZ });
-          }
-          if (tickCount % 40 === 0) {
-            player.sendMessage(`§6[UMBILICAL CABLE LIMIT: ${maxR}m] §fCable taut at ${cable.pointId}! Use §c[Detach Umbilical Cord]§f to move freely (starts 05:00 battery)!`);
-          }
-        } catch {}
+        if (isActivelyRidingEva) {
+          // Smoothly auto-detach umbilical cable at full tension instead of teleporting & throwing the pilot out!
+          severUmbilicalCable(player);
+        } else {
+          const clampedX = cable.x + (dx / dist) * (maxR - 1);
+          const clampedZ = cable.z + (dz / dist) * (maxR - 1);
+          try {
+            if (typeof player.teleport === "function") {
+              player.teleport({ x: clampedX, y: player.location.y, z: clampedZ });
+            }
+            if (tickCount % 40 === 0) {
+              player.sendMessage(`§6[UMBILICAL CABLE LIMIT: ${maxR}m] §fCable taut at ${cable.pointId}! Use §c[Detach Umbilical Cord]§f to move freely (starts 05:00 battery)!`);
+            }
+          } catch {}
+        }
       }
     }
   } else if (!ps.umbilicalConnected && !isShutdown && !ps.berserkAutonomous && ps.batterySecondsLeft > 0 && ps.batterySecondsLeft < 292 && player.location) {
