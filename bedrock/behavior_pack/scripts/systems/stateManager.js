@@ -133,6 +133,11 @@ export function defaultWorldState() {
       completedEpisodes: [],
       startedAsShinji: true
     },
+    squadRoster: {
+      shinji: null,
+      rei: null,
+      asuka: null
+    },
     centralDogmaOrigin: null,
     secretTerminalDogmaOrigin: null,
     campaignSchedule: {

@@ -137,6 +137,16 @@
         "textures/items/plugsuit_standard"
       ]
     },
+    "ngtimpact_plugsuit_rei": {
+      "textures": [
+        "textures/items/plugsuit_rei"
+      ]
+    },
+    "ngtimpact_plugsuit_asuka": {
+      "textures": [
+        "textures/items/plugsuit_asuka"
+      ]
+    },
     "ngtimpact_plugsuit_eva01": {
       "textures": [
         "textures/items/plugsuit_eva01"
