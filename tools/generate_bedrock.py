@@ -49,32 +49,32 @@ def main():
     disp = branding["rename_layer"]["display_name"]
     tagline = branding["rename_layer"]["tagline"]
 
-    # 1. Manifests (Bedrock 26.60 — bumped to [2, 3, 0] to bust stale mobile/Aternos cache!)
+    # 1. Manifests (Bedrock 26.60 — bumped to [2, 4, 0] for Studio Anime EVA Remodel + Shinji Ikari Storyline!)
     write_json(BP / "manifest.json", {
         "format_version": 2,
         "header": {
             "name": f"{disp} — Behavior Pack (26.60)",
             "description": f"{tagline} Targets Bedrock 26.60 with @minecraft/server 2.11.0.",
             "uuid": UUID_BP_HEADER,
-            "version": [2, 3, 0],
+            "version": [2, 4, 0],
             "min_engine_version": [1, 26, 60]
         },
         "modules": [
             {
                 "type": "data",
                 "uuid": UUID_BP_DATA,
-                "version": [2, 3, 0]
+                "version": [2, 4, 0]
             },
             {
                 "type": "script",
                 "language": "javascript",
                 "uuid": UUID_BP_SCRIPT,
                 "entry": "scripts/main.js",
-                "version": [2, 3, 0]
+                "version": [2, 4, 0]
             }
         ],
         "dependencies": [
-            {"uuid": UUID_RP_HEADER, "version": [2, 3, 0]},
+            {"uuid": UUID_RP_HEADER, "version": [2, 4, 0]},
             {"module_name": "@minecraft/server", "version": "2.11.0"},
             {"module_name": "@minecraft/server-ui", "version": "2.3.0"}
         ]
@@ -84,9 +84,9 @@ def main():
         "format_version": 2,
         "header": {
             "name": f"{disp} — Resource Pack (26.60)",
-            "description": "Original textures, shared 3D geo models, Molang animations, pre-baked audio & HUD overlays.",
+            "description": "Studio anime EVA 3D models, Shinji Plugsuit 01, main anime cast, pre-baked audio & HUD overlays.",
             "uuid": UUID_RP_HEADER,
-            "version": [2, 3, 0],
+            "version": [2, 4, 0],
             "min_engine_version": [1, 26, 60],
             "pack_scope": "world"
         },
@@ -94,7 +94,7 @@ def main():
             {
                 "type": "resources",
                 "uuid": UUID_RP_RES,
-                "version": [2, 3, 0]
+                "version": [2, 4, 0]
             }
         ]
     })
@@ -383,6 +383,11 @@ def main():
         if dmg > 1:
             comps["minecraft:damage"] = min(dmg, 100)
             comps["minecraft:hand_equipped"] = True
+        if iid in ("plugsuit_standard", "plugsuit_eva01"):
+            comps["minecraft:wearable"] = {
+                "slot": "slot.armor.chest",
+                "protection": 10 if iid == "plugsuit_eva01" else 8
+            }
         write_json(BP / "items" / f"{iid}.json", {
             "format_version": "1.26.60",
             "minecraft:item": {

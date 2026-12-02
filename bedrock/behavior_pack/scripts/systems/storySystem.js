@@ -4,7 +4,7 @@
  * SEELE Active Threat (Night Helicopter Patrols + Scenarios 1-23), & Configurable Lilith Route.
  */
 
-import { world } from "@minecraft/server";
+import { world, system, ItemStack } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { SPEC } from "../data/specData.js";
 import {
@@ -583,3 +583,455 @@ export function openMagiTerminalMenu(player, openArchiveFn) {
     }
   }).catch(() => {});
 }
+
+// ===========================================================================
+// SHINJI IKARI IDENTITY & FULL EPISODE-BY-EPISODE ANIME STORYLINE ENGINE
+// ===========================================================================
+
+export const PILOT_PERSONAS = {
+  shinji: {
+    id: "shinji",
+    name: "Shinji Ikari",
+    designation: "Third Child",
+    unitId: "eva_unit_01",
+    unitName: "EVA Unit-01 (Test Type)",
+    color: "§d",
+    motto: "I mustn't run away. I mustn't run away. I mustn't run away!"
+  },
+  rei: {
+    id: "rei",
+    name: "Rei Ayanami",
+    designation: "First Child",
+    unitId: "eva_unit_00",
+    unitName: "EVA Unit-00 (Prototype)",
+    color: "§b",
+    motto: "If I die, I can be replaced... No. I am myself."
+  },
+  asuka: {
+    id: "asuka",
+    name: "Asuka Langley Soryu",
+    designation: "Second Child",
+    unitId: "eva_unit_02",
+    unitName: "EVA Unit-02 (Production Model)",
+    color: "§c",
+    motto: "Anta baka?! Watch how a real Evangelion pilot fights!"
+  }
+};
+
+export const ANIME_EPISODES = [
+  {
+    ep: 0,
+    jp: "序章・セカンドインパクト",
+    title: "PROLOGUE: SECOND IMPACT (ANTARCTICA, 2000)",
+    angelId: null,
+    bgm: "bgm_01_wasteland",
+    objective: "Touch Adam's Egg in Antarctica (or open Gendo's Letter to jump straight into Episode 01 as Shinji Ikari!).",
+    beats: [
+      { delay: 0,  speaker: "§9NERV ARCHIVE", text: "September 13, 2000 — Antarctica. Humanity uncovered the First Angel, Adam." },
+      { delay: 40, speaker: "§dShinji Ikari", text: "\"A dream of red ice... Fifteen years later, Father finally sent me a single letter: 'COME.'\"" }
+    ]
+  },
+  {
+    ep: 1,
+    jp: "第壱話　使徒、襲来",
+    title: "EPISODE 01: ANGEL ATTACK",
+    angelId: "sachiel",
+    bgm: "bgm_04_angel_battle",
+    autoDeployEva: "eva_unit_01",
+    objective: "Wear Shinji's Plugsuit 01, board EVA Unit-01 in Central Dogma Cage 01, launch to Tokyo-2, and defeat Sachiel!",
+    beats: [
+      { delay: 0,   speaker: "§9Misato Katsuragi", text: "\"Sorry to keep you waiting, Shinji! Hang on — the Third Angel just breached Tokyo-2's defense line!\"" },
+      { delay: 45,  speaker: "§6Commander Gendo Ikari", text: "\"It's been three years, Shinji. Pilot Evangelion Unit-01 — or leave.\"" },
+      { delay: 90,  speaker: "§bRei Ayanami", text: "\"...I will pilot it, Commander.\" (Wounded Rei is wheeled forward beside the cage...)" },
+      { delay: 135, speaker: "§dShinji Ikari", text: "\"I mustn't run away... I mustn't run away! I'll do it — I'll pilot Unit-01!\"" },
+      { delay: 175, speaker: "§9Misato Katsuragi", text: "\"Entry Plug inserted! LCL flooding — A10 nerve connection stable! EVANGELION UNIT-01 — LAUNCH!\"" }
+    ]
+  },
+  {
+    ep: 3,
+    jp: "第参話　鳴らない、電話",
+    title: "EPISODE 03: A TRANSFER (SHAMSHEL)",
+    angelId: "shamshel",
+    bgm: "bgm_04_angel_battle",
+    autoDeployEva: "eva_unit_01",
+    objective: "Close the distance with the Progressive Knife and sever Shamshel's twin plasma whips before your battery runs dry!",
+    beats: [
+      { delay: 0,  speaker: "§9Misato Katsuragi", text: "\"Shinji, Shamshel is descending over the ridge! Draw your Progressive Knife — don't freeze up!\"" },
+      { delay: 50, speaker: "§dShinji Ikari", text: "\"My classmates are down there... I have to stop this thing myself!\"" }
+    ]
+  },
+  {
+    ep: 6,
+    jp: "第陸話　決戦、第2新東京市",
+    title: "EPISODE 06: OPERATION YASHIMA (RAMIEL)",
+    angelId: "ramiel",
+    bgm: "bgm_04_angel_battle",
+    autoDeployEva: "eva_unit_01",
+    grantWeapon: "positron_rifle",
+    objective: "All of Japan's power grid is routed to your Positron Rifle! Fire through Ramiel's crystalline core while Rei shields you in EVA-00!",
+    beats: [
+      { delay: 0,  speaker: "§9Misato Katsuragi", text: "\"Operation Yashima begins now! Every watt of power across Japan is flowing into your Positron Rifle, Shinji!\"" },
+      { delay: 50, speaker: "§bRei Ayanami", text: "\"Don't worry, Ikari-kun. EVA-00 will hold the shield. Take the shot.\"" },
+      { delay: 95, speaker: "§dShinji Ikari", text: "\"Target locked... Firing Positron Beam!\"" }
+    ]
+  },
+  {
+    ep: 8,
+    jp: "第捌話　アスカ、来日",
+    title: "EPISODE 08: ASUKA STRIKES! (GAGHIEL)",
+    angelId: "gaghiel",
+    bgm: "bgm_04_angel_battle",
+    autoDeployEva: "eva_unit_02",
+    objective: "Second Child Asuka Langley Soryu arrives with EVA-02! Hunt down the Red Sea Leviathan Gaghiel!",
+    beats: [
+      { delay: 0,  speaker: "§cAsuka Langley Soryu", text: "\"Anta baka?! You're the Third Child? Move over — EVA-02 is the first real combat Evangelion!\"" },
+      { delay: 50, speaker: "§dShinji Ikari", text: "\"Wait, Asuka — its jaws are right underneath us!\"" }
+    ]
+  },
+  {
+    ep: 9,
+    jp: "第玖話　瞬間、心、重ねて",
+    title: "EPISODE 09: BOTH OF YOU, DANCE! (ISRAFEL)",
+    angelId: "israfel",
+    bgm: "bgm_04_angel_battle",
+    autoDeployEva: "eva_unit_01",
+    objective: "Israfel splits into twin Angels! Synchronize your rhythm with Asuka and shatter BOTH cores within 60 seconds!",
+    beats: [
+      { delay: 0,  speaker: "§9Misato Katsuragi", text: "\"62 seconds of choreography — hit both halves of Israfel together or it regenerates!\"" },
+      { delay: 45, speaker: "§cAsuka Langley Soryu", text: "\"Don't mess up my timing, Shinji! On three — JUMP!\"" }
+    ]
+  },
+  {
+    ep: 10,
+    jp: "第拾話　マグマダイバー",
+    title: "EPISODE 10: MAGMADIVER (MT. HAKONE VOLCANO)",
+    angelId: "sandalphon",
+    bgm: "bgm_04_angel_battle",
+    autoDeployEva: "eva_unit_02",
+    objective: "Descend into Mt. Hakone's lava caldera and neutralize Sandalphon before it reaches full thermal maturity!",
+    beats: [
+      { delay: 0,  speaker: "§bRitsuko Akagi", text: "\"Thermal pressure rising inside Mt. Hakone! Deploy into the caldera — strike while its armor is cooling!\"" },
+      { delay: 45, speaker: "§cAsuka Langley Soryu", text: "\"Heat expands, cold contracts! Shinji, toss me that Progressive Knife!\"" }
+    ]
+  },
+  {
+    ep: 11,
+    jp: "第拾壱話　静止した闇の中で",
+    title: "EPISODE 11: THE DAY TOKYO-2 STOOD STILL (MATARAEL)",
+    angelId: "matarael",
+    bgm: "bgm_04_angel_battle",
+    autoDeployEva: "eva_unit_01",
+    grantWeapon: "pallet_rifle",
+    objective: "NERV HQ is in total blackout! Grab the Pallet Rifle and shoot straight up into Matarael's central acid eye!",
+    beats: [
+      { delay: 0,  speaker: "§bRitsuko Akagi", text: "\"All external power cut! Manual launch only — Matarael is melting through the Central Dogma shaft!\"" },
+      { delay: 45, speaker: "§dShinji Ikari", text: "\"Rei, Asuka — cover me! I've got the Pallet Rifle lined up!\"" }
+    ]
+  },
+  {
+    ep: 12,
+    jp: "第拾弐話　奇跡の価値は",
+    title: "EPISODE 12: SHE SAID, 'DON'T MAKE OTHERS SUFFER' (SAHAQUIEL)",
+    angelId: "sahaquiel",
+    bgm: "bgm_04_angel_battle",
+    autoDeployEva: "eva_unit_01",
+    objective: "Sahaquiel is falling from orbit like a living bomb! Sprint across Tokyo-2, raise your A.T. Field, and catch it before impact!",
+    beats: [
+      { delay: 0,  speaker: "§9Misato Katsuragi", text: "\"All three EVAs — sprint at maximum speed! Catch Sahaquiel with your bare hands and rip open its core!\"" },
+      { delay: 45, speaker: "§dShinji Ikari", text: "\"Running as fast as I can... A.T. FIELD FULL POWER — CATCH IT!\"" }
+    ]
+  },
+  {
+    ep: 18,
+    jp: "第拾八話　命の選択を",
+    title: "EPISODE 18: AMBIVALENCE (INFECTED UNIT-03 / BARDIEL)",
+    angelId: "bardiel_rogue",
+    bgm: "bgm_04_angel_battle",
+    autoDeployEva: "eva_unit_01",
+    objective: "An Angel hijacked EVA Unit-03 — and a pilot is still trapped inside! Confront Bardiel as Gendo prepares the Dummy System.",
+    beats: [
+      { delay: 0,   speaker: "§dShinji Ikari", text: "\"I can't fight it — there's a person inside that Entry Plug! Father, please!\"" },
+      { delay: 50,  speaker: "§6Commander Gendo Ikari", text: "\"Cut Unit-01's pilot circuit. Switch to the Dummy System.\"" },
+      { delay: 95,  speaker: "§dShinji Ikari", text: "\"NO! STOP IT! FATHER — STOP IT!!\"" }
+    ]
+  },
+  {
+    ep: 24,
+    jp: "第弐拾四話　最後のシ者",
+    title: "EPISODE 24: THE BEGINNING AND THE END (KAWORU)",
+    angelId: null,
+    bgm: "bgm_02_geofront",
+    objective: "Descend into Secret Terminal Dogma to meet Kaworu Nagisa before Lilith — then prepare for SEELE's final assault!",
+    beats: [
+      { delay: 0,  speaker: "§5Kaworu Nagisa", text: "\"You're finally here, Shinji. Come — let us see what waits at the bottom of Terminal Dogma.\"" },
+      { delay: 55, speaker: "§5Kaworu Nagisa", text: "\"No... that isn't Adam. That is Lilith! Thank you, Shinji — I was born to meet you.\"" },
+      { delay: 105, speaker: "§dShinji Ikari", text: "\"Kaworu... why did it have to be you...?\"" }
+    ]
+  },
+  {
+    ep: 26,
+    jp: "終劇　AIR / まごころを、君に",
+    title: "END OF EVANGELION: AIR / SINCERELY YOURS",
+    angelId: "mp_eva_s2_assault",
+    bgm: "bgm_04_angel_battle",
+    autoDeployEva: "eva_unit_01",
+    grantWeapon: "spear_of_longinus",
+    objective: "SEELE's Mass-Production S2 EVAs have descended! Defend Tokyo-2, ascend into Third Impact, and face Human Instrumentality!",
+    beats: [
+      { delay: 0,  speaker: "§4SEELE COUNCIL", text: "\"Deploy the Mass-Production S2-Engine series. Begin the Rite of Human Instrumentality.\"" },
+      { delay: 50, speaker: "§9Misato Katsuragi", text: "\"Shinji — you are the only one left who can still pilot Unit-01. Live, Shinji... please!\"" },
+      { delay: 95, speaker: "§dShinji Ikari", text: "\"Mother... Unit-01... lend me your strength one last time!\"" }
+    ]
+  }
+];
+
+export function getPilotPersona(player) {
+  const ps = getPilotState(player);
+  return PILOT_PERSONAS[ps.pilotCharacter] || PILOT_PERSONAS.shinji;
+}
+
+export function setPilotPersona(player, personaId) {
+  if (!PILOT_PERSONAS[personaId]) return false;
+  const ps = getPilotState(player);
+  ps.pilotCharacter = personaId;
+  if (personaId === "shinji") ps.bondedEvaId = "eva_unit_01";
+  else if (personaId === "rei") ps.bondedEvaId = "eva_unit_00";
+  else if (personaId === "asuka") ps.bondedEvaId = "eva_unit_02";
+  savePilotState(player, ps);
+  const persona = PILOT_PERSONAS[personaId];
+  player.sendMessage(`${persona.color}[PILOT IDENTITY] §fYou are now playing as ${persona.color}§l${persona.name} §7(${persona.designation} — ${persona.unitName})§f!`);
+  player.sendMessage(`§7"${persona.motto}"`);
+  return true;
+}
+
+/**
+ * Shinji Ikari's iconic SDAT Cassette Player (Track 25 <-> 26)
+ * Calms trauma, plays atmospheric anime audio, displays Shinji's monologue, and boosts Sync Focus!
+ */
+export function useSdatPlayer(player, currentTick = 0) {
+  const ps = getPilotState(player);
+  const persona = getPilotPersona(player);
+  ps.sdatTrack = ps.sdatTrack === 25 ? 26 : 25;
+  ps.lastSdatUseTick = currentTick;
+  if (ps.traumaTier > 0) ps.traumaTier = Math.max(0, ps.traumaTier - 1);
+  ps.syncRate = Math.min(100, (ps.syncRate || 45) + 5);
+  savePilotState(player, ps);
+
+  playSoundSafe(player, "ngtimpact.music.bgm_02_geofront", { volume: 0.55 });
+  try {
+    player.addEffect("speed", 20 * 15, { amplifier: 0 });
+    player.addEffect("regeneration", 20 * 8, { amplifier: 0 });
+  } catch {}
+  try {
+    player.onScreenDisplay?.setActionBar(`§b♪ SDAT TRACK ${ps.sdatTrack} §8| §f${persona.name}: §7"${persona.motto}" §8| §aSync ${ps.syncRate}%`);
+  } catch {}
+  player.sendMessage(`§b[🎧 SDAT PLAYER — TRACK ${ps.sdatTrack}] §f${persona.color}${persona.name}§f puts on headphones... §7"${persona.motto}" §a(Trauma calmed, Sync → ${ps.syncRate}%)`);
+  return { track: ps.sdatTrack, syncRate: ps.syncRate, traumaTier: ps.traumaTier };
+}
+
+/**
+ * Plays a full scripted Neon Genesis Evangelion Anime Episode (Title Card + Japanese/English Subtitle +
+ * Multi-Beat Character Dialogue + Auto-Readies EVA-01/02 in Central Dogma + Spawns Episode Angel)!
+ */
+export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
+  const ep = ANIME_EPISODES.find(e => e.ep === episodeNum) || ANIME_EPISODES[1];
+  const ws = getWorldState();
+  const ps = getPilotState(player);
+  if (!ws.animeStory) ws.animeStory = { currentEpisode: 0, completedEpisodes: [], startedAsShinji: true };
+  ws.animeStory.currentEpisode = ep.ep;
+  if (ep.ep >= 1 && ws.act === 0) ws.act = 1;
+  if (ep.ep >= 3 && ws.act < 2) ws.act = 2;
+  if (ep.ep >= 24 && ws.act < 3) ws.act = 3;
+  if (ep.autoDeployEva) {
+    ws.evaAssembled[ep.autoDeployEva] = true;
+    ws.evaAssembled.eva_unit_01 = true;
+  }
+  saveWorldState(ws);
+
+  // If jumping straight to Episode 1+ before Tokyo-2 is built, build Tokyo-2 & Central Dogma immediately!
+  if (ep.ep >= 1 && !ws.structuresBuilt.tokyo2 && player && player.dimension) {
+    buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 }, {
+      survivalMode: true,
+      farFromAntarctica: true
+    });
+  }
+  const latestWs = getWorldState();
+
+  // Ensure Shinji is standing inside Central Dogma / Tokyo-2 with EVA-01 ready in Cage 01!
+  const dogma = latestWs.centralDogmaOrigin || latestWs.hqOrigin || player.location || { x: 0, y: 70, z: 0 };
+  if (ep.ep >= 1 && player && player.dimension) {
+    const dim = player.dimension;
+    // Teleport Shinji to Central Dogma if still back at Antarctica
+    try {
+      const loc = player.location || { x: 0, y: 70, z: 0 };
+      const distSq = (loc.x - dogma.x) ** 2 + (loc.z - dogma.z) ** 2;
+      if (distSq > 160 * 160) {
+        player.teleport({ x: dogma.x, y: dogma.y + 1, z: dogma.z });
+      }
+    } catch {}
+    // Auto-spawn the Episode's EVA (e.g., EVA-01 in Cage 01!) if none exists nearby so Shinji can board immediately!
+    if (ep.autoDeployEva) {
+      try {
+        const evaType = `ngtimpact:${ep.autoDeployEva}`;
+        const existing = dim.getEntities({ type: evaType });
+        if (!existing || existing.length === 0) {
+          const bay = latestWs.hqOrigin || dogma;
+          const spawnedEva = dim.spawnEntity(evaType, { x: bay.x + 6, y: bay.y + 1, z: bay.z + 18 });
+          if (spawnedEva) {
+            spawnedEva.nameTag = ep.autoDeployEva === "eva_unit_01" ? "§dEVA UNIT-01 (SHINJI)" : (ep.autoDeployEva === "eva_unit_02" ? "§cEVA UNIT-02 (ASUKA)" : "§bEVA UNIT-00 (REI)");
+          }
+        }
+      } catch {}
+    }
+    // Equip Shinji's Plugsuit 01 & Episode signature weapon if needed!
+    try {
+      const inv = player.getComponent("minecraft:inventory")?.container;
+      if (inv) {
+        let hasPlugsuit = false;
+        let hasWpn = !ep.grantWeapon;
+        const size = typeof inv.size === "number" ? inv.size : 0;
+        for (let i = 0; i < size; i++) {
+          const item = inv.getItem(i);
+          if (!item) continue;
+          if (item.typeId === "ngtimpact:plugsuit_standard" || item.typeId === "ngtimpact:plugsuit_eva01") hasPlugsuit = true;
+          if (ep.grantWeapon && item.typeId === `ngtimpact:${ep.grantWeapon}`) hasWpn = true;
+        }
+        if (!hasPlugsuit) inv.addItem(new ItemStack("ngtimpact:plugsuit_standard", 1));
+        if (!hasWpn && ep.grantWeapon) inv.addItem(new ItemStack(`ngtimpact:${ep.grantWeapon}`, 1));
+      }
+    } catch {}
+  }
+
+  // Authentic Neon Genesis Evangelion Anime Episode Title Card (Japanese + English + BGM + Sting!)
+  playBgmForAll(ep.bgm || "bgm_02_geofront", 0.70);
+  for (const p of world.getAllPlayers()) {
+    try {
+      p.camera?.fade({ fadeColor: { red: 0.02, green: 0.02, blue: 0.05 }, fadeTime: { fadeInTime: 0.35, holdTime: 1.0, fadeOutTime: 0.65 } });
+      p.onScreenDisplay?.setTitle(`§f§l${ep.jp}`, {
+        subtitle: `§6${ep.title}`,
+        fadeInDuration: 10,
+        stayDuration: 85,
+        fadeOutDuration: 20
+      });
+    } catch {}
+    p.sendMessage(`§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+    p.sendMessage(`§f§l${ep.jp}  §8//  §6§l${ep.title}`);
+    p.sendMessage(`§e[OBJECTIVE] §f${ep.objective}`);
+    p.sendMessage(`§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+  }
+
+  // Timed Multi-Beat Anime Scripted Dialogue
+  for (const beat of ep.beats) {
+    const emitBeat = () => {
+      for (const p of world.getAllPlayers()) {
+        p.sendMessage(`${beat.speaker}§r: §f${beat.text}`);
+        playSoundSafe(p, "ngtimpact.sfx.cutscene_sting", { volume: 0.4 });
+      }
+    };
+    if (beat.delay <= 0) emitBeat();
+    else {
+      try { system.runTimeout(emitBeat, beat.delay); } catch { emitBeat(); }
+    }
+  }
+
+  // Spawn the Episode's Angel if applicable!
+  if (ep.angelId && typeof spawnAngelFn === "function" && player && player.dimension) {
+    const spawnPos = latestWs.hqOrigin
+      ? { x: latestWs.hqOrigin.x + 28, y: latestWs.hqOrigin.y + 4, z: latestWs.hqOrigin.z + 32 }
+      : { x: (player.location?.x || 0) + 28, y: (player.location?.y || 70) + 4, z: (player.location?.z || 0) + 32 };
+    const triggerSpawn = () => {
+      try { spawnAngelFn(player.dimension, ep.angelId, spawnPos); } catch {}
+    };
+    try { system.runTimeout(triggerSpawn, 60); } catch { triggerSpawn(); }
+  }
+
+  // Special Episode 24: Guide Shinji directly to Kaworu & Lilith in Terminal Dogma!
+  if (ep.ep === 24 && latestWs.terminalDogmaOrigin && player) {
+    try {
+      player.teleport({ x: latestWs.terminalDogmaOrigin.x, y: latestWs.terminalDogmaOrigin.y + 1, z: latestWs.terminalDogmaOrigin.z - 4 });
+    } catch {}
+  }
+
+  return { episode: ep.ep, title: ep.title, angelId: ep.angelId, persona: ps.pilotCharacter };
+}
+
+/**
+ * Opens Shinji Ikari's Anime Episode Story Journal (triggered by using Gendo's Summons Letter!).
+ * Lets the player play straight through ALL 12 iconic Evangelion Episodes, equip Shinji's Plugsuit 01,
+ * jump into EVA-01 immediately, play SDAT Track 25/26, or switch Child identity in multiplayer!
+ */
+export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn = null) {
+  const ws = getWorldState();
+  const ps = getPilotState(player);
+  const persona = getPilotPersona(player);
+  const curEpNum = ws.animeStory?.currentEpisode ?? 0;
+  const curEp = ANIME_EPISODES.find(e => e.ep === curEpNum) || ANIME_EPISODES[0];
+  const curIdx = ANIME_EPISODES.findIndex(e => e.ep === curEp.ep);
+  const nextEp = ANIME_EPISODES[Math.min(ANIME_EPISODES.length - 1, curIdx + 1)];
+
+  const form = new ActionFormData()
+    .title(`§6╔ NEON GENESIS EVANGELION — ${persona.name.toUpperCase()} ╗`)
+    .body(
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `§fPilot: ${persona.color}§l${persona.name} §7(${persona.designation})\n` +
+      `§fAssigned Unit: §e${persona.unitName} §8| §fSync: §a${ps.syncRate}%\n` +
+      `§fCurrent Episode: §6${curEp.jp}\n` +
+      `§f${curEp.title}\n` +
+      `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `§eObjective: §f${curEp.objective}\n\n` +
+      `§7"${persona.motto}"`
+    )
+    .button(`▶ PLAY NEXT: Ep.${nextEp.ep} — ${nextEp.title.split(":")[1]?.trim() || nextEp.title}`, "textures/items/gendo_letter")
+    .button("⚡ Equip Shinji Plugsuit 01 + Prog Knife", "textures/items/plugsuit_standard")
+    .button("🤖 Launch / Board EVA Unit-01 NOW", "textures/items/eva_ctrl_primary_strike")
+    .button(`🎧 Play SDAT Cassette (Track ${ps.sdatTrack || 25})`, "textures/items/sdat_player")
+    .button("📜 Episode Select (Ep. 01 – End of Eva)", "textures/items/nerv_field_guide")
+    .button("👤 Switch Child (Shinji / Rei / Asuka)", "textures/items/sync_crystal");
+
+  form.show(player).then(res => {
+    if (res.canceled) return;
+    if (res.selection === 0) {
+      playAnimeEpisode(player, nextEp.ep, spawnAngelFn);
+    } else if (res.selection === 1) {
+      try {
+        const inv = player.getComponent("minecraft:inventory")?.container;
+        if (inv) {
+          inv.addItem(new ItemStack("ngtimpact:plugsuit_standard", 1));
+          inv.addItem(new ItemStack("ngtimpact:progressive_knife", 1));
+        }
+      } catch {}
+      player.sendMessage("§b[NERV LOCKER] §fEquipped §eShinji Ikari Plugsuit 01§f & §eProgressive Knife (PKN-01C)§f! Put the Plugsuit into your Chest Armor slot!");
+    } else if (res.selection === 2) {
+      if (typeof boardEvaFn === "function") boardEvaFn(player);
+      else playAnimeEpisode(player, Math.max(1, curEpNum), spawnAngelFn);
+    } else if (res.selection === 3) {
+      useSdatPlayer(player, ws.campaignClockTicks || 0);
+    } else if (res.selection === 4) {
+      const epForm = new ActionFormData()
+        .title("§6╔ ANIME EPISODE SELECT (EP.00 – EoE) ╗")
+        .body("§fChoose any iconic Neon Genesis Evangelion episode to play its cutscene, dialogue & Angel battle:");
+      for (const e of ANIME_EPISODES) {
+        epForm.button(`Ep.${String(e.ep).padStart(2, "0")}: ${e.title.replace(/^EPISODE \d+:\s*|^PROLOGUE:\s*/, "")}`, "textures/items/gendo_letter");
+      }
+      epForm.show(player).then(epRes => {
+        if (epRes.canceled || epRes.selection === undefined) return;
+        const chosen = ANIME_EPISODES[epRes.selection];
+        if (chosen) playAnimeEpisode(player, chosen.ep, spawnAngelFn);
+      }).catch(() => {});
+    } else if (res.selection === 5) {
+      const charForm = new ActionFormData()
+        .title("§b╔ SELECT EVANGELION PILOT IDENTITY ╗")
+        .body("§fChoose which Child you are playing as in this Neon Genesis Evangelion storyline:")
+        .button("Shinji Ikari — Third Child (EVA-01)", "textures/items/plugsuit_standard")
+        .button("Rei Ayanami — First Child (EVA-00)", "textures/items/sync_crystal")
+        .button("Asuka Langley Soryu — Second Child (EVA-02)", "textures/items/eva_ctrl_primary_strike");
+      charForm.show(player).then(cRes => {
+        if (cRes.canceled) return;
+        const ids = ["shinji", "rei", "asuka"];
+        if (ids[cRes.selection]) setPilotPersona(player, ids[cRes.selection]);
+      }).catch(() => {});
+    }
+  }).catch(() => {});
+  return { episode: curEp.ep, persona: persona.id };
+}
+

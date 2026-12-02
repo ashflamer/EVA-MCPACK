@@ -8,7 +8,7 @@ import { ActionFormData } from "@minecraft/server-ui";
 import { SPEC } from "../data/specData.js";
 import { getWorldState, saveWorldState, getPilotState, savePilotState } from "./stateManager.js";
 import { playSoundSafe } from "./audioSystem.js";
-import { completeQuest } from "./storySystem.js";
+import { completeQuest, getPilotPersona, openShinjiStoryJournal } from "./storySystem.js";
 import { repairEvaSubsystems, deployEvaDuringRecovery } from "./evaSystem.js";
 import { deliverDialogue, ritsukoPreBattleBriefing, ritsukoRecoveryGuidance } from "./tacticalAdvisor.js";
 
@@ -28,11 +28,12 @@ export function addNpcBond(player, npcId, amount) {
   return ps.bonds[npcId];
 }
 
-export function interactWithNpc(player, npcId, currentTick = 0) {
+export function interactWithNpc(player, npcId, currentTick = 0, spawnAngelFn = null, boardEvaFn = null) {
   const ch = SPEC.voices.characters.find(c => c.id === npcId);
   if (!ch) return false;
   const ws = getWorldState();
   const ps = getPilotState(player);
+  const persona = getPilotPersona(player);
   const newBond = addNpcBond(player, npcId, npcId === "kaworu" ? 5 : 2);
 
   if (ICONIC_DIALOGUE_BY_NPC[npcId]) {
@@ -56,6 +57,7 @@ export function interactWithNpc(player, npcId, currentTick = 0) {
       .body(
         `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
         `§9ROLE: §f${ch.role} §8| §eBOND: §a${newBond}/100\n` +
+        `§7Speaking with ${persona.color}${persona.name} §7(${persona.designation})\n` +
         `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
         `§f"${greeting}"${recNote}`
       )
@@ -82,24 +84,33 @@ export function interactWithNpc(player, npcId, currentTick = 0) {
     return true;
   }
 
+  const isMainStoryCast = npcId === "misato" || npcId === "gendo" || npcId === "rei" || npcId === "asuka" || npcId === "kaworu";
   const form = new ActionFormData()
     .title(`§b╔ ${ch.name} ╗`)
     .body(
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       `§9ROLE: §f${ch.role} §8| §eBOND: §a${newBond}/100\n` +
+      `§7Speaking with ${persona.color}${persona.name} §7(${persona.designation})\n` +
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `§f"${greeting}"`
     )
     .button("Mission Briefing", "textures/items/nerv_field_guide")
-    .button(npcId === "kaworu" ? "Deep Talk (+5 Bond)" : "Build Rapport (+3)", "textures/items/sync_crystal")
-    .button("Close", "textures/items/eva_ctrl_eject");
+    .button(npcId === "kaworu" ? "Deep Talk (+5 Bond)" : "Build Rapport (+3)", "textures/items/sync_crystal");
 
+  if (isMainStoryCast) {
+    form.button("▶ Continue Anime Storyline (Episodes)", "textures/items/gendo_letter");
+  }
+  form.button("Close", "textures/items/eva_ctrl_eject");
+
+  const closeIdx = isMainStoryCast ? 3 : 2;
   form.show(player).then(res => {
-    if (res.canceled || res.selection === 2) return;
+    if (res.canceled || res.selection === closeIdx) return;
     if (res.selection === 1) {
       const updated = addNpcBond(player, npcId, npcId === "kaworu" ? 5 : 3);
       if (npcId === "kaworu" && updated >= 15) completeQuest("q22_kaworu_dialogue");
       player.sendMessage(`§b[${ch.name}] §fBond strengthened → §e${updated}/100`);
+    } else if (isMainStoryCast && res.selection === 2) {
+      openShinjiStoryJournal(player, spawnAngelFn, boardEvaFn);
     } else {
       player.sendMessage(`§b[${ch.name}] §f"${ch.lines.briefing || greeting}"`);
     }

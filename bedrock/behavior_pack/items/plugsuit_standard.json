@@ -11,7 +11,11 @@
       "minecraft:icon": "ngtimpact_plugsuit_standard",
       "minecraft:max_stack_size": 1,
       "minecraft:display_name": {
-        "value": "NERV Plugsuit (Standard)"
+        "value": "Shinji Ikari Plugsuit 01 (NERV)"
+      },
+      "minecraft:wearable": {
+        "slot": "slot.armor.chest",
+        "protection": 8
       }
     }
   }

@@ -312,7 +312,7 @@
     },
     {
       "id": "plugsuit_standard",
-      "name": "NERV Plugsuit (Standard)",
+      "name": "Shinji Ikari Plugsuit 01 (NERV)",
       "color": "#1E90FF",
       "stack_size": 1,
       "recipe": { "bakelite_composite": 3, "crystallized_lcl": 2, "magi_circuit_fragment": 1 },
@@ -320,10 +320,24 @@
     },
     {
       "id": "plugsuit_eva01",
-      "name": "Plugsuit (Unit 01 Lilith Resonance)",
+      "name": "Plugsuit 01 (Lilith Resonance)",
       "color": "#4B2E83",
       "stack_size": 1,
       "locked_until_endgame": true
+    },
+    {
+      "id": "sdat_player",
+      "name": "Shinji's SDAT Cassette Player (Track 25/26)",
+      "color": "#2C3E50",
+      "stack_size": 1,
+      "note": "Shinji Ikari's iconic Sony SDAT player — calms trauma, plays atmospheric anime audio, and boosts sync focus."
+    },
+    {
+      "id": "gendo_letter",
+      "name": "Gendo's Summons Letter ('COME' — Story Journal)",
+      "color": "#F2E6C8",
+      "stack_size": 1,
+      "note": "Opens Shinji Ikari's Anime Episode Storyline Journal (Ep. 00 - Ep. 26 / End of Evangelion) & Pilot Identity selector."
     },
     {
       "id": "eva_repair_kit",

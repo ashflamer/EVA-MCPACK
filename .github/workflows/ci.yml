@@ -107,6 +107,9 @@ jobs:
             "summon ngtimpact:npc_maya 4 120 2" \
             "summon ngtimpact:npc_makoto 5 120 2" \
             "summon ngtimpact:npc_shigeru 6 120 2" \
+            "summon ngtimpact:npc_gendo 7 120 2" \
+            "summon ngtimpact:npc_rei 8 120 2" \
+            "summon ngtimpact:npc_asuka 9 120 2" \
             "summon ngtimpact:lilith 0 120 -10" \
             "summon ngtimpact:adam_egg -4 120 -10" \
             "summon ngtimpact:seele_helicopter 8 130 -8" \

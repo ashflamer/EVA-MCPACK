@@ -128,6 +128,11 @@ export function defaultWorldState() {
     },
     antarcticaOrigin: null,
     tokyo2Origin: null,
+    animeStory: {
+      currentEpisode: 0,
+      completedEpisodes: [],
+      startedAsShinji: true
+    },
     centralDogmaOrigin: null,
     secretTerminalDogmaOrigin: null,
     campaignSchedule: {
@@ -173,6 +178,9 @@ export function defaultWorldState() {
 export function defaultPilotState(playerName) {
   return {
     name: playerName,
+    pilotCharacter: "shinji", // "shinji" (Third Child) | "rei" (First Child) | "asuka" (Second Child)
+    sdatTrack: 25,
+    lastSdatUseTick: -999,
     contentWarningSeen: false,
     joinedMidCampaign: false,
     audioVolume: 0.85,
@@ -221,7 +229,10 @@ export function defaultPilotState(playerName) {
       makoto: 15,
       maya: 15,
       shigeru: 15,
-      kaworu: 0
+      kaworu: 0,
+      gendo: 5,
+      rei: 15,
+      asuka: 10
     },
     lclSession: {
       active: false,

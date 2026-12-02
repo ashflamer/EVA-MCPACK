@@ -225,42 +225,65 @@ def draw_face_emblem(img: Image.Image, x0: int, y0: int, w: int, h: int, emblem:
     cx, cy = x0 + w // 2, y0 + h // 2
 
     if emblem == "eva01_face":
-        # Authentic Anime Unit 01 face: neon-green brow V, twin glowing slanted yellow-white eyes, silver-white nose & cheek armor!
-        ew = max(2, w // 3)
-        ey = y0 + max(1, int(h * 0.42))
-        draw.rectangle([x0 + 1, ey - 1, x0 + w - 2, ey + 1], fill=(10, 8, 18, 255))
+        # Studio-grade Anime Unit-01 face: sleek dark-violet helmet mask, fierce upward-slanted glowing golden eyes,
+        # sharp neon-green V-brow crest, dark sculpted nose-bridge (NO white prison bars!).
+        draw.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(56, 28, 108, 255))
+        # Dark recessed predatory eye visor cavity
+        ey = y0 + max(2, int(h * 0.44))
+        draw.rectangle([x0 + 1, ey - 1, x0 + w - 2, min(y0 + h - 2, ey + 2)], fill=(12, 10, 22, 255))
+        # Fierce slanted anime glowing yellow-gold eyes (angled aggressively down toward center nose)
+        ew = max(2, (w - 3) // 2)
         draw.rectangle([x0 + 1, ey, x0 + ew, ey], fill=eye_rgba)
         draw.rectangle([x0 + w - 1 - ew, ey, x0 + w - 2, ey], fill=eye_rgba)
-        # Bright inner white-hot eye glints
+        # Outer upper fierce slant pixel + bright white-gold pupil glint
+        draw.point((x0 + 1, max(y0, ey - 1)), fill=eye_rgba)
+        draw.point((x0 + w - 2, max(y0, ey - 1)), fill=eye_rgba)
         draw.point((x0 + 2, ey), fill=(255, 255, 240, 255))
         draw.point((x0 + w - 3, ey), fill=(255, 255, 240, 255))
-        # Iconic neon-green forehead V-brow + orange temple accent
-        draw.line([(x0 + 1, max(y0, ey - 2)), (x0 + w - 2, max(y0, ey - 2))], fill=accent_rgba)
-        draw.point((cx, max(y0, ey - 1)), fill=accent_rgba)
-        # Sharp silver-white armored nose bridge & lower faceplate
-        draw.line([(cx, ey), (cx, min(y0 + h - 1, ey + 3))], fill=(230, 234, 244, 255))
+        # Iconic neon-green forehead V-brow stripe
+        brow_y = max(y0 + 1, ey - 2)
+        draw.line([(x0 + 1, brow_y), (x0 + w - 2, brow_y)], fill=accent_rgba)
+        draw.point((cx, min(y0 + h - 1, brow_y + 1)), fill=accent_rgba)
+        # Sleek sculpted dark-violet nose ridge & subtle lower cheek bevel (NO bright white bars!)
+        draw.line([(cx, ey - 1), (cx, min(y0 + h - 1, ey + 3))], fill=(78, 42, 142, 255))
         if ey + 2 < y0 + h:
-            draw.line([(x0 + 1, ey + 2), (x0 + w - 2, ey + 2)], fill=(190, 196, 212, 255))
+            draw.line([(x0 + 1, ey + 2), (cx - 1, ey + 2)], fill=(42, 20, 82, 255))
+            draw.line([(cx + 1, ey + 2), (x0 + w - 2, ey + 2)], fill=(42, 20, 82, 255))
+    elif emblem == "eva01_jaw":
+        # Clean closed anime armored chin guard (sleek purple with sharp neon-green chin chevron — NO exposed teeth!)
+        draw.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(58, 30, 112, 255))
+        draw.line([(x0, y0), (x0 + w - 1, y0)], fill=(18, 12, 32, 255))
+        # Iconic bright neon-green lower jaw/chin armor band
+        if h >= 3:
+            draw.rectangle([x0 + 1, y0 + h - 2, x0 + w - 2, y0 + h - 1], fill=accent_rgba)
+            draw.point((cx, y0 + max(1, h - 3)), fill=accent_rgba)
+        else:
+            draw.line([(x0 + 1, y0 + h - 1), (x0 + w - 2, y0 + h - 1)], fill=accent_rgba)
     elif emblem == "eva00_face":
-        # Iconic Anime Unit 00 central glowing cyclops optic with concentric chrome ring + white brow frame
+        # Iconic Anime Unit-00 sleek cobalt/titanium helmet with luminous emerald-cyan cyclops optical visor
+        draw.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(32, 92, 198, 255))
+        draw.line([(x0 + 1, y0 + 1), (x0 + w - 2, y0 + 1)], fill=(238, 244, 252, 255))
         r = max(1, min(w, h) // 3)
-        draw.rectangle([cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1], fill=(16, 22, 34, 255), outline=(228, 236, 248, 255))
-        draw.rectangle([cx - r, cy - r, cx + r, cy + r], fill=eye_rgba)
+        draw.rectangle([cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1], fill=(14, 20, 34, 255), outline=(228, 236, 248, 255))
+        draw.rectangle([cx - r, cy - r, cx + r, cy + r], fill=(40, 235, 195, 255))
+        draw.point((cx, cy), fill=(235, 255, 250, 255))
         draw.point((cx - max(0, r - 1), cy - max(0, r - 1)), fill=(255, 255, 255, 255))
-        draw.line([(x0 + 1, y0 + 1), (x0 + w - 2, y0 + 1)], fill=(242, 246, 252, 255))
-        draw.line([(x0 + 1, y0 + 2), (x0 + w - 2, y0 + 2)], fill=accent_rgba)
+        if y0 + h - 2 > cy + r:
+            draw.line([(x0 + 2, y0 + h - 2), (x0 + w - 3, y0 + h - 2)], fill=accent_rgba)
     elif emblem == "eva02_face":
-        # Iconic Anime Unit 02 four-eyed visor (2 pairs of glowing emerald optics + white cheek guards + golden V-crest)
+        # Iconic Anime Unit-02 sleek crimson helmet with 4 fiercely glowing emerald eyes + crisp white chin/brow lines
+        draw.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(196, 24, 38, 255))
         ey1 = y0 + max(1, int(h * 0.30))
-        ey2 = y0 + max(2, int(h * 0.56))
-        draw.rectangle([x0 + 1, ey1 - 1, x0 + w - 2, ey2 + 1], fill=(12, 10, 16, 255))
+        ey2 = y0 + max(2, int(h * 0.58))
+        draw.rectangle([x0 + 1, ey1 - 1, x0 + w - 2, min(y0 + h - 2, ey2 + 1)], fill=(14, 10, 18, 255))
+        ew = max(2, (w - 3) // 2)
         for ey in (ey1, ey2):
-            draw.rectangle([x0 + 1, ey, x0 + max(2, w // 3), ey], fill=eye_rgba)
-            draw.rectangle([x0 + w - 1 - max(2, w // 3), ey, x0 + w - 2, ey], fill=eye_rgba)
-            draw.point((x0 + 2, ey), fill=(225, 255, 232, 255))
-            draw.point((x0 + w - 3, ey), fill=(225, 255, 232, 255))
-        draw.line([(cx, ey1 - 1), (cx, ey2 + 1)], fill=accent_rgba)
-        draw.line([(x0 + 1, max(y0, ey1 - 2)), (x0 + w - 2, max(y0, ey1 - 2))], fill=(244, 244, 248, 255))
+            draw.rectangle([x0 + 1, ey, x0 + ew, ey], fill=eye_rgba)
+            draw.rectangle([x0 + w - 1 - ew, ey, x0 + w - 2, ey], fill=eye_rgba)
+            draw.point((x0 + 2, ey), fill=(230, 255, 236, 255))
+            draw.point((x0 + w - 3, ey), fill=(230, 255, 236, 255))
+        draw.line([(cx, ey1 - 1), (cx, ey2 + 1)], fill=(238, 120, 28, 255))
+        draw.line([(x0 + 1, max(y0, ey1 - 2)), (x0 + w - 2, max(y0, ey1 - 2))], fill=(246, 246, 250, 255))
     elif emblem == "mp_grin":
         # End of Evangelion horror: smooth EYELESS porcelain skull split by a huge crimson grin + jagged teeth!
         my = y0 + max(1, int(h * 0.45))

@@ -107,7 +107,14 @@ import {
   openStoryCampaignDialog,
   CAMPAIGN_ANGEL_SCHEDULE,
   scheduleNextCampaignAngel,
-  tickCampaignScheduleSecond
+  tickCampaignScheduleSecond,
+  PILOT_PERSONAS,
+  ANIME_EPISODES,
+  getPilotPersona,
+  setPilotPersona,
+  useSdatPlayer,
+  playAnimeEpisode,
+  openShinjiStoryJournal
 } from "../bedrock/behavior_pack/scripts/systems/storySystem.js";
 import {
   enqueueCityDestruction,
@@ -2426,11 +2433,11 @@ test("50. 3-S2-MP-EVA Halo Sky Ascension (+150 Blocks, 1st & 3rd Person Safe) + 
 });
 
 test("51. Live Playtest Fixes: Pack v2.3.0 Cache-Bust, Zero EVA Kick-Out, Spawnable Helicopter, Fitted Lilith, Realistic Volcano, NPC/Training Interactions & Active EVA HUD", () => {
-  // 1. Pack version bumped to [2, 3, 0] across BP, RP & GameTest (prevents stale Bedrock mobile cache!)
+  // 1. Pack version bumped to [2, 4, 0] across BP, RP & GameTest (prevents stale Bedrock mobile cache!)
   const bpMan = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/manifest.json"), "utf-8"));
   const rpMan = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/manifest.json"), "utf-8"));
-  assert.deepEqual(bpMan.header.version, [2, 3, 0]);
-  assert.deepEqual(rpMan.header.version, [2, 3, 0]);
+  assert.deepEqual(bpMan.header.version, [2, 4, 0]);
+  assert.deepEqual(rpMan.header.version, [2, 4, 0]);
 
   // 2. Render controller format_version 1.10.0 so query.property() hides unheld 3D weapons & A.T. Field cleanly!
   const rc = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/render_controllers/eva.render_controllers.json"), "utf-8"));
@@ -2493,6 +2500,62 @@ test("51. Live Playtest Fixes: Pack v2.3.0 Cache-Bust, Zero EVA Kick-Out, Spawna
   syncMountedEvaPilot(p);
   syncMountedEvaPilot(p);
   assert.equal(getPilotState(p).pilotingEvaId, "eva_unit_01", "Transient riding ticks must NOT kick pilot out!");
+});
+
+test("52. Studio Anime EVA Remodel + Shinji Ikari Identity (Plugsuit 01, SDAT Player, Gendo/Rei/Asuka & 12-Episode Anime Storyline)", () => {
+  // 1. Studio Anime EVA Remodel: heroic wide A-stance arms/legs, clean jaw, & full cast of 9 interactive NPCs!
+  const eva01Geo = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/models/entity/eva_unit_01.geo.json"), "utf-8"))["minecraft:geometry"][0];
+  const armL = eva01Geo.bones.find(b => b.name === "arm_l");
+  const legL = eva01Geo.bones.find(b => b.name === "leg_l");
+  assert.ok(armL && armL.rotation[2] > 0, "EVA-01 left arm must spread outward (+Z) in heroic mecha stance!");
+  assert.ok(legL && legL.rotation[2] > 0, "EVA-01 left leg must spread outward (+Z) in powerful A-stance!");
+
+  for (const nid of ["npc_gendo", "npc_rei", "npc_asuka"]) {
+    const bp = JSON.parse(fs.readFileSync(path.resolve(`bedrock/behavior_pack/entities/${nid}.json`), "utf-8"))["minecraft:entity"];
+    assert.ok(bp.events && bp.events["ngtimpact:on_interact"], `${nid} must be interactive in Bedrock!`);
+    assert.ok(fs.existsSync(path.resolve(`bedrock/resource_pack/textures/entity/${nid}.png`)), `${nid} 64x64 anime skin must exist!`);
+  }
+
+  // 2. Wearable Shinji Ikari Plugsuit 01 + Attachable + SDAT Player + Gendo Summons Letter!
+  const plugsuitItem = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/items/plugsuit_standard.json"), "utf-8"))["minecraft:item"];
+  assert.equal(plugsuitItem.components["minecraft:wearable"].slot, "slot.armor.chest", "Shinji Plugsuit 01 must be wearable on chest slot!");
+  assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/attachables/plugsuit_standard.json")), "Shinji Plugsuit 01 must have 3D wearable armor attachable!");
+  assert.ok(fs.existsSync(path.resolve("bedrock/resource_pack/textures/models/armor/plugsuit_shinji_1.png")), "Shinji Plugsuit 01 armor texture must exist!");
+  assert.ok(fs.existsSync(path.resolve("bedrock/behavior_pack/items/sdat_player.json")), "Shinji SDAT Cassette Player item must exist!");
+  assert.ok(fs.existsSync(path.resolve("bedrock/behavior_pack/items/gendo_letter.json")), "Gendo Summons Letter Story Journal item must exist!");
+
+  // 3. Default Pilot Persona = Shinji Ikari (Third Child), SDAT calms trauma & boosts sync, and 12-Episode Anime Storyline works end-to-end!
+  const { dim, players } = setupFreshWorld(1);
+  const shinji = players[0];
+  assert.equal(getPilotPersona(shinji).id, "shinji", "Default pilot identity must be Shinji Ikari!");
+
+  const ps = getPilotState(shinji);
+  ps.traumaTier = 2;
+  savePilotState(shinji, ps);
+  const sdat = useSdatPlayer(shinji, 100);
+  assert.equal(sdat.track, 26, "SDAT must toggle Track 25 -> 26!");
+  assert.equal(sdat.traumaTier, 1, "SDAT must calm Shinji's trauma!");
+  assert.ok(sdat.syncRate >= 50, "SDAT must boost Sync focus!");
+
+  // Play Episode 01: Angel Attack — builds Tokyo-2, spawns EVA-01 ready to board, spawns Sachiel, and shows Japanese + English anime title card!
+  assert.equal(ANIME_EPISODES.length, 12, "All 12 iconic Neon Genesis Evangelion Anime Episodes must be registered!");
+  let spawnedAngel = null;
+  const ep1 = playAnimeEpisode(shinji, 1, (d, aid, pos) => { spawnedAngel = aid; return spawnAngelEncounter(d, aid, pos); });
+  assert.equal(ep1.episode, 1);
+  assert.equal(ep1.angelId, "sachiel");
+  assert.ok(shinji.titles.some(t => String(t.title).includes("第壱話") && String(t.opts?.subtitle || t.subtitle || "").includes("EPISODE 01")), "Episode 01 must show authentic Japanese + English anime title card!");
+  const evasInDim = dim.getEntities({ type: "ngtimpact:eva_unit_01" });
+  assert.ok(evasInDim.length >= 1, "Playing Episode 01 must have EVA-01 ready in Central Dogma for Shinji to pilot!");
+
+  // Multiplayer persona switching (Shinji -> Asuka -> Shinji) + Story Journal UI works!
+  setPilotPersona(shinji, "asuka");
+  assert.equal(getPilotPersona(shinji).id, "asuka");
+  setPilotPersona(shinji, "shinji");
+  assert.equal(getPilotPersona(shinji).id, "shinji");
+
+  __uiMock.nextSelection = 3; // SDAT button in Shinji Story Journal
+  const jRes = openShinjiStoryJournal(shinji);
+  assert.equal(jRes.persona, "shinji");
 });
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

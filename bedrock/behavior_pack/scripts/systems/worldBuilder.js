@@ -721,16 +721,31 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
   blocks.push({ pos: { x: hospX, y: hqY + 4, z: hospZ }, type: "minecraft:sea_lantern" });
   ws.hospitalRoomOrigin = { x: hospX, y: hqY + 1, z: hospZ };
 
+  // Iconic NERV GeoFront Pyramid Centerpiece (compact 5-tier obsidian & glowing crimson monument!)
+  const pyrX = hqX;
+  const pyrZ = hqZ - 24;
+  for (let tier = 0; tier < 5; tier++) {
+    const r = 7 - tier;
+    pushFillBox(fills, pyrX - r, hqY + tier * 2, pyrZ - r, pyrX + r, hqY + tier * 2 + 1, pyrZ + r, tier === 4 ? "ngtimpact:core_fragment_block" : "minecraft:blackstone");
+  }
+  blocks.push({ pos: { x: pyrX, y: hqY + 10, z: pyrZ }, type: "minecraft:sea_lantern" });
+
   blocks.push({ pos: { x: shaftX - 4, y: dogmaY, z: shaftZ + 5 }, type: "ngtimpact:seele_monolith_block" });
   blocks.push({ pos: { x: shaftX + 4, y: dogmaY, z: shaftZ + 5 }, type: "ngtimpact:seele_monolith_block" });
+  // Glowing MAGI Supercomputer Trio (Melchior-1, Balthasar-2, Casper-3) inside Central Dogma!
+  blocks.push({ pos: { x: hqX - 3, y: hangarY, z: hqZ + 11 }, type: "ngtimpact:magi_terminal" });
+  blocks.push({ pos: { x: hqX + 3, y: hangarY, z: hqZ + 11 }, type: "ngtimpact:magi_terminal" });
   ws.terminalDogmaOrigin = { x: shaftX, y: dogmaY, z: shaftZ + 6 };
   ws.evaBayOrigin = { x: bayX, y: hqY, z: bayZ };
 
-  // --- 7. ALL 6 PERSISTENT NAMED NERV NPCs + 2 DUMMY TRAINING DRONES INSIDE UNDERGROUND CENTRAL DOGMA + LILITH ---
+  // --- 7. ALL 9 ICONIC ANIME NERV NPCs (Incl. Gendo, Rei, Asuka!) + 2 DUMMY DRONES + LILITH + SEELE HELICOPTER ---
   const npcY = opts.farFromAntarctica ? hangarY : hqY;
   const npcBaseZ = opts.farFromAntarctica ? (hqZ + 14) : hqZ;
   const entities = [
-    { typeId: "ngtimpact:npc_misato",  pos: { x: hqX,     y: npcY, z: npcBaseZ - 2 }, nameTag: "§bMisato Katsuragi §7[Talk]" },
+    { typeId: "ngtimpact:npc_misato",  pos: { x: hqX,     y: npcY, z: npcBaseZ - 2 }, nameTag: "§bMisato Katsuragi §7[Talk / Story]" },
+    { typeId: "ngtimpact:npc_gendo",   pos: { x: hqX,     y: npcY, z: npcBaseZ - 3 }, nameTag: "§6Commander Gendo Ikari §7[Talk / Story]" },
+    { typeId: "ngtimpact:npc_rei",     pos: { x: hqX - 2, y: npcY, z: npcBaseZ - 2 }, nameTag: "§bRei Ayanami (First Child) §7[Talk]" },
+    { typeId: "ngtimpact:npc_asuka",   pos: { x: hqX + 2, y: npcY, z: npcBaseZ - 2 }, nameTag: "§cAsuka Langley Soryu (Second Child) §7[Talk]" },
     { typeId: "ngtimpact:npc_ritsuko", pos: { x: hqX + 3, y: npcY, z: npcBaseZ - 1 }, nameTag: "§bDr. Ritsuko Akagi §7[Talk]" },
     { typeId: "ngtimpact:npc_maya",    pos: { x: hqX - 3, y: npcY, z: npcBaseZ - 1 }, nameTag: "§aMaya Ibuki §7[Talk]" },
     { typeId: "ngtimpact:npc_makoto",  pos: { x: hqX + 5, y: npcY, z: npcBaseZ + 1 }, nameTag: "§aMakoto Hyuga §7[Talk]" },
