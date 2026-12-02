@@ -36,6 +36,7 @@ import {
   launchEvaFromCentralDogma
 } from "./worldBuilder.js";
 import { syncSquadNpcFill, advanceUnitCommandProgress } from "./storySystem.js";
+import { steerEntitySmoothly } from "./motionUtils.js";
 
 export const EVA_MAX_HULL_HP = 1000;
 export const EVA_CORE_HIT_DAMAGE = 60;
@@ -2154,48 +2155,53 @@ export function tickNpcCoPilotEvas(dimension, currentTick = 0) {
     const commonManeuver = ws.commonCommand?.maneuver || null;
 
     if (enc && enc.hp > 0 && enc.battleState === "ACTIVE" && enc.location) {
-      const tgt = enc.location;
+      const regrouping = commonManeuver === "regroup_dogma" && Boolean(ws.hqOrigin);
+      const tgt = regrouping
+        ? {
+            x: ws.hqOrigin.x + (unitId === "eva_unit_00" ? -10 : 10),
+            y: Math.max(-58, ws.hqOrigin.y + 1),
+            z: ws.hqOrigin.z + 18
+          }
+        : enc.location;
       const dx = tgt.x - cur.x;
       const dz = tgt.z - cur.z;
       const dist = Math.hypot(dx, dz) || 1;
       let desiredRange = prof.range;
       if (commonManeuver === "converge_core") desiredRange = 8;
       else if (commonManeuver === "yashima_formation") desiredRange = unitId === "eva_unit_00" ? 12 : 22;
-      else if (commonManeuver === "regroup_dogma" && ws.hqOrigin) {
-        const rx = ws.hqOrigin.x + (unitId === "eva_unit_00" ? -10 : 10);
-        const rz = ws.hqOrigin.z + 18;
-        const ry = Math.max(-58, ws.hqOrigin.y + 1);
-        try { evaEnt.teleport({ x: rx, y: ry, z: rz }, { facingLocation: tgt }); } catch {}
-        continue;
-      }
 
       const perpX = (-dz / dist) * prof.strafeSign;
       const perpZ = (dx / dist) * prof.strafeSign;
-      let nx = cur.x;
-      let nz = cur.z;
-      if (dist > desiredRange + 2) {
-        const step = Math.min(3.2, dist - desiredRange);
-        nx = cur.x + (dx / dist) * step + perpX * 0.6;
-        nz = cur.z + (dz / dist) * step + perpZ * 0.6;
+      let vx = 0;
+      let vz = 0;
+      if (regrouping) {
+        const approach = dist > 0.75 ? Math.min(0.09, dist * 0.018) : 0;
+        vx = (dx / dist) * approach;
+        vz = (dz / dist) * approach;
+      } else if (dist > desiredRange + 2) {
+        const approach = Math.min(0.11, Math.max(0.035, (dist - desiredRange) * 0.025));
+        vx = (dx / dist) * approach + perpX * 0.024;
+        vz = (dz / dist) * approach + perpZ * 0.024;
       } else if (dist < desiredRange - 3) {
-        nx = cur.x - (dx / dist) * 1.8 + perpX * 1.6;
-        nz = cur.z - (dz / dist) * 1.8 + perpZ * 1.6;
+        vx = -(dx / dist) * 0.045 + perpX * 0.045;
+        vz = -(dz / dist) * 0.045 + perpZ * 0.045;
       } else {
-        nx = cur.x + perpX * 1.9;
-        nz = cur.z + perpZ * 1.9;
+        // Slow, continuous orbit; no multi-block AI teleporting between ticks.
+        vx = perpX * 0.055;
+        vz = perpZ * 0.055;
       }
 
-      const safeNx = Number.isFinite(nx) ? nx : cur.x;
-      const safeNz = Number.isFinite(nz) ? nz : cur.z;
+      const safeNx = Number.isFinite(cur.x + vx * 10) ? cur.x + vx * 10 : cur.x;
+      const safeNz = Number.isFinite(cur.z + vz * 10) ? cur.z + vz * 10 : cur.z;
       const safeNy = Number.isFinite(cur.y) ? Math.max(-58, Math.min(280, cur.y)) : 70;
-      try {
-        if (typeof evaEnt.teleport === "function") {
-          evaEnt.teleport({ x: safeNx, y: safeNy, z: safeNz }, { facingLocation: tgt });
-        }
-        if (typeof evaEnt.applyImpulse === "function") {
-          evaEnt.applyImpulse({ x: (dx / dist) * 0.12, y: 0, z: (dz / dist) * 0.12 });
-        }
-      } catch {}
+      steerEntitySmoothly(evaEnt, { x: vx, y: 0, z: vz }, cur, tgt, {
+        fallbackStep: 0.35,
+        fallbackTicks: 10,
+        maxTurnDegrees: 8
+      });
+
+      // The common regroup maneuver ends at Central Dogma and suspends combat until the next order.
+      if (regrouping) continue;
 
       // Autonomous AI NPC combat strike + silent progress on THIS NPC EVA's private individual order!
       if (currentTick > 0 && currentTick % prof.attackMod === 0 && dist <= prof.range + 18) {

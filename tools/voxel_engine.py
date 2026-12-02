@@ -76,7 +76,20 @@ def paint_base_bevel(img: Image.Image, x0: int, y0: int, w: int, h: int, base_rg
             v_ratio = dy / max(1, h - 1)
             u_ratio = dx / max(1, w - 1)
             cel_band = 1.09 if (v_ratio < 0.28 and u_ratio < 0.72) else (0.88 if v_ratio > 0.76 else 1.0)
-            if style == "crystal":
+            if style.startswith("voxel_armor"):
+                # Hard-edged four-step cel palette: each row is a flat pixel band, not a smooth gradient.
+                band = min(3, (dy * 4) // h)
+                c = mul_col(base, (1.22, 1.04, 0.86, 0.68)[band])
+                if dx == 0 or dy == 0:
+                    c = mul_col(base, 1.20)
+                elif dx == w - 1 or dy == h - 1:
+                    c = mul_col(base, 0.52)
+                if style == "voxel_armor_stripe" and h >= 4 and dy == h // 2:
+                    c = acc
+                elif style == "voxel_armor_vent" and h >= 6 and dy % 3 == 1 and 1 < dx < w - 2:
+                    c = trm
+                px[tx, ty] = c
+            elif style == "crystal":
                 # Iconic translucent anime crystal facets (Ramiel sapphire / Spear of Longinus crimson)
                 diag = (dx + dy) / max(1, w + h - 2)
                 c = mul_col(base, 1.32 - 0.46 * diag)
@@ -403,13 +416,16 @@ def draw_face_emblem(img: Image.Image, x0: int, y0: int, w: int, h: int, emblem:
 
 class VoxelModelBuilder:
     def __init__(self, identifier: str, tex_w: int = 256, tex_h: int = 256,
-                 vis_w: float = 16, vis_h: float = 18, vis_y: float = 9):
+                 vis_w: float = 16, vis_h: float = 18, vis_y: float = 9,
+                 voxel_step: float = None, stepped_shading: bool = False):
         self.identifier = identifier
         self.tex_w = tex_w
         self.tex_h = tex_h
         self.vis_w = vis_w
         self.vis_h = vis_h
         self.vis_y = vis_y
+        self.voxel_step = float(voxel_step) if voxel_step else None
+        self.stepped_shading = bool(stepped_shading)
         self.bones = {}
         self.bone_order = []
         self.img = Image.new("RGBA", (tex_w, tex_h), (0, 0, 0, 0))
@@ -418,9 +434,15 @@ class VoxelModelBuilder:
         self._py = 0
         self._row_h = 0
 
+    def _snap(self, value: float) -> float:
+        if not self.voxel_step:
+            return round(value, 3)
+        value = float(value)
+        return round(round(value / self.voxel_step) * self.voxel_step, 3)
+
     def bone(self, name: str, parent: str = None, pivot=(0, 0, 0), rotation=None):
         if name not in self.bones:
-            b = {"name": name, "pivot": [round(pivot[0], 3), round(pivot[1], 3), round(pivot[2], 3)], "cubes": []}
+            b = {"name": name, "pivot": [self._snap(pivot[0]), self._snap(pivot[1]), self._snap(pivot[2])], "cubes": []}
             if parent:
                 b["parent"] = parent
             if rotation:
@@ -453,12 +475,25 @@ class VoxelModelBuilder:
              accent: str = None, trim: str = None, rotation=None, pivot=None,
              inflate: float = None, front_emblem: str = None, side_emblem: str = None,
              top_emblem: str = None, eye_color: str = "#FFEB3B", alpha: int = 255):
+        origin = tuple(self._snap(value) for value in origin)
+        if self.voxel_step:
+            size = tuple(max(self.voxel_step, self._snap(value)) for value in size)
+        else:
+            size = tuple(round(value, 3) for value in size)
         w, h, d = size
         u, v, uw, uh, ud = self._alloc_uv(w, h, d)
         base_rgba = hex_rgba(color, alpha)
         acc_rgba = hex_rgba(accent, alpha) if accent else None
         trm_rgba = hex_rgba(trim, alpha) if trim else None
         eye_rgba = hex_rgba(eye_color, 255)
+
+        paint_style = style
+        if self.stepped_shading:
+            paint_style = {
+                "armor": "voxel_armor",
+                "armor_stripe": "voxel_armor_stripe",
+                "armor_vent": "voxel_armor_vent",
+            }.get(style, style)
 
         # Standard Minecraft Bedrock Box-UV 6-face regions
         faces = {
@@ -470,7 +505,7 @@ class VoxelModelBuilder:
             "back":   (u + 2 * ud + uw,   v + ud, uw, uh),
         }
         for fname, (fx, fy, fw, fh) in faces.items():
-            paint_base_bevel(self.img, fx, fy, fw, fh, base_rgba, style=style,
+            paint_base_bevel(self.img, fx, fy, fw, fh, base_rgba, style=paint_style,
                              accent_rgba=acc_rgba, trim_rgba=trm_rgba, face=fname)
 
         if front_emblem:
@@ -495,7 +530,7 @@ class VoxelModelBuilder:
         if rotation:
             cdict["rotation"] = [round(rotation[0], 3), round(rotation[1], 3), round(rotation[2], 3)]
         if pivot:
-            cdict["pivot"] = [round(pivot[0], 3), round(pivot[1], 3), round(pivot[2], 3)]
+            cdict["pivot"] = [self._snap(pivot[0]), self._snap(pivot[1]), self._snap(pivot[2])]
         if inflate is not None:
             cdict["inflate"] = round(inflate, 3)
 

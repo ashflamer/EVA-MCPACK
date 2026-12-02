@@ -33,8 +33,28 @@ export class MockDimension {
       location: { ...(loc || { x: 0, y: 70, z: 0 }) },
       removed: false,
       triggeredEvents: [],
+      teleportCalls: [],
+      impulses: [],
+      velocity: { x: 0, y: 0, z: 0 },
+      rotation: { x: 0, y: 0 },
       triggerEvent: (ev) => { e.triggeredEvents.push(ev); },
-      teleport: (newLoc) => { e.location = { ...newLoc }; },
+      teleport: (newLoc, opts = {}) => {
+        e.teleportCalls.push({ location: { ...newLoc }, options: opts });
+        e.location = { ...newLoc };
+      },
+      clearVelocity: () => { e.velocity = { x: 0, y: 0, z: 0 }; },
+      applyImpulse: (impulse) => {
+        e.impulses.push({ ...impulse });
+        e.velocity = { ...impulse };
+        // Deterministic displacement projection for tests exercising server-side impulse steering.
+        e.location = {
+          x: e.location.x + impulse.x * 20,
+          y: e.location.y + impulse.y * 20,
+          z: e.location.z + impulse.z * 20
+        };
+      },
+      getRotation: () => ({ ...e.rotation }),
+      setRotation: (rotation) => { e.rotation = { ...rotation }; },
       remove: () => {
         e.removed = true;
         const idx = this.spawnedEntities.indexOf(e);

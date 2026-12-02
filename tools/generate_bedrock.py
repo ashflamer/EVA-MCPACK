@@ -49,32 +49,32 @@ def main():
     disp = branding["rename_layer"]["display_name"]
     tagline = branding["rename_layer"]["tagline"]
 
-    # 1. Manifests (Bedrock 26.60 — bumped to [2, 6, 0] for 1-to-3 Player + AI NPC Co-Pilots, Private/Common EVA Commands & Studio Anime Angels!)
+    # 1. Manifests (Bedrock 26.60 — v2.7.0 crisp mobile voxel art, smooth giant motion & 4 GB device profile)
     write_json(BP / "manifest.json", {
         "format_version": 2,
         "header": {
             "name": f"{disp} — Behavior Pack (26.60)",
             "description": f"{tagline} Targets Bedrock 26.60 with @minecraft/server 2.11.0.",
             "uuid": UUID_BP_HEADER,
-            "version": [2, 6, 0],
+            "version": [2, 7, 0],
             "min_engine_version": [1, 26, 60]
         },
         "modules": [
             {
                 "type": "data",
                 "uuid": UUID_BP_DATA,
-                "version": [2, 6, 0]
+                "version": [2, 7, 0]
             },
             {
                 "type": "script",
                 "language": "javascript",
                 "uuid": UUID_BP_SCRIPT,
                 "entry": "scripts/main.js",
-                "version": [2, 6, 0]
+                "version": [2, 7, 0]
             }
         ],
         "dependencies": [
-            {"uuid": UUID_RP_HEADER, "version": [2, 6, 0]},
+            {"uuid": UUID_RP_HEADER, "version": [2, 7, 0]},
             {"module_name": "@minecraft/server", "version": "2.11.0"},
             {"module_name": "@minecraft/server-ui", "version": "2.3.0"}
         ]
@@ -84,9 +84,9 @@ def main():
         "format_version": 2,
         "header": {
             "name": f"{disp} — Resource Pack (26.60)",
-            "description": "v2.6.0 Studio Anime EVAs & Angels, 3-Child Plugsuits (00/01/02), 1-to-3 Player AI Co-Pilots, 9 NERV NPCs & 640x360 HUD.",
+            "description": "v2.7.0 crisp fine-voxel EVAs & Angels, smooth articulated motion, 4 GB mobile performance profile, 1-to-3 Player AI Co-Pilots & 640x360 HUD.",
             "uuid": UUID_RP_HEADER,
-            "version": [2, 6, 0],
+            "version": [2, 7, 0],
             "min_engine_version": [1, 26, 60],
             "pack_scope": "world"
         },
@@ -94,7 +94,7 @@ def main():
             {
                 "type": "resources",
                 "uuid": UUID_RP_RES,
-                "version": [2, 6, 0]
+                "version": [2, 7, 0]
             }
         ]
     })

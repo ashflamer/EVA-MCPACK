@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Neon Genesis: Third Impact (v2.6.0) — GitHub Showcase & Visual QA Renderer
+Neon Genesis: Third Impact (v2.7.0) — GitHub Showcase & Visual QA Renderer
 Generates all 5 crisp high-resolution showcase sheets in preview/ directly from the
 real Bedrock 26.60 .geo.json models, Box-UV textures, animations, Plugsuits & HUD!
 """
@@ -128,7 +128,7 @@ def generate_closeups():
         im = render_model_preview(geo, tex, size=rs, yaw_deg=yaw, pitch_deg=pitch, anim_bones=anim, anim_time=t)
         cards.append(render_card(title, sub, badge, im, cw, ch, accent=acc))
     sheet = compose_grid(
-        "NEON GENESIS: THIRD IMPACT v2.6.0 — STUDIO ANIME 3D HERO CLOSE-UPS",
+        "NEON GENESIS: THIRD IMPACT v2.7.0 — STUDIO ANIME 3D HERO CLOSE-UPS",
         "Upgraded Studio Anime EVAs (00/01/02) • Studio Anime Angels (Sachiel, Ramiel, Bardiel, MP-EVA S2) • Chest-Impaled Lilith",
         cards, cols=4, card_w=cw, card_h=ch
     )
@@ -165,8 +165,8 @@ def generate_all_angels_overhaul():
         im = render_model_preview(load_geo(gpath), load_tex(tpath), size=rs, yaw_deg=yaw, pitch_deg=pitch, anim_bones=anim, anim_time=t)
         cards.append(render_card(title, sub, badge, im, cw, ch, accent=acc))
     sheet = compose_grid(
-        "ALL 10 STUDIO ANIME ANGELS & MP-EVA S2 — v2.6.0 COMPLETE ANIME OVERHAUL",
-        "Zero-glitch smooth locomotion, 1:1 matched hitboxes, bone-verified Bedrock animations & authentic Neon Genesis Evangelion silhouettes",
+        "ALL 10 STUDIO ANIME ANGELS & MP-EVA S2 — v2.7.0 COMPLETE ANIME OVERHAUL",
+        "0.25-block voxel grid • four-step pixel shading • <=128 cubes / <=1,536 estimated triangles • <=512x512 atlas • eased motion",
         cards, cols=5, card_w=cw, card_h=ch, accent=(62, 198, 255)
     )
     sheet.save(OUT / "visual_overhaul_showcase.png", optimize=True)
@@ -215,7 +215,7 @@ def generate_full_roster():
         im = render_model_preview(geo, tex, size=rs, yaw_deg=yaw, pitch_deg=pitch, anim_bones=anim, anim_time=0.4)
         cards.append(render_card(title, sub, badge, im, cw, ch, accent=acc))
     sheet = compose_grid(
-        "NEON GENESIS: THIRD IMPACT v2.6.0 — COMPLETE 3D ROSTER (EVAs, ANGELS, NPCs & WEAPONS)",
+        "NEON GENESIS: THIRD IMPACT v2.7.0 — COMPLETE 3D ROSTER (EVAs, ANGELS, NPCs & WEAPONS)",
         "Rendered directly from live Bedrock 26.60 .geo.json models & pixel-exact Box-UV textures (43m–76m Giants vs 1.8m NERV Cast)",
         cards, cols=4, card_w=cw, card_h=ch, accent=(92, 162, 255)
     )
@@ -256,8 +256,8 @@ def generate_motion_and_weapons():
         im = render_model_preview(geo, tex, size=rs, yaw_deg=yaw, pitch_deg=pitch, anim_bones=anim, anim_time=t, move_dist=md)
         cards.append(render_card(title, sub, badge, im, cw, ch, accent=acc))
     sheet = compose_grid(
-        "LIVE MOTION, 3D WEAPONS, OCTAGONAL A.T. FIELD & ZERO-GLITCH ANGEL ANIMATIONS (v2.6.0)",
-        "Real Molang keyframe evaluation across EVA combat stances, 3D held weaponry, and studio-anime Angel movement cycles",
+        "LIVE MOTION, 3D WEAPONS, OCTAGONAL A.T. FIELD & SMOOTH ANGEL ANIMATIONS (v2.7.0)",
+        "Smooth velocity-steered movement, eased EVA swings, articulate Angel cycles & 4 GB mobile mesh / texture budgets",
         cards, cols=4, card_w=cw, card_h=ch, accent=(255, 136, 42)
     )
     sheet.save(OUT / "visual_motion_and_weapons.png", optimize=True)
@@ -275,8 +275,8 @@ def generate_hud_and_squad_sheet():
     # Header
     d.rectangle([0, 0, W, 70], fill=(15, 17, 29, 255))
     d.line([(0, 69), (W, 69)], fill=(66, 206, 255, 255), width=2)
-    d.text((18, 12), "v2.6.0 ENTRY PLUG HUD, 1-TO-3 PLAYER AI CO-PILOT SQUAD & PRIVATE/COMMON EVA COMMANDS", fill=(80, 214, 255, 255), font=FONT_TITLE)
-    d.text((18, 42), "Seamless Solo (1 Human + 2 AI) / Duo (2 Human + 1 AI) / Trio (3 Human) Story Parity • Wearable 3D Plugsuits 01/00/02 • Strict Private Unit Orders", fill=(195, 204, 224, 255), font=FONT_SUB)
+    d.text((18, 12), "v2.7.0 ENTRY PLUG HUD, 1-TO-3 PLAYER AI CO-PILOT SQUAD & PRIVATE/COMMON EVA COMMANDS", fill=(80, 214, 255, 255), font=FONT_TITLE)
+    d.text((18, 42), "4 GB phone performance target • Fine-voxel 3D EVAs & Angels • Solo/Duo/Trio AI squad parity • Private & common orders", fill=(195, 204, 224, 255), font=FONT_SUB)
 
     # Left panel: Real 640x360 Entry Plug HUD Visor composite
     px, py, pw, ph = 18, 88, 720, 420
@@ -302,7 +302,7 @@ def generate_hud_and_squad_sheet():
     canvas.paste(scene, (px + 2, py + 2), scene)
     # Simulated sleek ActionBar ticker at bottom of visor
     d.rectangle([px + 18, py + 324, px + pw - 18, py + 354], fill=(6, 8, 14, 215), outline=(146, 78, 242, 220), width=1)
-    d.text((px + 24, py + 332), "EVA-01  ▪  1000 HP  ▪  PWR: INF  ▪  SYNC 82%★  ▪  AT FIELD 01:48  ▪  PRIVATE ORDER 60%  ▪  CORE  ▪  SACHIEL 64%", fill=(235, 242, 255, 255), font=FONT_BADGE)
+    d.text((px + 24, py + 332), "UNIT-01  |  HP 1000  |  SYNC 82%  |  A.T. 01:48  |  PRIVATE ORDER 60%  |  SACHIEL 64%", fill=(235, 242, 255, 255), font=FONT_BADGE)
     d.text((px + 14, py + 370), "LIVE 640×360 ENTRY PLUG PANORAMIC VISOR HUD (BEDROCK 26.60)", fill=(244, 246, 255, 255), font=FONT_CARD_TITLE)
     d.text((px + 14, py + 392), "Displays ONLY this pilot's private order progress (ORDER 60%), vertical HP, umbilical timer, A.T. Field & Angel Boss Bar.", fill=(176, 184, 208, 255), font=FONT_CARD_SUB)
 
@@ -385,7 +385,7 @@ def main():
     generate_full_roster()
     generate_motion_and_weapons()
     generate_hud_and_squad_sheet()
-    print("Generated all 5 v2.6.0 GitHub Showcase images in preview/!")
+    print("Generated all 5 v2.7.0 GitHub Showcase images in preview/!")
 
 
 if __name__ == "__main__":

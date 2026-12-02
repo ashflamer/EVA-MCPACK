@@ -9,6 +9,7 @@ Outputs cleanly into BOTH Bedrock Edition (26.60) and Java Edition (26.3 GeckoLi
 import json
 import math
 import random
+import re
 import shutil
 import zlib
 from pathlib import Path
@@ -73,7 +74,7 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
     - Wide combat-ready athletic arms with broad shoulder pauldrons, sculpted gauntlets, forearm fins & hands!
     """
     geo_id = f"geometry.ngtimpact.{unit_id}"
-    m = VoxelModelBuilder(geo_id, tex_w=512, tex_h=512, vis_w=78, vis_h=82, vis_y=40)
+    m = VoxelModelBuilder(geo_id, tex_w=512, tex_h=512, vis_w=78, vis_h=82, vis_y=40, voxel_step=0.25, stepped_shading=True)
     s = scale
 
     # --- 1. SCULPTED ATHLETIC PELVIS & ANGLED HIP SKIRTS ---
@@ -377,7 +378,7 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
 def build_angel_sachiel():
     """Studio-Anime 3rd Angel Sachiel: Tall hunched obsidian-ribbed titan, soaring angled white bone gill-shoulders,
     curved avian plague-beak skull mask, blazing faceted ruby S2 core, bone-armored arms & radiant crimson light-spears!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_sachiel", 256, 256, 64, 72, 36)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_sachiel", 256, 256, 64, 72, 36, voxel_step=0.25, stepped_shading=True)
     s = 1.45
     m.bone("root", pivot=(0, 0, 0))
     m.bone("body", "root", pivot=(0, 24 * s, 0), rotation=(10, 0, 0))
@@ -453,7 +454,7 @@ def build_angel_sachiel():
 def build_angel_shamshel():
     """Studio-Anime 4th Angel Shamshel: Sleek flared rose-crimson squid/mantis torso, layered cephalopod mantle hood
     with eerie glowing eye-spots, segmented tapering vertical tail & 100% SEAMLESSLY CONNECTED undulating plasma whips!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_shamshel", 256, 256, 64, 72, 36)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_shamshel", 256, 256, 64, 72, 36, voxel_step=0.25, stepped_shading=True)
     s = 1.35
     m.bone("root", pivot=(0, 0, 0))
     m.bone("body", "root", pivot=(0, 30 * s, 0))
@@ -518,7 +519,7 @@ def build_angel_shamshel():
 def build_angel_ramiel():
     """Studio-Anime 5th Angel Ramiel: Razor-precision 24-tier faceted cobalt-sapphire crystalline octahedron
     with shimmering electric-cyan bevel edges, translucent geometric sheen & pulsing internal crimson core!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_ramiel", 256, 256, 84, 84, 42)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_ramiel", 256, 256, 84, 84, 42, voxel_step=0.25, stepped_shading=True)
     s = 1.25
     m.bone("root", pivot=(0, 36 * s, 0))
     m.bone("octa_body", "root", pivot=(0, 36 * s, 0))
@@ -573,7 +574,7 @@ def build_angel_ramiel():
 def build_angel_gaghiel():
     """Studio-Anime 6th Angel Gaghiel (Episode 8): Sleek tapered abyssal sea-leviathan with swept bone dorsal spines,
     eerie pale Episode 8 Angel brow-mask, gaping razor-fanged jaws with blazing crimson gullet core & swept manta wings!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_gaghiel", 256, 256, 96, 48, 24)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_gaghiel", 256, 256, 96, 48, 24, voxel_step=0.25, stepped_shading=True)
     s = 1.25
     m.bone("root", pivot=(0, 14 * s, 0))
     m.bone("body", "root", pivot=(0, 14 * s, 0))
@@ -637,7 +638,7 @@ def build_angel_gaghiel():
 def build_angel_israfel():
     """Studio-Anime 7th Angel Israfel: Graceful slender Yin-Yang twin-harmony martial dancer with sculpted crescent
     twin-horn mask, winged red/ivory pauldrons, dual harmonic chest cores & radiant plasma scythe-blades!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_israfel", 256, 256, 64, 72, 36)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_israfel", 256, 256, 64, 72, 36, voxel_step=0.25, stepped_shading=True)
     s = 1.4
     m.bone("root", pivot=(0, 0, 0))
     m.bone("body", "root", pivot=(0, 24 * s, 0))
@@ -679,7 +680,7 @@ def build_angel_israfel():
 def build_angel_sandalphon():
     """Studio-Anime 8th Angel Sandalphon: Volcanic armored prehistoric magma-leviathan with obsidian carapace plates,
     incandescent molten dorsal fins, snapping molten-fanged maw & sweeping lava-vent tail!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_sandalphon", 256, 256, 72, 40, 20)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_sandalphon", 256, 256, 72, 40, 20, voxel_step=0.25, stepped_shading=True)
     s = 1.25
     m.bone("root", pivot=(0, 14 * s, 0))
     m.bone("body", "root", pivot=(0, 14 * s, 0))
@@ -717,7 +718,7 @@ def build_angel_sandalphon():
 def build_angel_matarael():
     """Studio-Anime 9th Angel Matarael: Sculpted faceted obsidian spider-dome carapace ringed with 9 stark staring
     white anime eyes, glowing emerald-acid weeping core & 4 seamlessly jointed tapered arachnid stilt legs!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_matarael", 256, 256, 64, 72, 36)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_matarael", 256, 256, 64, 72, 36, voxel_step=0.25, stepped_shading=True)
     s = 1.25
     m.bone("root", pivot=(0, 0, 0))
     m.bone("body", "root", pivot=(0, 32 * s, 0))
@@ -764,7 +765,7 @@ def build_angel_matarael():
 def build_angel_sahaquiel():
     """Studio-Anime 10th Angel Sahaquiel: Colossal sweeping celestial crescent-wing orbital colossus with stepped
     crimson-gold carapace plates, 7 vivid concentric hypnotic eyes & blazing underside plasma core!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_sahaquiel", 256, 256, 104, 40, 20)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_sahaquiel", 256, 256, 104, 40, 20, voxel_step=0.25, stepped_shading=True)
     s = 1.05
     m.bone("root", pivot=(0, 34 * s, 0))
     m.bone("center_body", "root", pivot=(0, 34 * s, 0))
@@ -799,7 +800,7 @@ def build_angel_bardiel():
     """RAZOR-SHARP 13th Angel / Corrupted EVA-03: Hunched angled V-thorax ruptured open with bloody necrotic ribs,
     twisted broken blade pylons, angular narrow demon skull with unhinged fanged jaw, elongated gaunt clawed arms,
     pointed knee blades, and 6 needle-tapered writhing violet-crimson parasite tendrils!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_bardiel_rogue", 512, 512, 72, 80, 40)
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_bardiel_rogue", 512, 512, 72, 80, 40, voxel_step=0.25, stepped_shading=True)
     s = 1.60
     m.bone("root", pivot=(0, 0, 0))
     m.bone("pelvis", "root", pivot=(0, 28 * s, 0))
@@ -1617,8 +1618,53 @@ def write_java_3d_item_models(weapons: dict):
 # 5. FULL MULTI-BONE MOLANG ANIMATIONS + PER-ENTITY ANIMATION CONTROLLERS
 # ===========================================================================
 
+# query.anim_time is measured in seconds. Uniformly retime the legacy sin/cos tracks
+# so the fastest bone motion stays below 7.5 rad/s, leaving headroom under the 8 rad/s
+# mobile profile cap without changing the tracks' relative timing.
+ANIM_SINE_FREQUENCY_CAP = 7.5
+ANIM_SINE_FREQUENCY_RE = re.compile(
+    r"(math\.(?:sin|cos)\(\s*query\.anim_time\s*\*\s*)(\d+(?:\.\d+)?)(?=\s*(?:[+\-)]))"
+)
+
+
+def _animation_strings(value):
+    if isinstance(value, dict):
+        for item in value.values():
+            yield from _animation_strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _animation_strings(item)
+    elif isinstance(value, str):
+        yield value
+
+
+def retime_mobile_animation_tree(value, _scale=None):
+    """Uniformly lower legacy high-rate sin/cos motion; preserve keyframes and linear spins."""
+    if _scale is None:
+        frequencies = [
+            float(match.group(2))
+            for text in _animation_strings(value)
+            for match in ANIM_SINE_FREQUENCY_RE.finditer(text)
+        ]
+        fastest = max(frequencies, default=0.0)
+        _scale = min(1.0, ANIM_SINE_FREQUENCY_CAP / fastest) if fastest > 0 else 1.0
+
+    if isinstance(value, dict):
+        return {key: retime_mobile_animation_tree(item, _scale) for key, item in value.items()}
+    if isinstance(value, list):
+        return [retime_mobile_animation_tree(item, _scale) for item in value]
+    if not isinstance(value, str):
+        return value
+
+    def lower_frequency(match):
+        frequency = float(match.group(2))
+        return f"{match.group(1)}{frequency * _scale:.3f}"
+
+    return ANIM_SINE_FREQUENCY_RE.sub(lower_frequency, value)
+
+
 def build_all_animations():
-    return {
+    animations = {
         "format_version": "1.10.0",
         "animations": {
             # --- EVAs (zero-jitter multi-joint walk, idle, attack, berserk roar, shutdown slump, pure-black cord sway!) ---
@@ -1903,6 +1949,7 @@ def build_all_animations():
             }
         }
     }
+    return retime_mobile_animation_tree(animations)
 
 
 def build_all_animation_controllers():

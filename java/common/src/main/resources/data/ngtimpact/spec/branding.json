@@ -11,7 +11,7 @@
     "tagline": "The Angels are coming. The Evas are waiting. The choice — always — is yours."
   },
   "versions": {
-    "mod_version": "2.1.0",
+    "mod_version": "2.7.0",
     "java": {
       "target_minecraft": "26.3",
       "supported_minecraft": ["26.1.2", "26.2", "26.3"],

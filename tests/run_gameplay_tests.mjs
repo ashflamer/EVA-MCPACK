@@ -166,10 +166,12 @@ import {
   openAccessibilityConfigUI
 } from "../bedrock/behavior_pack/scripts/systems/debugCommands.js";
 import { addNpcBond, interactWithNpc, tryTriggerMonologue } from "../bedrock/behavior_pack/scripts/systems/npcSystem.js";
+import { steerEntitySmoothly } from "../bedrock/behavior_pack/scripts/systems/motionUtils.js";
 
 function setupFreshWorld(playerCount = 2) {
   __mock.reset();
   resetWorldStateCache();
+  resetActiveEncounterMemory();
   clearStructureBuildQueue();
   const dim = new MockDimension();
   const players = [];
@@ -2391,20 +2393,35 @@ test("49. Mobile / Low-End Device Zero-Lag City Retraction & Anti-Stuck Active M
   while (getPendingStructureBlockCount() > 0 && g < 2000) { tickStructureBuildQueue(); g++; }
   assert.equal(getWorldState().cityState, "SURFACED");
 
-  // Verify ALL 10 Angels actively move/orbit/flank and NEVER remain stuck in one single spot!
+  // Verify ALL 10 Angels move with bounded velocity steering instead of visible multi-block teleports.
   const all10Ids = ["sachiel", "shamshel", "ramiel", "gaghiel", "israfel", "sandalphon", "matarael", "sahaquiel", "bardiel_rogue", "mp_eva_s2_assault"];
   for (const aid of all10Ids) {
     resetActiveEncounterMemory();
     const spawnPos = { x: 20, y: 70, z: 22 }; // Close range where naive AI would freeze!
     const enc = spawnAngelEncounter(aid, dim, spawnPos);
+    const angelEntity = enc.entityRef;
     const startX = enc.location.x;
     const startZ = enc.location.z;
     for (let step = 1; step <= 4; step++) {
       tickActiveAngelAISecond(dim, step * 20);
     }
     const moved = Math.hypot(enc.location.x - startX, enc.location.z - startZ);
-    assert.ok(moved >= 2.0, `Angel '${aid}' MUST actively move/flank and NEVER stand frozen in one place! (moved=${moved.toFixed(2)})`);
+    assert.ok(moved >= 2.0, `Angel '${aid}' MUST actively move/flank and NEVER remain frozen! (moved=${moved.toFixed(2)})`);
+    assert.ok(angelEntity?.impulses?.length >= 4, `Angel '${aid}' must use smooth velocity movement.`);
+    assert.equal(angelEntity.teleportCalls.length, 0, `Angel '${aid}' unexpectedly teleported during normal movement.`);
+    assert.ok(angelEntity.impulses.every(v => Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z)
+      && Math.hypot(v.x, v.z) <= 0.16001 && Math.abs(v.y) <= 0.08001), `Angel '${aid}' exceeded the mobile motion impulse budget.`);
   }
+
+  // A genuinely blocked actor is allowed one bounded recovery only after five full game seconds.
+  resetActiveEncounterMemory();
+  const blockedEncounter = spawnAngelEncounter("sachiel", dim, { x: 80, y: 70, z: 80 });
+  const blockedAngel = blockedEncounter.entityRef;
+  blockedAngel.applyImpulse = impulse => { blockedAngel.impulses.push({ ...impulse }); };
+  for (let tick = 10; tick <= 100; tick += 10) tickActiveAngelAISecond(dim, tick);
+  assert.equal(blockedAngel.teleportCalls.length, 0, "Blocked recovery must not trigger before five seconds.");
+  tickActiveAngelAISecond(dim, 110);
+  assert.equal(blockedAngel.teleportCalls.length, 1, "A sustained five-second collision lock should get one recovery step.");
 });
 
 test("50. 3-S2-MP-EVA Halo Sky Ascension (+150 Blocks, 1st & 3rd Person Safe) + Full Interactive UI Button Audit", () => {
@@ -2442,11 +2459,11 @@ test("50. 3-S2-MP-EVA Halo Sky Ascension (+150 Blocks, 1st & 3rd Person Safe) + 
 });
 
 test("51. Live Playtest Fixes: Pack v2.3.0 Cache-Bust, Zero EVA Kick-Out, Spawnable Helicopter, Fitted Lilith, Realistic Volcano, NPC/Training Interactions & Active EVA HUD", () => {
-  // 1. Pack version bumped to [2, 6, 0] across BP, RP & GameTest (prevents stale Bedrock mobile cache!)
+  // 1. Pack version bumped to [2, 7, 0] across BP, RP & GameTest (prevents stale Bedrock mobile cache!)
   const bpMan = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/manifest.json"), "utf-8"));
   const rpMan = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/manifest.json"), "utf-8"));
-  assert.deepEqual(bpMan.header.version, [2, 6, 0]);
-  assert.deepEqual(rpMan.header.version, [2, 6, 0]);
+  assert.deepEqual(bpMan.header.version, [2, 7, 0]);
+  assert.deepEqual(rpMan.header.version, [2, 7, 0]);
 
   // 2. Render controller format_version 1.10.0 so query.property() hides unheld 3D weapons & A.T. Field cleanly!
   const rc = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/render_controllers/eva.render_controllers.json"), "utf-8"));
@@ -2614,7 +2631,7 @@ test("53. Full 3-Pilot Co-Op Auto-Squad Mode (Auto Shinji/Rei/Asuka, Wearable Pl
   assert.equal(rally.spawnedEvas.length, 3);
 });
 
-test("54. 1-to-3 Player + AI NPC Co-Pilot Auto-Fill, Strict Private Individual EVA Commands, Common Broadcasts & v2.6.0 Showcase/Angels", () => {
+test("54. 1-to-3 Player + AI NPC Co-Pilot Auto-Fill, Strict Private Individual EVA Commands, Common Broadcasts & v2.7.0 Showcase/Angels", () => {
   // 1. SOLO (1 player): P1 = Shinji (Human), Rei (EVA-00) & Asuka (EVA-02) = Autonomous AI NPC Co-Pilots!
   const solo = setupFreshWorld(1);
   const pSolo = solo.players[0];
@@ -2638,6 +2655,11 @@ test("54. 1-to-3 Player + AI NPC Co-Pilot Auto-Fill, Strict Private Individual E
   assert.equal(npcTick.activeNpcUnits.length, 2, "Both AI NPC EVAs (00 & 02) must act autonomously!");
   assert.ok(npcTick.attacks >= 1, "AI NPC EVAs must deal real combat attacks against the Angel!");
   assert.ok(getActiveEncounter().hp < hpBeforeNpc, "AI NPC EVA strikes must visibly lower Angel HP!");
+  for (const unitId of ["eva_unit_00", "eva_unit_02"]) {
+    const npcEva = solo.dim.getEntities({ type: `ngtimpact:${unitId}` })[0];
+    assert.ok(npcEva?.impulses?.length > 0, `${unitId} should use smooth velocity steering.`);
+    assert.equal(npcEva.teleportCalls.length, 0, `${unitId} should not teleport during normal co-pilot movement.`);
+  }
 
   // 2. DUO (2 players): P1 = Shinji (Human), P2 = Rei (Human), Asuka (EVA-02) = Autonomous AI NPC Co-Pilot!
   const duo = setupFreshWorld(2);
@@ -2708,4 +2730,102 @@ test("54. 1-to-3 Player + AI NPC Co-Pilot Auto-Fill, Strict Private Individual E
   }
 });
 
-console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
+test("55. v2.7.0 Fine-Voxel Mobile Budget, Smooth Animation Cadence & 4 GB Target Profile", () => {
+  const profile = JSON.parse(fs.readFileSync(path.resolve("spec/mobile_profile.json"), "utf-8"));
+  const javaProfile = JSON.parse(fs.readFileSync(path.resolve("java/common/src/main/resources/data/ngtimpact/spec/mobile_profile.json"), "utf-8"));
+  assert.deepEqual(javaProfile, profile, "Java and Bedrock must share the same 4 GB mobile budget profile.");
+  assert.equal(profile.version, "2.7.0");
+  const branding = JSON.parse(fs.readFileSync(path.resolve("spec/branding.json"), "utf-8"));
+  assert.equal(branding.versions.mod_version, "2.7.0");
+  assert.match(fs.readFileSync(path.resolve("java/gradle.properties"), "utf-8"), /^mod_version=2\.7\.0$/m);
+  assert.equal(profile.asset_budgets.max_giant_cubes, 128);
+  assert.equal(profile.asset_budgets.geometry_voxel_grid_step, 0.25);
+  assert.equal(profile.asset_budgets.armor_shading_steps, 4);
+  assert.equal(profile.motion_budgets.normal_motion_uses_teleport, false);
+
+  const bpManifest = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/manifest.json"), "utf-8"));
+  const rpManifest = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/manifest.json"), "utf-8"));
+  const gameTestManifest = JSON.parse(fs.readFileSync(path.resolve("bedrock/gametest_pack/manifest.json"), "utf-8"));
+  for (const manifest of [bpManifest, rpManifest, gameTestManifest]) {
+    assert.deepEqual(manifest.header.version, [2, 7, 0]);
+  }
+
+  const modelDir = path.resolve("bedrock/resource_pack/models/entity");
+  const giantFiles = fs.readdirSync(modelDir).filter(file =>
+    /^(?:eva_unit_(?:00|01|02)|mp_eva_s2|angel_.*)\.geo\.json$/.test(file));
+  const evaFiles = giantFiles.filter(file => /^eva_unit_/.test(file));
+  const angelFiles = giantFiles.filter(file => /^angel_/.test(file));
+  assert.equal(evaFiles.length, 3, "All three child EVAs must use the bounded giant mesh profile.");
+  assert.equal(angelFiles.length, 10, "All ten Angel rigs must use the bounded giant mesh profile.");
+
+  let maxCubes = 0;
+  let maxTriangles = 0;
+  let maxAtlasBytes = 0;
+  for (const file of giantFiles) {
+    const geoDocument = JSON.parse(fs.readFileSync(path.join(modelDir, file), "utf-8"));
+    const javaGeoPath = path.resolve(`java/common/src/main/resources/assets/ngtimpact/geo/${file}`);
+    const javaGeoDocument = JSON.parse(fs.readFileSync(javaGeoPath, "utf-8"));
+    assert.deepEqual(javaGeoDocument, geoDocument, `${file} Bedrock and Java geometry must match.`);
+    const geo = geoDocument["minecraft:geometry"][0];
+    const cubes = geo.bones.reduce((sum, bone) => sum + (bone.cubes?.length || 0), 0);
+    const triangles = cubes * profile.asset_budgets.triangles_per_cube_estimate;
+    const width = geo.description.texture_width;
+    const height = geo.description.texture_height;
+    const atlasBytes = width * height * 4;
+    maxCubes = Math.max(maxCubes, cubes);
+    maxTriangles = Math.max(maxTriangles, triangles);
+    maxAtlasBytes = Math.max(maxAtlasBytes, atlasBytes);
+    assert.ok(cubes > 0 && cubes <= profile.asset_budgets.max_giant_cubes, `${file} has ${cubes} cubes.`);
+    assert.ok(width <= profile.asset_budgets.max_giant_texture_width
+      && height <= profile.asset_budgets.max_giant_texture_height, `${file} texture dimensions exceed mobile profile.`);
+    assert.ok(width * height <= profile.asset_budgets.max_giant_texture_pixels, `${file} atlas pixel budget exceeded.`);
+    assert.ok(triangles <= profile.asset_budgets.max_estimated_triangles_per_giant, `${file} triangle budget exceeded.`);
+    const gridStep = profile.asset_budgets.geometry_voxel_grid_step;
+    for (const bone of geo.bones) {
+      const values = [...(bone.pivot || [])];
+      for (const cube of bone.cubes || []) {
+        values.push(...(cube.origin || []), ...(cube.size || []), ...(cube.pivot || []));
+      }
+      assert.ok(values.every(value => Math.abs(value / gridStep - Math.round(value / gridStep)) < 0.001),
+        `${file} must use the crisp ${gridStep}-block voxel lattice.`);
+    }
+  }
+  assert.ok(maxAtlasBytes <= profile.asset_budgets.max_giant_rgba_atlas_bytes);
+
+  const animationPath = path.resolve("bedrock/resource_pack/animations/ngtimpact.animation.json");
+  const animationJson = JSON.parse(fs.readFileSync(animationPath, "utf-8"));
+  const animationText = JSON.stringify(animationJson);
+  const frequencyPattern = /math\.(?:sin|cos)\(\s*query\.anim_time\s*\*\s*(\d+(?:\.\d+)?)/g;
+  const frequencies = [...animationText.matchAll(frequencyPattern)].map(match => Number(match[1]));
+  assert.ok(frequencies.length > 20, "Expected the full set of articulated body animations.");
+  assert.ok(Math.max(...frequencies) <= profile.motion_budgets.max_sinusoidal_frequency_radians_per_second,
+    `Animation frequency ${Math.max(...frequencies)} rad/s may shimmer on low-frame-rate phones.`);
+
+  // Regression test: normal movement stays on velocity steering; no full-position snap.
+  const motionDim = new MockDimension();
+  const mover = motionDim.spawnEntity("ngtimpact:eva_unit_00", { x: 0, y: 70, z: 0 });
+  const motion = steerEntitySmoothly(mover, { x: 0.1, y: 0.02, z: 0 }, mover.location, { x: 10, y: 70, z: 0 });
+  assert.equal(motion.mode, "impulse");
+  assert.equal(mover.teleportCalls.length, 0);
+  assert.equal(mover.impulses.length, 1);
+
+  const cappedMover = motionDim.spawnEntity("ngtimpact:eva_unit_02", { x: 0, y: 70, z: 0 });
+  const cappedMotion = steerEntitySmoothly(cappedMover, { x: 1, y: 0.2, z: 1 }, cappedMover.location, { x: 10, y: 70, z: 0 });
+  assert.equal(cappedMotion.mode, "impulse");
+  assert.ok(Math.hypot(cappedMotion.velocity.x, cappedMotion.velocity.z) <= 0.16001);
+  assert.ok(Math.abs(cappedMotion.velocity.y) <= 0.08001);
+  assert.ok(Math.abs(cappedMover.rotation.y) <= 12.001, "The model should ease toward its target, not snap its yaw.");
+  assert.equal(cappedMover.teleportCalls.length, 0);
+
+  const fallbackMover = motionDim.spawnEntity("ngtimpact:eva_unit_01", { x: 0, y: 70, z: 0 });
+  delete fallbackMover.applyImpulse;
+  const fallbackMotion = steerEntitySmoothly(fallbackMover, { x: 0.1, y: 0.02, z: 0 }, fallbackMover.location, { x: 10, y: 70, z: 0 }, { fallbackStep: 0.35, fallbackTicks: 10 });
+  assert.equal(fallbackMotion.mode, "bounded-step");
+  assert.ok(Math.hypot(fallbackMotion.destination.x, fallbackMotion.destination.z) <= 0.35001,
+    "Compatibility fallback must stay within one small movement step.");
+  assert.equal(fallbackMover.teleportCalls.length, 1);
+  assert.ok(maxCubes <= 128 && maxTriangles <= 1536);
+  console.log(`    Mobile profile audit: max ${maxCubes} cubes / ${maxTriangles} estimated triangles / ${Math.round(maxAtlasBytes / 1024)} KiB RGBA atlas; max sine ${Math.max(...frequencies).toFixed(3)} rad/s.`);
+});
+
+console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, MOBILE-4GB PROFILE & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
