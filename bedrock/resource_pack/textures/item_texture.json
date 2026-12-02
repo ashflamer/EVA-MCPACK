@@ -142,6 +142,16 @@
         "textures/items/plugsuit_eva01"
       ]
     },
+    "ngtimpact_sdat_player": {
+      "textures": [
+        "textures/items/sdat_player"
+      ]
+    },
+    "ngtimpact_gendo_letter": {
+      "textures": [
+        "textures/items/gendo_letter"
+      ]
+    },
     "ngtimpact_eva_repair_kit": {
       "textures": [
         "textures/items/eva_repair_kit"

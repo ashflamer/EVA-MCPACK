@@ -430,7 +430,7 @@ export const SPEC = {
       },
       {
         "id": "plugsuit_standard",
-        "name": "NERV Plugsuit (Standard)",
+        "name": "Shinji Ikari Plugsuit 01 (NERV)",
         "color": "#1E90FF",
         "stack_size": 1,
         "recipe": {
@@ -442,10 +442,24 @@ export const SPEC = {
       },
       {
         "id": "plugsuit_eva01",
-        "name": "Plugsuit (Unit 01 Lilith Resonance)",
+        "name": "Plugsuit 01 (Lilith Resonance)",
         "color": "#4B2E83",
         "stack_size": 1,
         "locked_until_endgame": true
+      },
+      {
+        "id": "sdat_player",
+        "name": "Shinji's SDAT Cassette Player (Track 25/26)",
+        "color": "#2C3E50",
+        "stack_size": 1,
+        "note": "Shinji Ikari's iconic Sony SDAT player \u2014 calms trauma, plays atmospheric anime audio, and boosts sync focus."
+      },
+      {
+        "id": "gendo_letter",
+        "name": "Gendo's Summons Letter ('COME' \u2014 Story Journal)",
+        "color": "#F2E6C8",
+        "stack_size": 1,
+        "note": "Opens Shinji Ikari's Anime Episode Storyline Journal (Ep. 00 - Ep. 26 / End of Evangelion) & Pilot Identity selector."
       },
       {
         "id": "eva_repair_kit",
@@ -1764,6 +1778,57 @@ export const SPEC = {
           "arrival": "Humans... so fragile, so desperate to keep their borders intact. I find it beautiful.",
           "philosophy": "If you never let another person touch your A.T. Field, you never get hurt \u2014 and you never truly live.",
           "lcl_cameo": "You fought well. Live well too."
+        }
+      },
+      {
+        "id": "gendo",
+        "name": "Commander Gendo Ikari",
+        "role": "NERV Supreme Commander",
+        "timbre": "cold_authoritative_bass",
+        "color": "#8B4513",
+        "bond_effects": {
+          "tier50": "Unlocks classified SEELE scenario briefing",
+          "tier80": "Rare acknowledgment of Shinji's resolve"
+        },
+        "lines": {
+          "briefing": "It has been three years, Shinji. Pilot Evangelion Unit-01 \u2014 or leave.",
+          "order": "If you will not pilot it, Rei will have to launch again in her condition.",
+          "dummy_system": "Cut the pilot's circuit. Activate the Dummy System immediately.",
+          "finale": "Everything proceeds according to the Dead Sea Scrolls. Come, Rei."
+        }
+      },
+      {
+        "id": "rei",
+        "name": "Rei Ayanami",
+        "role": "First Child \u2014 EVA Unit-00 Pilot",
+        "timbre": "quiet_ethereal_soprano",
+        "color": "#ADD8E6",
+        "bond_effects": {
+          "tier50": "EVA-00 shield support during Operation Yashima",
+          "tier80": "Warm smile before the Final Battle"
+        },
+        "lines": {
+          "briefing": "Ikari-kun... if I die, I can be replaced. You don't have to force yourself.",
+          "shield": "I will protect you, Ikari-kun. Focus on the Positron Rifle shot.",
+          "smile": "I don't know what expression to make at a time like this... Thank you, Ikari-kun.",
+          "lilith": "I am not a doll. I am going home \u2014 to the place waiting for me."
+        }
+      },
+      {
+        "id": "asuka",
+        "name": "Asuka Langley Soryu",
+        "role": "Second Child \u2014 EVA Unit-02 Pilot",
+        "timbre": "fiery_confident_alto",
+        "color": "#FF2400",
+        "bond_effects": {
+          "tier50": "Synchronized Dual-EVA strike bonus (+15% DMG vs Israfel)",
+          "tier80": "Unlocks Asuka's proud recognition of Shinji"
+        },
+        "lines": {
+          "briefing": "Anta baka?! You're the Third Child? Step aside and watch how a real pilot handles EVA-02!",
+          "sync_dance": "Match my rhythm, Shinji! We only get one shot to shatter both cores together!",
+          "volcano": "Thermal armor or not, I'm going into Mt. Hakone. Try to keep up!",
+          "pride": "I won't lose to anyone \u2014 not to an Angel, and definitely not to you, Shinji!"
         }
       },
       {

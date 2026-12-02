@@ -216,6 +216,8 @@ def main():
         ("npc_misato", "Misato Katsuragi"), ("npc_ritsuko", "Ritsuko Akagi"),
         ("npc_kaworu", "Kaworu Nagisa"), ("npc_maya", "Maya Ibuki"),
         ("npc_makoto", "Makoto Hyuga"), ("npc_shigeru", "Shigeru Aoba"),
+        ("npc_gendo", "Commander Gendo Ikari"), ("npc_rei", "Rei Ayanami"),
+        ("npc_asuka", "Asuka Langley Soryu"),
         ("lilith", "Lilith (Terminal Dogma)"), ("adam_egg", "Adam's Egg (Antarctica)"),
         ("seele_helicopter", "SEELE Recon Helicopter"), ("training_drone", "NERV Sync Training Drone")
     ]:

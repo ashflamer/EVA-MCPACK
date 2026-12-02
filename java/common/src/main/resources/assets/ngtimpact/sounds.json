@@ -521,6 +521,24 @@
       }
     ]
   },
+  "voice.radio_asuka": {
+    "subtitle": "subtitles.ngtimpact.radio_asuka",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_asuka",
+        "stream": false
+      }
+    ]
+  },
+  "voice.radio_gendo": {
+    "subtitle": "subtitles.ngtimpact.radio_gendo",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_gendo",
+        "stream": false
+      }
+    ]
+  },
   "voice.radio_kaworu": {
     "subtitle": "subtitles.ngtimpact.radio_kaworu",
     "sounds": [
@@ -553,6 +571,15 @@
     "sounds": [
       {
         "name": "ngtimpact:voice/radio_misato",
+        "stream": false
+      }
+    ]
+  },
+  "voice.radio_rei": {
+    "subtitle": "subtitles.ngtimpact.radio_rei",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/radio_rei",
         "stream": false
       }
     ]
@@ -719,11 +746,29 @@
       }
     ]
   },
+  "voice.voice_asuka": {
+    "subtitle": "subtitles.ngtimpact.voice_asuka",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_asuka",
+        "stream": false
+      }
+    ]
+  },
   "voice.voice_eva_vocalizations": {
     "subtitle": "subtitles.ngtimpact.voice_eva_vocalizations",
     "sounds": [
       {
         "name": "ngtimpact:voice/voice_eva_vocalizations",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_gendo": {
+    "subtitle": "subtitles.ngtimpact.voice_gendo",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_gendo",
         "stream": false
       }
     ]
@@ -778,6 +823,15 @@
     "sounds": [
       {
         "name": "ngtimpact:voice/voice_nerv_pa_announcer",
+        "stream": false
+      }
+    ]
+  },
+  "voice.voice_rei": {
+    "subtitle": "subtitles.ngtimpact.voice_rei",
+    "sounds": [
+      {
+        "name": "ngtimpact:voice/voice_rei",
         "stream": false
       }
     ]

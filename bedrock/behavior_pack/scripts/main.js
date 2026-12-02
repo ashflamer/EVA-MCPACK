@@ -19,7 +19,7 @@ import {
   savePilotState
 } from "./systems/stateManager.js";
 import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber, buildNervHqAndTokyo2, streamEvangelionWorldSector } from "./systems/worldBuilder.js";
-import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, syncMountedEvaPilot, syncPilotHeldWeaponToEva, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration, trainWithDummySystem } from "./systems/evaSystem.js";
+import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, boardNearestEva, syncMountedEvaPilot, syncPilotHeldWeaponToEva, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration, trainWithDummySystem } from "./systems/evaSystem.js";
 import { spawnAngelEncounter, damageActiveAngel, getActiveEncounter, ensureActiveEncounterForNearbyAngels, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
@@ -28,7 +28,9 @@ import {
   tickCampaignScheduleSecond,
   collectLilithSample,
   openMagiTerminalMenu,
-  openStoryCampaignDialog
+  openStoryCampaignDialog,
+  useSdatPlayer,
+  openShinjiStoryJournal
 } from "./systems/storySystem.js";
 import { interactWithNpc, tryTriggerMonologue } from "./systems/npcSystem.js";
 import {
@@ -322,10 +324,21 @@ export function initializeThirdImpactPack() {
       const isLateJoin = ws.act > 0 || ws.angelsDefeated.length > 0 || Boolean(ws.activeEncounterSync) || ws.recovery.active;
       ps.joinedMidCampaign = isLateJoin;
       savePilotState(player, ps);
+      giveItemSafe(player, "ngtimpact:gendo_letter", 1);
+      giveItemSafe(player, "ngtimpact:sdat_player", 1);
+      giveItemSafe(player, "ngtimpact:plugsuit_standard", 1);
       giveItemSafe(player, "ngtimpact:nerv_field_guide", 1);
       giveItemSafe(player, "ngtimpact:empty_sample_vial", 1);
+      try {
+        player.onScreenDisplay?.setTitle("§d§lSHINJI IKARI — THIRD CHILD", {
+          subtitle: "§6Use Gendo's Letter to Play Full Anime Storyline (Ep.01 – End of Eva)",
+          fadeInDuration: 10,
+          stayDuration: 80,
+          fadeOutDuration: 20
+        });
+      } catch {}
       player.sendMessage(`§9[${SPEC.branding.rename_layer.display_name}] §f${SPEC.branding.accessibility_defaults.content_warning_notice}`);
-      player.sendMessage("§b[TIP] §fUse your §eNERV Operations Manual§f item or run §e/ngtimpact:menu§f anytime! (§aBoard Nearest EVA§f & §eStory Campaign§f inside!)");
+      player.sendMessage("§d[SHINJI IKARI — THIRD CHILD] §fYou received §eGendo's Summons Letter§f (Full Anime Episode Storyline), §bShinji's SDAT Player§f, §9Shinji Plugsuit 01§f (wear on Chest!), & §eNERV Operations Manual§f!");
       if (ws.act === 0 && !isLateJoin) {
         // Act 0 spawns ONLY the Antarctica Expedition Dome here; Tokyo-2 & Underground Central Dogma
         // build FAR, FAR AWAY (+2400, +2400) when the player fills the Glass Vial on Adam's Egg!
@@ -367,6 +380,14 @@ export function initializeThirdImpactPack() {
 
       if (itemId.startsWith("ngtimpact:eva_ctrl_")) {
         handleEvaControlItem(player, itemId, tickCounter, (t) => beginInstrumentalitySequence(t, { autoPromptUI: true }));
+      } else if (itemId === "ngtimpact:sdat_player") {
+        useSdatPlayer(player, tickCounter);
+      } else if (itemId === "ngtimpact:gendo_letter") {
+        openShinjiStoryJournal(
+          player,
+          (dim, aid, pos) => spawnAngelEncounter(dim, aid, pos),
+          (p) => { const r = boardNearestEva(p, tickCounter); if (r?.ok) grantEvaHotbarControls(p); return r; }
+        );
       } else if (itemId === "ngtimpact:empty_sample_vial") {
         useEmptyVialOnSampleTarget(player, null, tickCounter);
       } else if (itemId === "ngtimpact:nerv_field_guide") {
@@ -470,7 +491,13 @@ export function initializeThirdImpactPack() {
       const boarded = boardEva(player, evaId, { fromMountedEntity: false, allowTeammateShare: true, currentTick: tickCounter });
       if (boarded.ok) grantEvaHotbarControls(player);
     } else if (tid.startsWith("ngtimpact:npc_")) {
-      interactWithNpc(player, tid.replace("ngtimpact:npc_", ""));
+      interactWithNpc(
+        player,
+        tid.replace("ngtimpact:npc_", ""),
+        tickCounter,
+        (dim, aid, pos) => spawnAngelEncounter(dim, aid, pos),
+        (p) => { const r = boardNearestEva(p, tickCounter); if (r?.ok) grantEvaHotbarControls(p); return r; }
+      );
     }
   }
 
