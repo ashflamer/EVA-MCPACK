@@ -35,6 +35,7 @@ import {
   getNearestGroundUmbilicalPoint,
   launchEvaFromCentralDogma
 } from "./worldBuilder.js";
+import { syncSquadNpcFill, advanceUnitCommandProgress } from "./storySystem.js";
 
 export const EVA_MAX_HULL_HP = 1000;
 export const EVA_CORE_HIT_DAMAGE = 60;
@@ -1328,7 +1329,12 @@ export function tickPilotedEvaSecond(player, tickCount) {
     ? ` §8▪ §6🛡AT ${String(Math.floor((ps.atFieldRemainingSec || 0) / 60)).padStart(2, "0")}:${String((ps.atFieldRemainingSec || 0) % 60).padStart(2, "0")}`
     : ((ps.atFieldCooldownSec || 0) > 0 ? ` §8▪ §7🛡CD ${ps.atFieldCooldownSec}s` : "");
   const proneBadge = ps.proneSniperActive ? " §8▪ §b🎯PRONE-SNIPER" : "";
-  const sleekTicker = `${hudPrefix}${colorPrefix}${unitCode} §8▪ ${hpCol}${hpNow} HP §8▪ ${powerShort} §8▪ §fSYNC ${stats.effectiveSyncRate}%${stats.isPersonalAffinity ? "§a★" : ""}${atBadge}${proneBadge} §8▪ ${aimShort}${bossShort}`;
+  // Strictly private individual unit order badge — shown ONLY to THIS EVA's pilot, NEVER to other EVAs!
+  const myPrivateCmd = ws.unitCommands?.[evaId];
+  const privateCmdBadge = myPrivateCmd && !myPrivateCmd.completed
+    ? ` §8▪ §b📋${myPrivateCmd.progress}%`
+    : "";
+  const sleekTicker = `${hudPrefix}${colorPrefix}${unitCode} §8▪ ${hpCol}${hpNow} HP §8▪ ${powerShort} §8▪ §fSYNC ${stats.effectiveSyncRate}%${stats.isPersonalAffinity ? "§a★" : ""}${atBadge}${proneBadge}${privateCmdBadge} §8▪ ${aimShort}${bossShort}`;
 
   if (ws.blackoutRemainingSec > 0 && !(ps.isLilithPilot && evaId === "eva_unit_01")) {
     player.onScreenDisplay.setActionBar(`${hudPrefix}§8[HUD OFFLINE — BLACKOUT ACTIVE — USE ILLUMINATION FLARES]`);
@@ -2103,5 +2109,117 @@ export function openEvaManufacturingMenu(player, bayPos, currentTick = 0) {
     }
   }).catch(() => {});
 }
+
+/**
+ * Autonomous AI NPC Co-Pilot Engine for 1-to-3 Player Story Parity!
+ * - When 1 human plays (Shinji in EVA-01), AI NPC Rei pilots EVA-00 and AI NPC Asuka pilots EVA-02.
+ * - When 2 humans play (Shinji in EVA-01, Rei in EVA-00), AI NPC Asuka pilots EVA-02.
+ * - When 3 humans play, all 3 EVAs are human-controlled (0 AI overrides).
+ * AI NPC EVAs smoothly maneuver, face the active Angel, obey their Private Individual Orders & Common Squad Orders,
+ * fire Positron Sniper / Prog Knife attacks dealing real combat damage, and never glitch or clip underground!
+ */
+export function tickNpcCoPilotEvas(dimension, currentTick = 0) {
+  const players = world.getAllPlayers ? world.getAllPlayers() : [];
+  const dim = dimension || players[0]?.dimension;
+  if (!dim || typeof dim.getEntities !== "function") return { activeNpcUnits: [], attacks: 0 };
+
+  const squad = syncSquadNpcFill();
+  const ws = getWorldState();
+  const enc = getActiveEncounter();
+  const humanPilotedUnits = new Set(players.map(p => getPilotState(p).pilotingEvaId).filter(Boolean));
+  const activeNpcUnits = [];
+  let attacks = 0;
+
+  const npcProfiles = {
+    eva_unit_00: { pilotName: "Rei Ayanami (AI)", range: 20, strafeSign: -1, weaponId: "positron_rifle", dmg: 16, attackMod: 60, color: "§b" },
+    eva_unit_01: { pilotName: "Shinji Ikari (AI)", range: 10, strafeSign: 1, weaponId: "progressive_knife", dmg: 18, attackMod: 50, color: "§d" },
+    eva_unit_02: { pilotName: "Asuka Langley (AI)", range: 9, strafeSign: 1, weaponId: "progressive_knife", dmg: 18, attackMod: 50, color: "§c" }
+  };
+
+  for (const unitId of squad.npcUnits) {
+    // Never hijack an EVA that a human player is currently seated in!
+    if (humanPilotedUnits.has(unitId)) continue;
+    if (ws.evaShutdown?.[unitId]) continue;
+
+    let evaEnt = null;
+    try {
+      const found = dim.getEntities({ type: `ngtimpact:${unitId}` });
+      if (found && found.length > 0) evaEnt = found[0];
+    } catch {}
+    if (!evaEnt || evaEnt.removed) continue;
+
+    activeNpcUnits.push(unitId);
+    const prof = npcProfiles[unitId] || npcProfiles.eva_unit_00;
+    const cur = evaEnt.location || { x: 0, y: 70, z: 0 };
+    const commonManeuver = ws.commonCommand?.maneuver || null;
+
+    if (enc && enc.hp > 0 && enc.battleState === "ACTIVE" && enc.location) {
+      const tgt = enc.location;
+      const dx = tgt.x - cur.x;
+      const dz = tgt.z - cur.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      let desiredRange = prof.range;
+      if (commonManeuver === "converge_core") desiredRange = 8;
+      else if (commonManeuver === "yashima_formation") desiredRange = unitId === "eva_unit_00" ? 12 : 22;
+      else if (commonManeuver === "regroup_dogma" && ws.hqOrigin) {
+        const rx = ws.hqOrigin.x + (unitId === "eva_unit_00" ? -10 : 10);
+        const rz = ws.hqOrigin.z + 18;
+        const ry = Math.max(-58, ws.hqOrigin.y + 1);
+        try { evaEnt.teleport({ x: rx, y: ry, z: rz }, { facingLocation: tgt }); } catch {}
+        continue;
+      }
+
+      const perpX = (-dz / dist) * prof.strafeSign;
+      const perpZ = (dx / dist) * prof.strafeSign;
+      let nx = cur.x;
+      let nz = cur.z;
+      if (dist > desiredRange + 2) {
+        const step = Math.min(3.2, dist - desiredRange);
+        nx = cur.x + (dx / dist) * step + perpX * 0.6;
+        nz = cur.z + (dz / dist) * step + perpZ * 0.6;
+      } else if (dist < desiredRange - 3) {
+        nx = cur.x - (dx / dist) * 1.8 + perpX * 1.6;
+        nz = cur.z - (dz / dist) * 1.8 + perpZ * 1.6;
+      } else {
+        nx = cur.x + perpX * 1.9;
+        nz = cur.z + perpZ * 1.9;
+      }
+
+      const safeNx = Number.isFinite(nx) ? nx : cur.x;
+      const safeNz = Number.isFinite(nz) ? nz : cur.z;
+      const safeNy = Number.isFinite(cur.y) ? Math.max(-58, Math.min(280, cur.y)) : 70;
+      try {
+        if (typeof evaEnt.teleport === "function") {
+          evaEnt.teleport({ x: safeNx, y: safeNy, z: safeNz }, { facingLocation: tgt });
+        }
+        if (typeof evaEnt.applyImpulse === "function") {
+          evaEnt.applyImpulse({ x: (dx / dist) * 0.12, y: 0, z: (dz / dist) * 0.12 });
+        }
+      } catch {}
+
+      // Autonomous AI NPC combat strike + silent progress on THIS NPC EVA's private individual order!
+      if (currentTick > 0 && currentTick % prof.attackMod === 0 && dist <= prof.range + 18) {
+        attacks += 1;
+        const proxyPilot = players[0] || {
+          id: `npc_${unitId}`,
+          name: prof.pilotName,
+          location: { x: safeNx, y: safeNy, z: safeNz },
+          dimension: dim,
+          sendMessage: () => {}
+        };
+        try {
+          if (enc.atFieldUp) {
+            neutralizeAngelAtField(proxyPilot, unitId === "eva_unit_00" ? "W" : "E");
+          }
+          damageActiveAngel(proxyPilot, prof.dmg, prof.weaponId, dim, currentTick);
+          advanceUnitCommandProgress(unitId, 20, currentTick);
+        } catch {}
+      }
+    }
+  }
+
+  return { activeNpcUnits, attacks, npcUnits: squad.npcUnits };
+}
+
 
 

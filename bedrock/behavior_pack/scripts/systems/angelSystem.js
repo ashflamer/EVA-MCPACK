@@ -389,11 +389,21 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
       const hoverHeight = enc.spec.id === "sahaquiel"
         ? Math.max(8, 28 - Math.min(20, Math.floor((currentTick % 600) / 30)))
         : (enc.spec.id === "ramiel" ? 18 : 14);
-      const ny = isFlying ? groundY + hoverHeight + Math.sin(currentTick / 20) * 2.2 : groundY;
-      enc.location = { x: Math.round(nx), y: Math.round(ny), z: Math.round(nz) };
+      const rawNy = isFlying ? groundY + hoverHeight + Math.sin(currentTick / 20) * 2.2 : groundY;
+      // Strict finite-number & vertical-bound guards so NO Angel EVER clips underground, vanishes, or throws NaN!
+      const safeNx = Number.isFinite(nx) ? nx : (cur.x || 0);
+      const safeNz = Number.isFinite(nz) ? nz : (cur.z || 0);
+      const safeNy = Number.isFinite(rawNy) ? Math.max(-58, Math.min(290, rawNy)) : Math.max(-58, (tgt.y || 70));
+      enc.location = { x: Math.round(safeNx), y: Math.round(safeNy), z: Math.round(safeNz) };
 
       if (typeof ent.teleport === "function") {
-        ent.teleport({ x: nx, y: ny, z: nz }, { facingLocation: tgt });
+        ent.teleport({ x: safeNx, y: safeNy, z: safeNz }, { facingLocation: tgt });
+      }
+      // Subtle forward velocity impulse triggers Bedrock's native walk/swim/crawl bone animations smoothly!
+      if (typeof ent.applyImpulse === "function" && dist > 3) {
+        try {
+          ent.applyImpulse({ x: (dx / dist) * 0.14, y: isFlying ? 0.02 : 0, z: (dz / dist) * 0.14 });
+        } catch {}
       }
     } catch {}
   }

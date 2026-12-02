@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "Neon Genesis: Third Impact \u2014 Resource Pack (26.60)",
-    "description": "Studio anime EVA 3D models, 3-Child Co-Op Plugsuits (01/00/02), main anime cast, pre-baked audio & HUD.",
+    "description": "v2.6.0 Studio Anime EVAs & Angels, 3-Child Plugsuits (00/01/02), 1-to-3 Player AI Co-Pilots, 9 NERV NPCs & 640x360 HUD.",
     "uuid": "4e475449-2660-4c50-8002-000000000001",
     "version": [
       2,
-      5,
+      6,
       0
     ],
     "min_engine_version": [
@@ -22,7 +22,7 @@
       "uuid": "4e475449-2660-4c50-8002-000000000002",
       "version": [
         2,
-        5,
+        6,
         0
       ]
     }

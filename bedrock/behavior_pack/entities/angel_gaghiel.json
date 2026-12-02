@@ -16,8 +16,8 @@
         ]
       },
       "minecraft:collision_box": {
-        "width": 7.29,
-        "height": 2.23
+        "width": 7.51,
+        "height": 2.29
       },
       "minecraft:scale": {
         "value": 10.0

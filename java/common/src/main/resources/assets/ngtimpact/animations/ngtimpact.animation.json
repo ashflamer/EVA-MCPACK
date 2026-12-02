@@ -625,9 +625,16 @@
         },
         "whip_l_4": {
           "rotation": [
-            "math.sin(query.anim_time * 220 - 135) * 38",
+            "math.sin(query.anim_time * 220 - 135) * 34",
             0,
-            "math.cos(query.anim_time * 180 - 135) * 22"
+            "math.cos(query.anim_time * 180 - 135) * 18"
+          ]
+        },
+        "whip_l_5": {
+          "rotation": [
+            "math.sin(query.anim_time * 220 - 180) * 38",
+            0,
+            "math.cos(query.anim_time * 180 - 180) * 20"
           ]
         },
         "whip_r_1": {
@@ -653,9 +660,16 @@
         },
         "whip_r_4": {
           "rotation": [
-            "-math.sin(query.anim_time * 220 - 135) * 38",
+            "-math.sin(query.anim_time * 220 - 135) * 34",
             0,
-            "-math.cos(query.anim_time * 180 - 135) * 22"
+            "-math.cos(query.anim_time * 180 - 135) * 18"
+          ]
+        },
+        "whip_r_5": {
+          "rotation": [
+            "-math.sin(query.anim_time * 220 - 180) * 38",
+            0,
+            "-math.cos(query.anim_time * 180 - 180) * 20"
           ]
         }
       }
