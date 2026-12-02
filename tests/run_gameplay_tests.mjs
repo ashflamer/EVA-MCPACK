@@ -62,10 +62,12 @@ import {
   EVA_WEAPON_SPECS,
   AT_FIELD_DURATION_SEC,
   AT_FIELD_COOLDOWN_SEC,
-  AT_FIELD_PULSE_BASE_DMG
+  AT_FIELD_PULSE_BASE_DMG,
+  tickNpcCoPilotEvas
 } from "../bedrock/behavior_pack/scripts/systems/evaSystem.js";
 import {
   spawnAngelEncounter,
+  getActiveEncounter,
   ensureActiveEncounterForNearbyAngels,
   neutralizeAngelAtField,
   damageActiveAngel,
@@ -117,7 +119,11 @@ import {
   openShinjiStoryJournal,
   assignSquadPersonaOnJoin,
   ensureSquadEvasReady,
-  rallyCoopSquadToCentralDogma
+  rallyCoopSquadToCentralDogma,
+  syncSquadNpcFill,
+  dispatchUnitCommand,
+  advanceUnitCommandProgress,
+  broadcastCommonCommand
 } from "../bedrock/behavior_pack/scripts/systems/storySystem.js";
 import {
   enqueueCityDestruction,
@@ -2436,11 +2442,11 @@ test("50. 3-S2-MP-EVA Halo Sky Ascension (+150 Blocks, 1st & 3rd Person Safe) + 
 });
 
 test("51. Live Playtest Fixes: Pack v2.3.0 Cache-Bust, Zero EVA Kick-Out, Spawnable Helicopter, Fitted Lilith, Realistic Volcano, NPC/Training Interactions & Active EVA HUD", () => {
-  // 1. Pack version bumped to [2, 5, 0] across BP, RP & GameTest (prevents stale Bedrock mobile cache!)
+  // 1. Pack version bumped to [2, 6, 0] across BP, RP & GameTest (prevents stale Bedrock mobile cache!)
   const bpMan = JSON.parse(fs.readFileSync(path.resolve("bedrock/behavior_pack/manifest.json"), "utf-8"));
   const rpMan = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/manifest.json"), "utf-8"));
-  assert.deepEqual(bpMan.header.version, [2, 5, 0]);
-  assert.deepEqual(rpMan.header.version, [2, 5, 0]);
+  assert.deepEqual(bpMan.header.version, [2, 6, 0]);
+  assert.deepEqual(rpMan.header.version, [2, 6, 0]);
 
   // 2. Render controller format_version 1.10.0 so query.property() hides unheld 3D weapons & A.T. Field cleanly!
   const rc = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/render_controllers/eva.render_controllers.json"), "utf-8"));
@@ -2606,6 +2612,100 @@ test("53. Full 3-Pilot Co-Op Auto-Squad Mode (Auto Shinji/Rei/Asuka, Wearable Pl
   const rally = rallyCoopSquadToCentralDogma(p2, true);
   assert.equal(rally.ralliedCount, 3);
   assert.equal(rally.spawnedEvas.length, 3);
+});
+
+test("54. 1-to-3 Player + AI NPC Co-Pilot Auto-Fill, Strict Private Individual EVA Commands, Common Broadcasts & v2.6.0 Showcase/Angels", () => {
+  // 1. SOLO (1 player): P1 = Shinji (Human), Rei (EVA-00) & Asuka (EVA-02) = Autonomous AI NPC Co-Pilots!
+  const solo = setupFreshWorld(1);
+  const pSolo = solo.players[0];
+  assignSquadPersonaOnJoin(pSolo);
+  const s1 = syncSquadNpcFill();
+  assert.equal(s1.roles.shinji.controller, "human");
+  assert.equal(s1.roles.rei.controller, "npc");
+  assert.equal(s1.roles.asuka.controller, "npc");
+  assert.deepEqual(s1.npcUnits.sort(), ["eva_unit_00", "eva_unit_02"]);
+
+  // Launching Episode 01 in SOLO still deploys ALL 3 EVAs (00, 01, 02) so story is 100% identical!
+  playAnimeEpisode(pSolo, 1, (d, aid, pos) => spawnAngelEncounter(aid, d, pos));
+  assert.ok(solo.dim.getEntities({ type: "ngtimpact:eva_unit_00" }).length >= 1, "Solo must still deploy AI NPC Rei in EVA-00!");
+  assert.ok(solo.dim.getEntities({ type: "ngtimpact:eva_unit_01" }).length >= 1, "Solo must deploy Shinji in EVA-01!");
+  assert.ok(solo.dim.getEntities({ type: "ngtimpact:eva_unit_02" }).length >= 1, "Solo must still deploy AI NPC Asuka in EVA-02!");
+
+  // Autonomous AI NPC EVAs actually maneuver & strike the active Angel in Solo mode!
+  spawnAngelEncounter("sachiel", solo.dim, { x: 2420, y: 70, z: 2425 });
+  const hpBeforeNpc = getActiveEncounter().hp;
+  const npcTick = tickNpcCoPilotEvas(solo.dim, 300); // divisible by both 50 (Asuka) and 60 (Rei)!
+  assert.equal(npcTick.activeNpcUnits.length, 2, "Both AI NPC EVAs (00 & 02) must act autonomously!");
+  assert.ok(npcTick.attacks >= 1, "AI NPC EVAs must deal real combat attacks against the Angel!");
+  assert.ok(getActiveEncounter().hp < hpBeforeNpc, "AI NPC EVA strikes must visibly lower Angel HP!");
+
+  // 2. DUO (2 players): P1 = Shinji (Human), P2 = Rei (Human), Asuka (EVA-02) = Autonomous AI NPC Co-Pilot!
+  const duo = setupFreshWorld(2);
+  const [d1, d2] = duo.players;
+  assignSquadPersonaOnJoin(d1);
+  assignSquadPersonaOnJoin(d2);
+  const s2 = syncSquadNpcFill();
+  assert.equal(s2.roles.shinji.controller, "human");
+  assert.equal(s2.roles.rei.controller, "human");
+  assert.equal(s2.roles.asuka.controller, "npc");
+  assert.deepEqual(s2.npcUnits, ["eva_unit_02"]);
+
+  // 3. STRICT PRIVATE INDIVIDUAL COMMAND ISOLATION (>1 EVA deployed)!
+  __mock.messagesSent.length = 0;
+  const u1Cmd = dispatchUnitCommand("eva_unit_01", { id: "priv_u01", title: "SHINJI SECRET CORE STRIKE", orderText: "Pierce Sachiel's ruby core!" }, 100);
+  const u0Cmd = dispatchUnitCommand("eva_unit_00", { id: "priv_u00", title: "REI SECRET SNIPER COVER", orderText: "Hold ridge & fire Positron Rifle!" }, 100);
+  const u2Cmd = dispatchUnitCommand("eva_unit_02", { id: "priv_u02", title: "ASUKA NPC SILENT FLANK", orderText: "AI flank maneuver!" }, 100);
+  assert.equal(u1Cmd.recipientId, d1.id);
+  assert.equal(u0Cmd.recipientId, d2.id);
+  assert.equal(u2Cmd.controller, "npc");
+  assert.equal(u2Cmd.recipientId, null);
+
+  const d1Msgs = () => __mock.messagesSent.filter(m => m.playerId === d1.id).map(m => m.msg);
+  const d2Msgs = () => __mock.messagesSent.filter(m => m.playerId === d2.id).map(m => m.msg);
+
+  // Verify Shinji sees ONLY Unit-01's private order (NEVER Rei's or Asuka's)!
+  assert.ok(d1Msgs().some(m => m.includes("SHINJI SECRET CORE STRIKE")));
+  assert.ok(!d1Msgs().some(m => m.includes("REI SECRET SNIPER COVER")), "Shinji must NOT see Rei's private command!");
+  assert.ok(!d1Msgs().some(m => m.includes("ASUKA NPC SILENT FLANK")), "Shinji must NOT see Asuka's private command!");
+
+  // Verify Rei sees ONLY Unit-00's private order (NEVER Shinji's or Asuka's)!
+  assert.ok(d2Msgs().some(m => m.includes("REI SECRET SNIPER COVER")));
+  assert.ok(!d2Msgs().some(m => m.includes("SHINJI SECRET CORE STRIKE")), "Rei must NOT see Shinji's private command!");
+  assert.ok(!d2Msgs().some(m => m.includes("ASUKA NPC SILENT FLANK")), "Rei must NOT see Asuka's private command!");
+
+  // Progressing Unit-01's private command notifies ONLY Shinji!
+  const prog = advanceUnitCommandProgress("eva_unit_01", 100, 120);
+  assert.equal(prog.completed, true);
+  assert.ok(d1Msgs().some(m => m.includes("PRIVATE ORDER COMPLETE — UNIT-01")));
+  assert.ok(!d2Msgs().some(m => m.includes("PRIVATE ORDER COMPLETE — UNIT-01")));
+
+  // 4. COMMON SQUAD COMMAND reaches ALL human players simultaneously AND syncs AI NPC EVAs!
+  const comm = broadcastCommonCommand({ id: "sync_at", title: "SYNCHRONIZE A.T. FIELD", orderText: "All units expand A.T. Fields NOW!", maneuver: "sync_at_field" }, 140);
+  assert.deepEqual(comm.deliveredToPlayerIds.sort(), [d1.id, d2.id].sort());
+  assert.deepEqual(comm.syncedNpcUnits, ["eva_unit_02"]);
+  assert.ok(d1Msgs().some(m => m.includes("SYNCHRONIZE A.T. FIELD")));
+  assert.ok(d2Msgs().some(m => m.includes("SYNCHRONIZE A.T. FIELD")));
+
+  // 5. TRIO (3 players): All 3 Children Human, 0 AI NPC overrides!
+  const trio = setupFreshWorld(3);
+  trio.players.forEach(p => assignSquadPersonaOnJoin(p));
+  const s3 = syncSquadNpcFill();
+  assert.equal(s3.roles.shinji.controller, "human");
+  assert.equal(s3.roles.rei.controller, "human");
+  assert.equal(s3.roles.asuka.controller, "human");
+  assert.equal(s3.npcUnits.length, 0);
+
+  // 6. All 5 updated GitHub preview showcase images exist & are crisp non-empty PNGs!
+  for (const img of [
+    "preview/visual_showcase_closeups.png",
+    "preview/visual_overhaul_showcase.png",
+    "preview/visual_motion_and_weapons.png",
+    "preview/visual_hud_battle_states.png",
+    "preview/visual_showcase_3d.png"
+  ]) {
+    const stat = fs.statSync(path.resolve(img));
+    assert.ok(stat.size > 50000, `${img} must be a high-res updated PNG showcase!`);
+  }
 });
 
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, SURVIVAL & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

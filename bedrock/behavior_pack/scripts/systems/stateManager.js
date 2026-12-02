@@ -138,6 +138,17 @@ export function defaultWorldState() {
       rei: null,
       asuka: null
     },
+    npcCoPilots: {
+      eva_unit_00: true,
+      eva_unit_01: false,
+      eva_unit_02: true
+    },
+    unitCommands: {
+      eva_unit_00: null,
+      eva_unit_01: null,
+      eva_unit_02: null
+    },
+    commonCommand: null,
     centralDogmaOrigin: null,
     secretTerminalDogmaOrigin: null,
     campaignSchedule: {

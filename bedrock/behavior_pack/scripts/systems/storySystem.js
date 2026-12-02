@@ -796,27 +796,100 @@ export function getPilotPersona(player) {
   return PILOT_PERSONAS[ps.pilotCharacter] || PILOT_PERSONAS.shinji;
 }
 
+export const PERSONA_BY_UNIT = {
+  eva_unit_01: "shinji",
+  eva_unit_00: "rei",
+  eva_unit_02: "asuka"
+};
+
 /**
- * Automatic 3-Pilot Co-Op Squad Assignment on Join:
+ * Synchronizes the 1-to-3 Player + AI NPC Co-Pilot Squad Matrix!
+ * - 1 human player  -> Player 1 = Shinji (EVA-01); Rei (EVA-00) & Asuka (EVA-02) = Autonomous AI NPC Co-Pilots
+ * - 2 human players -> Player 1 = Shinji (EVA-01), Player 2 = Rei (EVA-00); Asuka (EVA-02) = Autonomous AI NPC Co-Pilot
+ * - 3 human players -> Player 1 = Shinji (EVA-01), Player 2 = Rei (EVA-00), Player 3 = Asuka (EVA-02) (All Human!)
+ */
+export function syncSquadNpcFill() {
+  const ws = getWorldState();
+  if (!ws.squadRoster) ws.squadRoster = { shinji: null, rei: null, asuka: null };
+  if (!ws.npcCoPilots) ws.npcCoPilots = { eva_unit_00: true, eva_unit_01: false, eva_unit_02: true };
+
+  const onlinePlayers = world.getAllPlayers ? world.getAllPlayers() : [];
+  const onlineById = new Map(onlinePlayers.map(p => [p.id, p]));
+  const order = ["shinji", "rei", "asuka"];
+
+  // Clear stale offline player claims so NPC co-pilots seamlessly step in when someone leaves
+  for (const role of order) {
+    const pid = ws.squadRoster[role];
+    if (pid && !onlineById.has(pid)) {
+      ws.squadRoster[role] = null;
+    }
+  }
+
+  // Ensure every online player holds their persona slot cleanly (Player 1 -> Shinji, Player 2 -> Rei, Player 3 -> Asuka)
+  for (const p of onlinePlayers) {
+    const ps = getPilotState(p);
+    let role = order.find(r => ws.squadRoster[r] === p.id);
+    if (!role) {
+      if (ps.pilotCharacter && order.includes(ps.pilotCharacter) && !ws.squadRoster[ps.pilotCharacter]) {
+        role = ps.pilotCharacter;
+      } else {
+        role = order.find(r => !ws.squadRoster[r]) || ps.pilotCharacter || "shinji";
+      }
+      if (!ws.squadRoster[role]) ws.squadRoster[role] = p.id;
+    }
+    if (ps.pilotCharacter !== role) {
+      ps.pilotCharacter = role;
+      ps.bondedEvaId = PILOT_PERSONAS[role].unitId;
+      savePilotState(p, ps);
+    }
+  }
+
+  // Any unfilled Child slot automatically gets an active AI NPC Co-Pilot in their EVA!
+  const npcUnits = [];
+  const roles = {};
+  for (const role of order) {
+    const unitId = PILOT_PERSONAS[role].unitId;
+    const holderId = ws.squadRoster[role];
+    const isHuman = Boolean(holderId && onlineById.has(holderId));
+    ws.npcCoPilots[unitId] = !isHuman;
+    if (!isHuman) npcUnits.push(unitId);
+    roles[role] = {
+      unitId,
+      controller: isHuman ? "human" : "npc",
+      playerId: isHuman ? holderId : null,
+      playerName: isHuman ? onlineById.get(holderId).name : `${PILOT_PERSONAS[role].name.split(" ")[0]} (AI NPC)`
+    };
+  }
+  saveWorldState(ws);
+  return { humanCount: onlinePlayers.length, roles, npcUnits };
+}
+
+/**
+ * Automatic 1-to-3 Player Co-Op Squad Assignment on Join (with AI NPC fill for remaining slots):
  * - Player 1 -> Shinji Ikari (Third Child — EVA-01 + Shinji Plugsuit 01)
- * - Player 2 -> Rei Ayanami (First Child — EVA-00 + Rei Plugsuit 00)
- * - Player 3 -> Asuka Langley Soryu (Second Child — EVA-02 + Asuka Plugsuit 02)
- * - Player 4+ cycles cleanly and can still switch anytime via Gendo's Letter!
+ * - Player 2 -> Rei Ayanami (First Child — EVA-00 + Rei Plugsuit 00) — replaces AI NPC Rei!
+ * - Player 3 -> Asuka Langley Soryu (Second Child — EVA-02 + Asuka Plugsuit 02) — replaces AI NPC Asuka!
  */
 export function assignSquadPersonaOnJoin(player) {
   const ws = getWorldState();
   if (!ws.squadRoster) ws.squadRoster = { shinji: null, rei: null, asuka: null };
   const order = ["shinji", "rei", "asuka"];
+  const onlinePlayers = world.getAllPlayers ? world.getAllPlayers() : [player];
+  const onlineIds = new Set(onlinePlayers.map(p => p.id));
 
-  // Keep existing slot if rejoining
+  // Release any offline claims first so joining players cleanly fill Shinji -> Rei -> Asuka
+  for (const id of order) {
+    if (ws.squadRoster[id] && !onlineIds.has(ws.squadRoster[id])) {
+      ws.squadRoster[id] = null;
+    }
+  }
+
   let assignedId = order.find(id => ws.squadRoster[id] === player.id);
   if (!assignedId) {
-    // Take first unclaimed slot (preferring Shinji -> Rei -> Asuka)
     assignedId = order.find(id => !ws.squadRoster[id]);
   }
   if (!assignedId) {
-    const allOnline = world.getAllPlayers ? world.getAllPlayers() : [];
-    assignedId = order[Math.max(0, allOnline.length - 1) % order.length];
+    assignedId = order[Math.max(0, onlinePlayers.length - 1) % order.length];
   } else {
     ws.squadRoster[assignedId] = player.id;
     saveWorldState(ws);
@@ -826,6 +899,7 @@ export function assignSquadPersonaOnJoin(player) {
   ps.pilotCharacter = assignedId;
   ps.bondedEvaId = PILOT_PERSONAS[assignedId].unitId;
   savePilotState(player, ps);
+  syncSquadNpcFill();
   return PILOT_PERSONAS[assignedId];
 }
 
@@ -843,6 +917,7 @@ export function setPilotPersona(player, personaId, grantSuit = true) {
   ps.pilotCharacter = personaId;
   ps.bondedEvaId = PILOT_PERSONAS[personaId].unitId;
   savePilotState(player, ps);
+  syncSquadNpcFill();
 
   const persona = PILOT_PERSONAS[personaId];
   if (grantSuit) {
@@ -857,35 +932,208 @@ export function setPilotPersona(player, personaId, grantSuit = true) {
 }
 
 /**
- * Ensures the requested EVA units (or ALL 3 EVAs in Co-Op!) stand ready on the Central Dogma / Tokyo-2 Launch Bays!
+ * Resolves the single human player currently controlling a specific EVA unit (if any).
+ * Returns null if that EVA is currently operated by an AI NPC Co-Pilot.
+ */
+export function findHumanPilotForUnit(unitId) {
+  const onlinePlayers = world.getAllPlayers ? world.getAllPlayers() : [];
+  // Priority 1: Human physically piloting that exact EVA
+  for (const p of onlinePlayers) {
+    if (getPilotState(p).pilotingEvaId === unitId) return p;
+  }
+  // Priority 2: Human assigned to that EVA's Child persona
+  const role = PERSONA_BY_UNIT[unitId];
+  if (role) {
+    const ws = getWorldState();
+    const rosterPid = ws.squadRoster?.[role];
+    if (rosterPid) {
+      const matched = onlinePlayers.find(p => p.id === rosterPid);
+      if (matched) return matched;
+    }
+    for (const p of onlinePlayers) {
+      if (getPilotState(p).pilotCharacter === role) return p;
+    }
+  }
+  return null;
+}
+
+/**
+ * STRICTLY PRIVATE Individual EVA Tactical Command!
+ * When >1 EVA is deployed (human OR AI NPC), each EVA receives its own private command for its own progress.
+ * - If controlled by a human: delivered EXCLUSIVELY to that pilot (NEVER shown to any other player!).
+ * - If controlled by an AI NPC: stored internally for the AI NPC EVA to execute silently without leaking to human players!
+ */
+export function dispatchUnitCommand(unitId, commandSpec, currentTick = 0) {
+  const ws = getWorldState();
+  if (!ws.unitCommands) ws.unitCommands = { eva_unit_00: null, eva_unit_01: null, eva_unit_02: null };
+  const role = PERSONA_BY_UNIT[unitId] || "shinji";
+  const persona = PILOT_PERSONAS[role];
+  const cmd = {
+    id: commandSpec.id || `cmd_${unitId}_${currentTick}`,
+    unitId,
+    role,
+    title: commandSpec.title || "TACTICAL OBJECTIVE",
+    orderText: commandSpec.orderText || "Hold combat vector and engage target.",
+    tactic: commandSpec.tactic || "assault", // sniper_overwatch | core_assault | flank_intercept | shield_support
+    progress: Number.isFinite(commandSpec.progress) ? commandSpec.progress : 0,
+    target: commandSpec.target || 100,
+    completed: false,
+    issuedTick: currentTick
+  };
+  ws.unitCommands[unitId] = cmd;
+  saveWorldState(ws);
+
+  const recipient = findHumanPilotForUnit(unitId);
+  if (recipient && !ws.npcCoPilots?.[unitId]) {
+    const unitTag = unitId.replace("eva_unit_", "UNIT-");
+    recipient.sendMessage(
+      `§b§l[PRIVATE ORDER — ${unitTag}] §f${cmd.title}: §e${cmd.orderText} §7(Progress: ${cmd.progress}/${cmd.target}%)`
+    );
+    playSoundSafe(recipient, "ngtimpact.sfx.radio_crackle", { volume: 0.45 });
+    try {
+      recipient.onScreenDisplay?.setActionBar(`§b[PRIVATE ${unitTag}] §f${cmd.title} §8(${cmd.progress}%)`);
+    } catch {}
+    return { unitId, controller: "human", recipientId: recipient.id, recipientName: recipient.name, command: cmd };
+  }
+  // AI NPC Co-Pilot silently accepts & executes its private command — NOT shown to other players!
+  return { unitId, controller: "npc", recipientId: null, recipientName: `${persona.name.split(" ")[0]} (AI NPC)`, command: cmd };
+}
+
+/**
+ * Advances a single EVA's private individual command progress (notifying ONLY that EVA's own human pilot if human!).
+ */
+export function advanceUnitCommandProgress(unitId, deltaProgress = 25, currentTick = 0) {
+  const ws = getWorldState();
+  const cmd = ws.unitCommands?.[unitId];
+  if (!cmd || cmd.completed) return null;
+  cmd.progress = Math.min(cmd.target || 100, (cmd.progress || 0) + Math.max(1, deltaProgress));
+  const justCompleted = cmd.progress >= (cmd.target || 100);
+  if (justCompleted) {
+    cmd.completed = true;
+    cmd.completedTick = currentTick;
+  }
+  saveWorldState(ws);
+
+  const recipient = findHumanPilotForUnit(unitId);
+  if (recipient && !ws.npcCoPilots?.[unitId]) {
+    const unitTag = unitId.replace("eva_unit_", "UNIT-");
+    if (justCompleted) {
+      recipient.sendMessage(`§a§l[PRIVATE ORDER COMPLETE — ${unitTag}] §f${cmd.title} §a(100%) — Outstanding work, ${PILOT_PERSONAS[cmd.role]?.name.split(" ")[0] || recipient.name}!`);
+      playSoundSafe(recipient, "ngtimpact.sfx.magi_consensus", { volume: 0.55 });
+    } else {
+      try {
+        recipient.onScreenDisplay?.setActionBar(`§b[PRIVATE ${unitTag}] §f${cmd.title} §a(${cmd.progress}%)`);
+      } catch {}
+    }
+  }
+  return { unitId, progress: cmd.progress, completed: cmd.completed };
+}
+
+/**
+ * COMMON SQUAD-WIDE COMMAND — delivered simultaneously to ALL deployed human players AND synced to ALL AI NPC EVAs!
+ */
+export function broadcastCommonCommand(commandSpec, currentTick = 0) {
+  const ws = getWorldState();
+  const cmd = {
+    id: commandSpec.id || `common_${currentTick}`,
+    title: commandSpec.title || "ALL UNITS — SYNCHRONIZED MANEUVER",
+    orderText: commandSpec.orderText || "All EVAs converge on target and synchronize A.T. Fields!",
+    maneuver: commandSpec.maneuver || "converge_core", // sync_at_field | converge_core | yashima_formation | regroup_dogma
+    issuedTick: currentTick
+  };
+  ws.commonCommand = cmd;
+  saveWorldState(ws);
+
+  const onlinePlayers = world.getAllPlayers ? world.getAllPlayers() : [];
+  const deliveredToPlayerIds = [];
+  for (const p of onlinePlayers) {
+    deliveredToPlayerIds.push(p.id);
+    p.sendMessage(`§6§l[COMMON SQUAD ORDER — ALL UNITS] §e${cmd.title}: §f${cmd.orderText}`);
+    playSoundSafe(p, "ngtimpact.sfx.alert_klaxon", { volume: 0.55 });
+    try {
+      p.onScreenDisplay?.setTitle(`§6§lALL UNITS: ${cmd.title}`, {
+        subtitle: `§f${cmd.orderText}`,
+        fadeInDuration: 6,
+        stayDuration: 55,
+        fadeOutDuration: 14
+      });
+    } catch {}
+  }
+
+  const syncedNpcUnits = ["eva_unit_00", "eva_unit_01", "eva_unit_02"].filter(u => Boolean(ws.npcCoPilots?.[u]));
+  return { deliveredToPlayerIds, syncedNpcUnits, command: cmd };
+}
+
+/**
+ * Automatically dispatches distinct PRIVATE Individual Orders to each deployed EVA whenever >1 EVA is active!
+ */
+export function assignMultiEvaEpisodeCommands(ep, currentTick = 0) {
+  const squad = syncSquadNpcFill();
+  const epLabel = ep?.title || "ANGEL INTERCEPT";
+  const results = {};
+  results.eva_unit_01 = dispatchUnitCommand("eva_unit_01", {
+    id: `ep${ep?.ep ?? 1}_u01`,
+    title: "UNIT-01 VANGUARD CORE STRIKE",
+    orderText: `Engage ${ep?.angelId ? ep.angelId.toUpperCase() : "hostile"} head-on with Progressive Knife & breach the S2 Core! (${epLabel})`,
+    tactic: "core_assault",
+    progress: 0,
+    target: 100
+  }, currentTick);
+  results.eva_unit_00 = dispatchUnitCommand("eva_unit_00", {
+    id: `ep${ep?.ep ?? 1}_u00`,
+    title: "UNIT-00 SNIPER OVERWATCH & SHIELD",
+    orderText: `Hold 20m range with Positron Rifle, suppress target A.T. Field & shield Unit-01's blind spot!`,
+    tactic: "sniper_overwatch",
+    progress: 0,
+    target: 100
+  }, currentTick);
+  results.eva_unit_02 = dispatchUnitCommand("eva_unit_02", {
+    id: `ep${ep?.ep ?? 1}_u02`,
+    title: "UNIT-02 HIGH-SPEED FLANK INTERCEPT",
+    orderText: `Circle the target's right flank at full speed and sever its limbs to expose the Core!`,
+    tactic: "flank_intercept",
+    progress: 0,
+    target: 100
+  }, currentTick);
+  return { squad, results };
+}
+
+/**
+ * Ensures ALL requested EVA units stand ready on the Central Dogma / Tokyo-2 Launch Bays!
+ * Labels clearly whether each EVA is assigned to a Human Pilot or AI NPC Co-Pilot!
  */
 export function ensureSquadEvasReady(dimension, ws, evaIds = ["eva_unit_00", "eva_unit_01", "eva_unit_02"]) {
   if (!dimension) return [];
-  const bay = ws.hqOrigin || ws.centralDogmaOrigin || { x: 0, y: 70, z: 0 };
+  const squad = syncSquadNpcFill();
+  const latestWs = getWorldState();
+  const bay = latestWs.hqOrigin || latestWs.centralDogmaOrigin || { x: 0, y: 70, z: 0 };
   const offsets = {
-    eva_unit_00: { dx: -10, dz: 18, tag: "§bEVA UNIT-00 (REI)" },
-    eva_unit_01: { dx: 0,   dz: 18, tag: "§dEVA UNIT-01 (SHINJI)" },
-    eva_unit_02: { dx: 10,  dz: 18, tag: "§cEVA UNIT-02 (ASUKA)" }
+    eva_unit_00: { dx: -10, dz: 18, role: "rei",    base: "§bEVA UNIT-00 (REI" },
+    eva_unit_01: { dx: 0,   dz: 18, role: "shinji", base: "§dEVA UNIT-01 (SHINJI" },
+    eva_unit_02: { dx: 10,  dz: 18, role: "asuka",  base: "§cEVA UNIT-02 (ASUKA" }
   };
   const ready = [];
   for (const eid of evaIds) {
-    ws.evaAssembled[eid] = true;
+    latestWs.evaAssembled[eid] = true;
+    const off = offsets[eid] || { dx: 6, dz: 18, role: "shinji", base: eid };
+    const isNpc = Boolean(squad.roles[off.role]?.controller === "npc");
+    const tag = `${off.base}${isNpc ? " — AI)" : ")"}`;
     try {
       const evaType = `ngtimpact:${eid}`;
       const existing = dimension.getEntities({ type: evaType });
       if (existing && existing.length > 0) {
+        existing[0].nameTag = tag;
         ready.push(eid);
         continue;
       }
-      const off = offsets[eid] || { dx: 6, dz: 18, tag: eid };
       const spawned = dimension.spawnEntity(evaType, { x: bay.x + off.dx, y: bay.y + 1, z: bay.z + off.dz });
       if (spawned) {
-        spawned.nameTag = off.tag;
+        spawned.nameTag = tag;
         ready.push(eid);
       }
     } catch {}
   }
-  saveWorldState(ws);
+  saveWorldState(latestWs);
   return ready;
 }
 
@@ -967,10 +1215,11 @@ export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
     });
   }
   const latestWs = getWorldState();
+  const squad = syncSquadNpcFill();
   const allPlayers = world.getAllPlayers ? world.getAllPlayers() : (player ? [player] : []);
   const isCoop = allPlayers.length >= 2;
 
-  // Ensure the ENTIRE squad stands together in Central Dogma with matching Plugsuits & EVAs ready!
+  // Ensure the ENTIRE 3-EVA squad (Humans + AI NPC Co-Pilots) deploys together in Central Dogma!
   const dogma = latestWs.centralDogmaOrigin || latestWs.hqOrigin || player.location || { x: 0, y: 70, z: 0 };
   if (ep.ep >= 1 && player && player.dimension) {
     const dim = player.dimension;
@@ -985,13 +1234,9 @@ export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
       } catch {}
     });
 
-    // In 2+ player Co-Op, spawn ALL 3 EVAs (00, 01, 02) side-by-side so every Child launches together!
-    const targetEvas = isCoop
-      ? ["eva_unit_00", "eva_unit_01", "eva_unit_02"]
-      : (ep.autoDeployEva ? [ep.autoDeployEva] : []);
-    if (targetEvas.length > 0) {
-      ensureSquadEvasReady(dim, latestWs, targetEvas);
-    }
+    // ALWAYS deploy ALL 3 EVAs (00, 01, 02) whether 1, 2, or 3 players are online —
+    // AI NPC Rei & Asuka automatically fill any unfilled seats so the story plays out identically!
+    ensureSquadEvasReady(dim, latestWs, ["eva_unit_00", "eva_unit_01", "eva_unit_02"]);
 
     // Equip EVERY online pilot with their Child's matching wearable Plugsuit & Episode signature weapon!
     for (const p of allPlayers) {
@@ -1017,6 +1262,9 @@ export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
 
   // Authentic Neon Genesis Evangelion Anime Episode Title Card (Japanese + English + BGM + Sting!)
   playBgmForAll(ep.bgm || "bgm_02_geofront", 0.70);
+  const npcSummary = squad.npcUnits.length > 0
+    ? `AI NPC Co-Pilots active in ${squad.npcUnits.map(u => u.replace("eva_unit_", "UNIT-")).join(" & ")}`
+    : "Full 3-Human Co-Op Squad Active!";
   for (const p of allPlayers) {
     try {
       p.camera?.fade({ fadeColor: { red: 0.02, green: 0.02, blue: 0.05 }, fadeTime: { fadeInTime: 0.35, holdTime: 1.0, fadeOutTime: 0.65 } });
@@ -1030,10 +1278,13 @@ export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
     p.sendMessage(`§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
     p.sendMessage(`§f§l${ep.jp}  §8//  §6§l${ep.title}`);
     p.sendMessage(`§e[OBJECTIVE] §f${ep.objective}`);
-    if (isCoop) {
-      p.sendMessage(`§b[CO-OP SQUAD ACTIVE] §fAll 3 EVAs (§b00§f, §d01§f, §c02§f) are deployed on the launch bays for your squad!`);
-    }
+    p.sendMessage(`§b[3-EVA SQUAD READY] §fUnits §b00§f, §d01§f & §c02§f deployed — §7${npcSummary}`);
     p.sendMessage(`§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+  }
+
+  // Issue strictly PRIVATE individual unit commands for all 3 deployed EVAs (>1 EVA deployed!)
+  if (ep.ep >= 1) {
+    assignMultiEvaEpisodeCommands(ep, latestWs.campaignClockTicks || 0);
   }
 
   // Timed Multi-Beat Anime Scripted Dialogue
@@ -1079,6 +1330,7 @@ export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
  * SDAT Cassette Player, and Full 12-Episode Select!
  */
 export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn = null) {
+  const squad = syncSquadNpcFill();
   const ws = getWorldState();
   const ps = getPilotState(player);
   const persona = getPilotPersona(player);
@@ -1087,13 +1339,23 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
   const curIdx = ANIME_EPISODES.findIndex(e => e.ep === curEp.ep);
   const nextEp = ANIME_EPISODES[Math.min(ANIME_EPISODES.length - 1, curIdx + 1)];
 
-  // Build live Co-Op Squad Roster line
+  // Build live 3-Child Squad Roster line (shows exact Human vs AI NPC Co-Pilot fill!)
   const onlinePlayers = world.getAllPlayers ? world.getAllPlayers() : [player];
   const rosterSlots = ["shinji", "rei", "asuka"].map(cid => {
-    const match = onlinePlayers.find(op => getPilotState(op).pilotCharacter === cid);
     const pp = PILOT_PERSONAS[cid];
-    return `${pp.color}${pp.name.split(" ")[0]}§7: §f${match ? match.name : "Open"}`;
+    const slot = squad.roles[cid];
+    return `${pp.color}${pp.name.split(" ")[0]}§7: ${slot?.controller === "human" ? "§f" + slot.playerName : "§aAI NPC"}`;
   }).join(" §8| ");
+
+  // STRICTLY PRIVATE: Show ONLY THIS player's own unit command (NEVER another unit's private order!)
+  const myUnitId = ps.pilotingEvaId || persona.unitId;
+  const myPrivateCmd = ws.unitCommands?.[myUnitId];
+  const privateOrderLine = myPrivateCmd
+    ? `§bPrivate Order (${myUnitId.replace("eva_unit_", "U-")}): §f${myPrivateCmd.title} §a(${myPrivateCmd.progress}%)`
+    : `§7Private Order: §8Standby (auto-issued when >1 EVA deploys)`;
+  const commonOrderLine = ws.commonCommand
+    ? `§6Common Order: §e${ws.commonCommand.title}`
+    : "";
 
   const form = new ActionFormData()
     .title(`§6╔ NEON GENESIS EVANGELION — ${persona.name.toUpperCase()} ╗`)
@@ -1101,12 +1363,13 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       `§fPilot: ${persona.color}§l${persona.name} §7(${persona.designation})\n` +
       `§fAssigned Unit: §e${persona.unitName} §8| §fSync: §a${ps.syncRate}%\n` +
-      `§fCo-Op Squad (${onlinePlayers.length}): ${rosterSlots}\n` +
+      `§f3-EVA Squad: ${rosterSlots}\n` +
+      `${privateOrderLine}\n` +
+      `${commonOrderLine ? commonOrderLine + "\n" : ""}` +
       `§fCurrent Episode: §6${curEp.jp}\n` +
       `§f${curEp.title}\n` +
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `§eObjective: §f${curEp.objective}\n\n` +
-      `§7"${persona.motto}"`
+      `§eObjective: §f${curEp.objective}`
     )
     .button(`▶ PLAY NEXT: Ep.${nextEp.ep} — ${nextEp.title.split(":")[1]?.trim() || nextEp.title}`, "textures/items/gendo_letter")
     .button(`⚡ Equip ${persona.name.split(" ")[0]}'s Plugsuit + Prog Knife`, persona.plugsuitIcon)
@@ -1114,7 +1377,8 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
     .button(`🎧 Play SDAT Cassette (Track ${ps.sdatTrack || 25})`, "textures/items/sdat_player")
     .button("📜 Episode Select (Ep. 01 – End of Eva)", "textures/items/nerv_field_guide")
     .button("👤 Switch Child (Shinji / Rei / Asuka)", "textures/items/sync_crystal")
-    .button("👥 Rally Co-Op Squad & Deploy All 3 EVAs", "textures/items/eva_ctrl_radio_panel");
+    .button("👥 Rally Squad & Deploy All 3 EVAs (Human + AI)", "textures/items/eva_ctrl_radio_panel")
+    .button("📡 Broadcast Common Squad Order (All EVAs)", "textures/items/eva_ctrl_at_field");
 
   form.show(player).then(res => {
     if (res.canceled) return;
@@ -1130,7 +1394,7 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
       } catch {}
       player.sendMessage(`§b[NERV LOCKER] §fEquipped ${persona.color}${persona.name}'s Plugsuit§f & §eProgressive Knife (PKN-01C)§f! Put the Plugsuit into your Chest Armor slot!`);
     } else if (res.selection === 2) {
-      if (player.dimension) ensureSquadEvasReady(player.dimension, getWorldState(), [persona.unitId]);
+      if (player.dimension) ensureSquadEvasReady(player.dimension, getWorldState(), ["eva_unit_00", "eva_unit_01", "eva_unit_02"]);
       if (typeof boardEvaFn === "function") boardEvaFn(player);
       else playAnimeEpisode(player, Math.max(1, curEpNum), spawnAngelFn);
     } else if (res.selection === 3) {
@@ -1150,7 +1414,7 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
     } else if (res.selection === 5) {
       const charForm = new ActionFormData()
         .title("§b╔ SELECT EVANGELION PILOT IDENTITY ╗")
-        .body("§fChoose which Child you are playing as (auto-grants your matching 3D wearable Plugsuit!):")
+        .body("§fChoose which Child you are playing as (unfilled slots auto-filled by AI NPC Co-Pilots!):")
         .button("Shinji Ikari — Third Child (EVA-01)", "textures/items/plugsuit_standard")
         .button("Rei Ayanami — First Child (EVA-00)", "textures/items/plugsuit_rei")
         .button("Asuka Langley Soryu — Second Child (EVA-02)", "textures/items/plugsuit_asuka");
@@ -1161,8 +1425,28 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
       }).catch(() => {});
     } else if (res.selection === 6) {
       rallyCoopSquadToCentralDogma(player, true);
+    } else if (res.selection === 7) {
+      const cmdForm = new ActionFormData()
+        .title("§6╔ NERV COMMON SQUAD COMMANDS (ALL EVAs) ╗")
+        .body("§fBroadcast a synchronized order simultaneously to ALL deployed EVAs (Human + AI NPC Co-Pilots):")
+        .button("ALL UNITS: Synchronize A.T. Field!", "textures/items/eva_ctrl_at_field")
+        .button("ALL UNITS: Converge Fire on Angel Core!", "textures/items/eva_ctrl_primary_strike")
+        .button("ALL UNITS: Operation Yashima Formation!", "textures/items/positron_rifle")
+        .button("ALL UNITS: Regroup at Central Dogma!", "textures/items/eva_ctrl_radio_panel");
+      cmdForm.show(player).then(cRes => {
+        if (cRes.canceled) return;
+        const presets = [
+          { id: "sync_at", title: "SYNCHRONIZE A.T. FIELD", orderText: "All deployed EVAs expand A.T. Fields simultaneously to neutralize incoming blast!", maneuver: "sync_at_field" },
+          { id: "converge", title: "CONVERGE ON ANGEL CORE", orderText: "Units 00, 01 & 02 execute simultaneous crossfire on the Angel's S2 Core!", maneuver: "converge_core" },
+          { id: "yashima", title: "OPERATION YASHIMA FORMATION", orderText: "Unit-00 shield forward, Unit-01 sniper charge, Unit-02 flank guard!", maneuver: "yashima_formation" },
+          { id: "regroup", title: "REGROUP AT CENTRAL DOGMA", orderText: "All units disengage and return immediately to Central Dogma Launch Bays!", maneuver: "regroup_dogma" }
+        ];
+        if (presets[cRes.selection]) {
+          broadcastCommonCommand(presets[cRes.selection], ws.campaignClockTicks || 0);
+        }
+      }).catch(() => {});
     }
   }).catch(() => {});
-  return { episode: curEp.ep, persona: persona.id, squadSize: onlinePlayers.length };
+  return { episode: curEp.ep, persona: persona.id, squadSize: onlinePlayers.length, npcUnits: squad.npcUnits };
 }
 

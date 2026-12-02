@@ -19,7 +19,7 @@ import {
   savePilotState
 } from "./systems/stateManager.js";
 import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber, buildNervHqAndTokyo2, streamEvangelionWorldSector } from "./systems/worldBuilder.js";
-import { tickPilotedEvaSecond, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, boardNearestEva, syncMountedEvaPilot, syncPilotHeldWeaponToEva, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration, trainWithDummySystem } from "./systems/evaSystem.js";
+import { tickPilotedEvaSecond, tickNpcCoPilotEvas, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, boardNearestEva, syncMountedEvaPilot, syncPilotHeldWeaponToEva, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration, trainWithDummySystem } from "./systems/evaSystem.js";
 import { spawnAngelEncounter, damageActiveAngel, getActiveEncounter, ensureActiveEncounterForNearbyAngels, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
@@ -32,7 +32,9 @@ import {
   useSdatPlayer,
   openShinjiStoryJournal,
   assignSquadPersonaOnJoin,
-  ensureSquadEvasReady
+  ensureSquadEvasReady,
+  syncSquadNpcFill,
+  advanceUnitCommandProgress
 } from "./systems/storySystem.js";
 import { interactWithNpc, tryTriggerMonologue } from "./systems/npcSystem.js";
 import {
@@ -372,6 +374,7 @@ export function initializeThirdImpactPack() {
   if (world.afterEvents.playerLeave) {
     world.afterEvents.playerLeave.subscribe(ev => {
       handlePilotDisconnect(ev.playerId, ev.playerName || "Pilot", tickCounter);
+      syncSquadNpcFill();
     });
   }
 
@@ -412,6 +415,10 @@ export function initializeThirdImpactPack() {
         reattachEvaLimb(player, itemId, null, tickCounter);
       } else if (DIRECT_WEAPONS.has(itemId)) {
         const res = handleDirectWeaponUse(player, itemId, tickCounter);
+        const ps = getPilotState(player);
+        if (ps.pilotingEvaId && res && res.hit) {
+          advanceUnitCommandProgress(ps.pilotingEvaId, 20, tickCounter);
+        }
         if (res && res.triggerInstrumentality) {
           beginInstrumentalitySequence(tickCounter, { autoPromptUI: true });
         }
@@ -590,12 +597,15 @@ export function initializeThirdImpactPack() {
     tickStructureBuildQueue();
     tickDestructionQueue();
 
-    // Fast 10-tick (0.5s) multiplayer EVA Entry Plug auto-sync — guarantees Players 1, 2 & 3
-    // IMMEDIATELY enter Entry Plug mode with invisibility & weapon authorization on ANY EVA!
+    // Fast 10-tick (0.5s) multiplayer EVA Entry Plug auto-sync + Autonomous AI NPC Co-Pilot EVAs!
     if (tickCounter % 10 === 0) {
-      for (const p of world.getAllPlayers()) {
+      const players10 = world.getAllPlayers();
+      for (const p of players10) {
         syncMountedEvaPilot(p);
         syncPilotHeldWeaponToEva(p, tickCounter);
+      }
+      if (players10.length > 0 && players10[0].dimension) {
+        tickNpcCoPilotEvas(players10[0].dimension, tickCounter);
       }
     }
 
