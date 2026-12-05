@@ -148,19 +148,32 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
         m.cube("torso", (-1.5 * s, vy * s, 4.2 * s), (3.0 * s, 2.5 * s, 2.4 * s),
                "#F0F2F6" if head_style == "eva00" else (accent if i == 0 else primary), "armor", trim=trim)
 
-    # --- 3. BOLD SCULPTED ANIME SHOULDER PYLONS (TAPERED WING-LIKE MONOLITHS!) ---
-    for side, sx, rotz in [("l", 1, -11), ("r", -1, 11)]:
+    # --- 3. DISTINCT EVA SHOULDER SILHOUETTES (shared voxel finish, not palette-swapped clones) ---
+    # The reference Evas share a build language, but each has its own armor proportions:
+    # Unit-01 is broad and swept, Unit-00 is compact/prototype-like, Unit-02 has outward production fins.
+    pylon_design = {
+        "eva01": {"width": 5.2, "height": 16.8, "depth": 9.2, "base_y": 42.8, "cant": -14},
+        "eva00": {"width": 4.0, "height": 13.8, "depth": 8.2, "base_y": 44.0, "cant": -5},
+        "eva02": {"width": 4.8, "height": 15.2, "depth": 9.0, "base_y": 43.4, "cant": -20},
+        "mp":    {"width": 4.2, "height": 15.6, "depth": 9.2, "base_y": 43.2, "cant": -11},
+    }[head_style]
+    pw, ph, pd, py, cant = (pylon_design[k] for k in ("width", "height", "depth", "base_y", "cant"))
+    for side, sx in (("l", 1), ("r", -1)):
         pname = f"shoulder_pylon_{side}"
-        m.bone(pname, "torso", pivot=(sx * 9.8 * s, 47.5 * s, 0), rotation=(6, sx * -6, rotz))
-        ox = (8.0 * s) if sx > 0 else (-12.2 * s)
-        # Main broad tapered pylon monolith with crisp unit numeral & dark inner intake vent
-        m.cube(pname, (ox, 43.2 * s, -4.8 * s), (4.2 * s, 15.6 * s, 9.2 * s), primary, "armor", accent=accent, trim=trim, side_emblem=numeral, eye_color=eye)
-        # Sculpted forward armored pylon fin blade (creates dramatic anime V-profile!)
-        m.cube(pname, (ox + 0.5 * s, 44.5 * s, -6.2 * s), (3.2 * s, 16.5 * s, 2.2 * s), secondary, "armor_vent", accent=accent, trim=trim)
-        # Upper pylon racing band & tapered housing
-        m.cube(pname, (ox + 0.3 * s, 58.4 * s, -4.2 * s), (3.6 * s, 6.2 * s, 7.8 * s), primary, "armor_stripe", accent=accent, trim=trim)
-        # Beveled dark knife-bay top cap
-        m.cube(pname, (ox + 0.6 * s, 64.2 * s, -3.4 * s), (3.0 * s, 2.6 * s, 6.2 * s), secondary, "armor_vent", accent=accent, trim=trim)
+        m.bone(pname, "torso", pivot=(sx * 9.8 * s, 47.5 * s, 0), rotation=(6, sx * -6, sx * cant))
+        ox = (8.0 if sx > 0 else -8.0 - pw) * s
+        # Broad outer shell, inner blade, and cap are separate articulated-looking armor planes.
+        m.cube(pname, (ox, py * s, -pd * 0.52 * s), (pw * s, ph * s, pd * s), primary, "armor", accent=accent, trim=trim, side_emblem=numeral, eye_color=eye)
+        inner_w = min(3.4, pw - 1.0)
+        inner_x = ox + (pw - inner_w) * 0.5 * s
+        m.cube(pname, (inner_x, (py + 1.2) * s, -(pd * 0.52 + 1.1) * s),
+               (inner_w * s, (ph - 2.0) * s, 2.0 * s), secondary, "armor_vent", accent=accent, trim=trim)
+        cap_y = py + ph - 2.6
+        m.cube(pname, (ox + (pw - inner_w) * 0.5 * s, cap_y * s, -pd * 0.48 * s),
+               (inner_w * s, 2.4 * s, pd * 0.9 * s), primary, "armor_stripe", accent=accent, trim=trim)
+        # Dark recessed service-cap distinguishes EVA restraint armor from a plain rectangular shoulder block.
+        m.cube(pname, (ox + (pw - 2.2) * 0.5 * s, (py + ph - 0.8) * s, -pd * 0.38 * s),
+               (2.2 * s, 1.8 * s, pd * 0.72 * s), secondary, "armor_vent", accent=accent, trim=trim)
 
     # --- 4. STUDIO ANIME EVANGELION HEADS (SLEEK, PREDATORY, ZERO PRISON BARS!) ---
     m.bone("head_cockpit", "torso", pivot=(0, 50.0 * s, -2.4 * s), rotation=(-5, 0, 0))
@@ -199,6 +212,11 @@ def build_eva_unit(unit_id: str, primary: str, secondary: str, accent: str,
         # EVA-02: Sleek crimson aerodynamic helmet with 4 fiercely glowing emerald eyes & white cheek intake vents!
         m.cube("head_cockpit", (-3.3 * s, 52.6 * s, -8.2 * s), (6.6 * s, 5.8 * s, 11.2 * s), primary, "armor", accent=accent, trim=trim, front_emblem="eva02_face", eye_color=eye)
         m.cube("head_cockpit", (-1.8 * s, 58.2 * s, -7.2 * s), (3.6 * s, 2.4 * s, 10.2 * s), secondary, "armor", accent=accent, trim=trim)
+        # Production Type-02 twin swept antennae; silhouette cue separate from Unit-01's single horn.
+        m.cube("head_cockpit", (1.5 * s, 57.8 * s, -4.4 * s), (1.4 * s, 4.6 * s, 2.0 * s), "#F4F5F8", "armor_stripe", accent="#F5681C", trim=trim,
+               rotation=(-26, 0, 16), pivot=(2.2 * s, 58.2 * s, -3.8 * s))
+        m.cube("head_cockpit", (-2.9 * s, 57.8 * s, -4.4 * s), (1.4 * s, 4.6 * s, 2.0 * s), "#F4F5F8", "armor_stripe", accent="#F5681C", trim=trim,
+               rotation=(-26, 0, -16), pivot=(-2.2 * s, 58.2 * s, -3.8 * s))
         m.cube("head_cockpit", (3.1 * s, 53.0 * s, -5.4 * s), (1.3 * s, 3.8 * s, 8.4 * s), "#F4F5F8", "armor_vent", trim=trim)
         m.cube("head_cockpit", (-4.4 * s, 53.0 * s, -5.4 * s), (1.3 * s, 3.8 * s, 8.4 * s), "#F4F5F8", "armor_vent", trim=trim)
         m.bone("jaw", "head_cockpit", pivot=(0, 52.4 * s, -2.0 * s))
@@ -472,7 +490,7 @@ def build_angel_shamshel():
 
     # Iconic Flared Cephalopod Mantle Head-Hood with sweeping twin horns & twin eerie luminous eyes
     m.bone("head", "body", pivot=(0, 48.2 * s, -1.5 * s))
-    m.cube("head", (-5.6 * s, 48.0 * s, -8.8 * s), (11.2 * s, 7.6 * s, 15.6 * s), "#782850", "flesh_blood", accent="#F0B0D2", front_emblem="eva02_face", eye_color="#FFEB3B")
+    m.cube("head", (-5.6 * s, 48.0 * s, -8.8 * s), (11.2 * s, 7.6 * s, 15.6 * s), "#782850", "flesh_blood", accent="#F0B0D2", front_emblem="shamshel_eyes", eye_color="#FFB2DE")
     m.cube("head", (-3.8 * s, 54.6 * s, -6.0 * s), (7.6 * s, 4.4 * s, 11.4 * s), "#8A3460", "armor", accent="#F6C2DE", rotation=(-14, 0, 0), pivot=(0, 55 * s, -1 * s))
     for sx in (1, -1):
         hx = 5.0 * s if sx > 0 else -8.2 * s
@@ -636,88 +654,109 @@ def build_angel_gaghiel():
 
 
 def build_angel_israfel():
-    """Studio-Anime 7th Angel Israfel: Graceful slender Yin-Yang twin-harmony martial dancer with sculpted crescent
-    twin-horn mask, winged red/ivory pauldrons, dual harmonic chest cores & radiant plasma scythe-blades!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_israfel", 256, 256, 64, 72, 36, voxel_step=0.25, stepped_shading=True)
-    s = 1.4
+    """Studio-anime Israfel as two readable red/ivory twin forms joined by their paired cores."""
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_israfel", 256, 256, 76, 74, 37, voxel_step=0.25, stepped_shading=True)
+    s = 1.35
     m.bone("root", pivot=(0, 0, 0))
-    m.bone("body", "root", pivot=(0, 24 * s, 0))
-    # Slender athletic martial-dancer waist & sculpted split Yin-Yang torso
-    m.cube("body", (-3.8 * s, 21.8 * s, -3.0 * s), (7.6 * s, 8.2 * s, 6.0 * s), "#2B1836", "ribs", accent="#F2EFF8")
-    m.cube("body", (-7.6 * s, 29.5 * s, -4.4 * s), (15.2 * s, 11.8 * s, 8.8 * s), "#F2EEF8", "armor_stripe", accent="#A8183A", trim="#22122C")
-    # Twin Harmonic Chest Cores (Crimson + Azure Harmony)
-    m.cube("body", (-4.4 * s, 33.4 * s, -5.4 * s), (3.8 * s, 3.8 * s, 2.0 * s), "#FF1C44", "core", accent="#FFCC66")
-    m.cube("body", (0.6 * s, 33.4 * s, -5.4 * s), (3.8 * s, 3.8 * s, 2.0 * s), "#1EC0FF", "core", accent="#FFFFFF")
-    # Swept asymmetric crimson & ivory wing-pauldrons flaring outward cleanly!
-    m.cube("body", (7.4 * s, 37.5 * s, -4.0 * s), (6.6 * s, 5.2 * s, 8.2 * s), "#A8183A", "armor", accent="#F8F6FC",
-           rotation=(0, 0, 22), pivot=(8.0 * s, 39.2 * s, 0))
-    m.cube("body", (-14.0 * s, 37.5 * s, -4.0 * s), (6.6 * s, 5.2 * s, 8.2 * s), "#F2EEF8", "armor", accent="#A8183A",
-           rotation=(0, 0, -22), pivot=(-8.0 * s, 39.2 * s, 0))
-    # Sculpted Split Yin-Yang Mask Head + Swept Twin Crescent Horns
-    m.bone("head", "body", pivot=(0, 41.2 * s, 0))
-    m.cube("head", (-4.2 * s, 41.2 * s, -5.2 * s), (8.4 * s, 8.6 * s, 8.6 * s), "#F2EEF8", "bone", front_emblem="israfel_yinyang")
-    m.cube("head", (-1.8 * s, 49.2 * s, -3.2 * s), (3.6 * s, 4.6 * s, 6.2 * s), "#A8183A", "armor", rotation=(-20, 0, 0), pivot=(0, 49.5 * s, 0))
-    m.cube("head", (3.6 * s, 47.0 * s, -3.0 * s), (2.2 * s, 6.5 * s, 2.6 * s), "#A8183A", "armor", rotation=(-16, 0, 24), pivot=(4.2 * s, 47.5 * s, -2 * s))
-    m.cube("head", (-5.8 * s, 47.0 * s, -3.0 * s), (2.2 * s, 6.5 * s, 2.6 * s), "#F2EEF8", "bone", rotation=(-16, 0, -24), pivot=(-4.2 * s, 47.5 * s, -2 * s))
+    m.bone("body", "root", pivot=(0, 28 * s, 0))
+    # A narrow energy bridge makes the split-form silhouette intentional instead of one recolored EVA.
+    m.cube("body", (-1.6 * s, 31.5 * s, -3.6 * s), (3.2 * s, 5.4 * s, 5.0 * s), "#331B39", "core", accent="#E4D9F2")
 
-    # Sweeping Plasma Scythe-Blade Arms + Graceful A-Stance Dancer Legs
-    for side, sx, col in [("l", 1, "#A8183A"), ("r", -1, "#F2EEF8")]:
-        aname = f"arm_{side}"
-        m.bone(aname, "body", pivot=(sx * 9.8 * s, 38.2 * s, 0), rotation=(-10, 0, sx * 12))
-        ux = 8.4 * s if sx > 0 else -12.2 * s
-        m.cube(aname, (ux, 24.4 * s, -2.0 * s), (3.8 * s, 13.8 * s, 4.0 * s), col, "armor", accent="#2B1835")
-        m.cube(aname, (ux + (0.8 * s if sx > 0 else 1.2 * s), 8.2 * s, -4.0 * s), (1.8 * s, 17.2 * s, 6.2 * s), "#FF3C68", "plasma", accent="#FFFFFF",
-               rotation=(-8, 0, 0), pivot=(ux + 1.8 * s, 24.4 * s, -1.0 * s))
-        lname = f"leg_{side}"
-        m.bone(lname, "root", pivot=(sx * 4.0 * s, 22.0 * s, 0), rotation=(0, sx * 6, sx * 5))
-        lx = 1.8 * s if sx > 0 else -5.8 * s
-        m.cube(lname, (lx, 0, -2.4 * s), (4.0 * s, 22.0 * s, 4.8 * s), col, "armor_stripe", accent="#341C40")
-        m.cube(lname, (lx - 0.2 * s, 0, -4.6 * s), (4.4 * s, 2.4 * s, 7.2 * s), "#2B1836", "armor")
+    twins = (
+        ("alpha", -1, "#A8183A", "#F13B60", "#F2EEF8"),
+        ("beta", 1, "#F2EEF8", "#D9D2E4", "#A8183A"),
+    )
+    for form, sx, armor, accent, contrast in twins:
+        cx = sx * 6.5 * s
+        body_bone = f"twin_{form}"
+        head_bone = f"head_{form}"
+        m.bone(body_bone, "body", pivot=(cx, 29 * s, 0))
+        # Two separated tapered torsos with opposite color schemes and independent heart-cells.
+        m.cube(body_bone, (cx - 4.0 * s, 27 * s, -3.5 * s), (8.0 * s, 12.0 * s, 7.0 * s), armor, "armor_stripe", accent=accent, trim="#281629")
+        m.cube(body_bone, (cx - 2.9 * s, 35.0 * s, -4.2 * s), (5.8 * s, 3.4 * s, 1.4 * s), contrast, "armor", accent=accent)
+        m.cube(body_bone, (cx - 1.6 * s, 32.0 * s, -4.7 * s), (3.2 * s, 3.2 * s, 1.2 * s), accent, "core", accent="#FFF0C8")
+        # Split-mask head, swept crown, and one asymmetrical crest on each twin.
+        m.bone(head_bone, body_bone, pivot=(cx, 40 * s, -0.5 * s))
+        m.cube(head_bone, (cx - 3.0 * s, 39 * s, -5.0 * s), (6.0 * s, 8.2 * s, 8.0 * s), armor, "bone", front_emblem="israfel_yinyang", accent=accent)
+        m.cube(head_bone, (cx - 1.0 * s, 46.4 * s, -4.0 * s), (2.0 * s, 4.6 * s, 4.8 * s), accent, "armor_stripe", rotation=(-20, 0, 0), pivot=(cx, 47 * s, -2.0 * s))
+        m.cube(head_bone, (cx + sx * 2.2 * s, 44.6 * s, -3.6 * s), (1.8 * s, 5.2 * s, 2.2 * s), accent, "bone", rotation=(-16, 0, sx * 22), pivot=(cx + sx * 2.8 * s, 45 * s, -2.0 * s))
+
+        # Each form has two articulated arms; outer blade fins are short, bright and easy to read at distance.
+        for arm_side in (-1, 1):
+            arm_name = f"arm_{form}_{'l' if arm_side < 0 else 'r'}"
+            fore_name = f"forearm_{form}_{'l' if arm_side < 0 else 'r'}"
+            ax = cx + arm_side * 4.0 * s
+            m.bone(arm_name, body_bone, pivot=(ax, 37 * s, 0), rotation=(-8, 0, arm_side * 8))
+            m.cube(arm_name, (ax - 1.25 * s, 27 * s, -2.4 * s), (2.5 * s, 11.0 * s, 4.4 * s), armor, "armor", accent=accent)
+            m.bone(fore_name, arm_name, pivot=(ax, 27 * s, 0))
+            m.cube(fore_name, (ax - 1.0 * s, 14.0 * s, -2.8 * s), (2.0 * s, 13.5 * s, 4.8 * s), contrast, "armor_stripe", accent=accent)
+            m.cube(fore_name, (ax - 0.45 * s, 7.0 * s, -4.2 * s), (0.9 * s, 9.0 * s, 1.0 * s), "#FF3C68", "plasma", accent="#FFFFFF",
+                   rotation=(-8, 0, arm_side * 5), pivot=(ax, 14 * s, -2.0 * s))
+
+        # Long dancer legs stay separate so the split form can sway without intersecting at the hips.
+        leg_name = f"leg_{form}"
+        lx = cx - 1.8 * s
+        m.bone(leg_name, body_bone, pivot=(cx, 27 * s, 0), rotation=(0, 0, sx * 3))
+        m.cube(leg_name, (lx, 2.0 * s, -2.3 * s), (3.6 * s, 24.0 * s, 4.6 * s), armor, "armor_stripe", accent=accent)
+        m.cube(leg_name, (lx - 0.2 * s, 0, -4.4 * s), (4.0 * s, 2.6 * s, 7.0 * s), contrast, "armor", accent=accent)
 
     return m.to_geo_json(), m.img
 
 
 def build_angel_sandalphon():
-    """Studio-Anime 8th Angel Sandalphon: Volcanic armored prehistoric magma-leviathan with obsidian carapace plates,
-    incandescent molten dorsal fins, snapping molten-fanged maw & sweeping lava-vent tail!"""
-    m = VoxelModelBuilder("geometry.ngtimpact.angel_sandalphon", 256, 256, 72, 40, 20, voxel_step=0.25, stepped_shading=True)
+    """Sandalphon as a long, low larval magma-leviathan with plated belly, gills and a hinged ember jaw."""
+    m = VoxelModelBuilder("geometry.ngtimpact.angel_sandalphon", 256, 256, 80, 44, 22, voxel_step=0.25, stepped_shading=True)
     s = 1.25
     m.bone("root", pivot=(0, 14 * s, 0))
     m.bone("body", "root", pivot=(0, 14 * s, 0))
+    # Low hydrodynamic body, dark dorsal shell, and bright segmented magma belly.
     m.cube("body", (-7.6 * s, 8.2 * s, -12 * s), (15.2 * s, 11.4 * s, 24 * s), "#361810", "magma", accent="#FF7E14", trim="#160906")
     m.cube("body", (-5.6 * s, 18.6 * s, -10.5 * s), (11.2 * s, 3.2 * s, 21 * s), "#4C2014", "magma", accent="#FFAA22")
-    # Glowing jagged obsidian-magma dorsal crest fins
-    for dz, dh in [(-8.5, 6.8), (-2.0, 9.2), (4.5, 8.0), (10.0, 5.8)]:
+    m.cube("body", (-4.8 * s, 6.2 * s, -9.5 * s), (9.6 * s, 3.0 * s, 19.0 * s), "#A63A10", "magma", accent="#FFC340")
+    for dz in (-6.0, 0.0, 6.0):
+        m.cube("body", (-4.2 * s, 6.8 * s, dz * s), (8.4 * s, 1.2 * s, 1.8 * s), "#FF9B1A", "plasma", accent="#FFF0A0")
+    # A stepped dorsal row breaks the back into the recognizable larval, volcanic profile.
+    for dz, dh in [(-9.0, 5.4), (-4.5, 7.2), (0.0, 8.4), (4.5, 7.2), (9.0, 5.4)]:
         m.cube("body", (-1.5 * s, 20.5 * s, dz * s), (3.0 * s, dh * s, 4.4 * s), "#5E2212", "magma", accent="#FFCC33",
                rotation=(-32, 0, 0), pivot=(0, 21 * s, dz * s))
-    # Swept volcanic armored flippers
-    for side, sx in [("l", 1), ("r", -1)]:
+    # Short paired pectoral fins: broad bases with smaller hot-edge tips, hinged for a swim cycle.
+    for side, sx in (("l", 1), ("r", -1)):
         fname = f"fin_{side}"
         m.bone(fname, "body", pivot=(sx * 7.6 * s, 12 * s, -3 * s))
         ox = 7.6 * s if sx > 0 else -21.6 * s
         m.cube(fname, (ox, 10.4 * s, -8.5 * s), (14.0 * s, 2.4 * s, 11.0 * s), "#4E1E12", "magma", accent="#FF9922",
                rotation=(0, sx * -20, sx * -12), pivot=(sx * 7.6 * s, 12 * s, -3 * s))
-    # Tapered armored volcanic head + glowing molten core eyes + snapping jaw
+        tip_x = ox + (10.0 if sx > 0 else 0.5) * s
+        m.cube(fname, (tip_x, 10.0 * s, -6.0 * s), (3.5 * s, 1.2 * s, 6.0 * s), "#E45714", "magma", accent="#FFD14A",
+               rotation=(0, sx * -28, sx * -18), pivot=(sx * 7.6 * s, 12 * s, -3 * s))
+    # Tapered, non-humanoid larval skull with ember slit-eyes and a separate hinged jaw.
     m.bone("head", "body", pivot=(0, 14.5 * s, -12 * s))
-    m.cube("head", (-6.2 * s, 13.4 * s, -24.5 * s), (12.4 * s, 6.8 * s, 13.2 * s), "#481E12", "magma", accent="#FFBB22", front_emblem="eva02_face", eye_color="#FFEE44")
-    m.cube("head", (-4.4 * s, 14.6 * s, -28.0 * s), (8.8 * s, 4.6 * s, 4.5 * s), "#562416", "magma", accent="#FF9922")
+    m.cube("head", (-6.2 * s, 13.4 * s, -24.5 * s), (12.4 * s, 6.8 * s, 13.2 * s), "#481E12", "magma", accent="#FFBB22", front_emblem="sandalphon_mask")
+    m.cube("head", (-4.4 * s, 17.4 * s, -26.0 * s), (8.8 * s, 3.0 * s, 9.0 * s), "#562416", "magma", accent="#FF9922",
+           rotation=(-14, 0, 0), pivot=(0, 18 * s, -22 * s))
+    for sx in (-1, 1):
+        m.cube("head", (sx * 4.3 * s, 12.8 * s, -25.5 * s), (2.0 * s, 3.4 * s, 7.0 * s), "#8E2C12", "magma", accent="#FF8B20",
+               rotation=(0, sx * -12, sx * 8), pivot=(sx * 4.4 * s, 14.0 * s, -22 * s))
     m.bone("jaw", "head", pivot=(0, 10.2 * s, -12 * s), rotation=(18, 0, 0))
     m.cube("jaw", (-5.2 * s, 7.8 * s, -24.5 * s), (10.4 * s, 3.8 * s, 13.0 * s), "#2E120C", "magma", accent="#FF6611", front_emblem="eva_teeth")
-    # 3-segment sweeping magma tail with wide glowing tail-fin
+    # Three linked tail vertebrae and a broad split caudal fluke.
     prev = "body"
     tz = 12 * s
-    for idx, (tw, th, tl) in enumerate([(10.5, 8.6, 10.5), (6.6, 6.6, 10.5), (2.6, 15.0, 12.0)], 1):
+    for idx, (tw, th, tl) in enumerate(((10.5, 8.6, 10.5), (6.6, 6.6, 10.5), (2.6, 15.0, 12.0)), 1):
         tname = f"tail_{idx}"
         m.bone(tname, prev, pivot=(0, 14 * s, tz))
         m.cube(tname, (-tw * 0.5 * s, 14 * s - th * 0.5 * s, tz), (tw * s, th * s, tl * s), "#3E1910", "magma", accent="#FF9428")
+        if idx == 3:
+            for sx in (-1, 1):
+                m.cube(tname, (sx * 1.2 * s, 16.0 * s, tz + tl * 0.68 * s), (4.0 * s, 2.0 * s, 7.5 * s), "#642212", "magma", accent="#FFB42C",
+                       rotation=(sx * 12, sx * -18, sx * 14), pivot=(0, 14 * s, tz))
         tz += tl * s
         prev = tname
     return m.to_geo_json(), m.img
 
 
 def build_angel_matarael():
-    """Studio-Anime 9th Angel Matarael: Sculpted faceted obsidian spider-dome carapace ringed with 9 stark staring
-    white anime eyes, glowing emerald-acid weeping core & 4 seamlessly jointed tapered arachnid stilt legs!"""
+    """Studio-anime Matarael: a low obsidian spider-dome, white eye-ring, acid tear and eight jointed stilt legs."""
     m = VoxelModelBuilder("geometry.ngtimpact.angel_matarael", 256, 256, 64, 72, 36, voxel_step=0.25, stepped_shading=True)
     s = 1.25
     m.bone("root", pivot=(0, 0, 0))
@@ -732,8 +771,9 @@ def build_angel_matarael():
     m.bone("acid_eye", "body", pivot=(0, 25.0 * s, 0))
     m.cube("acid_eye", (-4.6 * s, 22.0 * s, -4.6 * s), (9.2 * s, 4.0 * s, 9.2 * s), "#A2FF24", "core", accent="#FFFFFF")
 
-    # 4 Seamlessly Jointed Tapered Arachnid Stilt Legs (exact knee pivot math — zero floating gaps!)
-    leg_angles = [("fl", 45), ("fr", 135), ("br", 225), ("bl", 315)]
+    # Eight evenly spaced stilt legs, each with a shoulder socket, raised femur, knee and grounded tibia.
+    leg_angles = [("fl", 45), ("fr", 135), ("br", 225), ("bl", 315),
+                  ("f", 0), ("r", 90), ("b", 180), ("l", 270)]
     for lid, deg in leg_angles:
         rad = math.radians(deg)
         dx, dz = math.cos(rad), math.sin(rad)
@@ -1828,11 +1868,21 @@ def build_all_animations():
             "animation.ngtimpact.israfel.dance": {
                 "loop": True,
                 "bones": {
-                    "body": {"position": [0, "(1.0 - math.cos(query.anim_time * 130)) * 0.9", 0], "rotation": [0, "math.sin(query.anim_time * 110) * 16", 0]},
-                    "arm_l": {"rotation": ["-35 + math.sin(query.anim_time * 160) * 38", 0, 24]},
-                    "arm_r": {"rotation": ["-35 - math.sin(query.anim_time * 160) * 38", 0, -24]},
-                    "leg_l": {"rotation": ["math.sin(query.modified_distance_moved * 13) * 32", 0, 0]},
-                    "leg_r": {"rotation": ["-math.sin(query.modified_distance_moved * 13) * 32", 0, 0]}
+                    "body": {"position": [0, "(1.0 - math.cos(query.anim_time * 90)) * 0.45", 0], "rotation": [0, "math.sin(query.anim_time * 70) * 3", 0]},
+                    "twin_alpha": {"rotation": ["math.sin(query.anim_time * 70) * 2", 0, "math.sin(query.anim_time * 70) * 2"]},
+                    "twin_beta": {"rotation": ["-math.sin(query.anim_time * 70) * 2", 0, "-math.sin(query.anim_time * 70) * 2"]},
+                    "head_alpha": {"rotation": ["math.sin(query.anim_time * 70 - 18) * 4", "-4", 0]},
+                    "head_beta": {"rotation": ["-math.sin(query.anim_time * 70 - 18) * 4", "4", 0]},
+                    "arm_alpha_l": {"rotation": ["-18 + math.sin(query.anim_time * 70) * 22", 0, -10]},
+                    "arm_alpha_r": {"rotation": ["-18 - math.sin(query.anim_time * 70) * 22", 0, 10]},
+                    "arm_beta_l": {"rotation": ["-18 - math.sin(query.anim_time * 70) * 22", 0, -10]},
+                    "arm_beta_r": {"rotation": ["-18 + math.sin(query.anim_time * 70) * 22", 0, 10]},
+                    "forearm_alpha_l": {"rotation": ["-8 - math.max(0, math.sin(query.anim_time * 70)) * 14", 0, 0]},
+                    "forearm_alpha_r": {"rotation": ["-8 - math.max(0, -math.sin(query.anim_time * 70)) * 14", 0, 0]},
+                    "forearm_beta_l": {"rotation": ["-8 - math.max(0, -math.sin(query.anim_time * 70)) * 14", 0, 0]},
+                    "forearm_beta_r": {"rotation": ["-8 - math.max(0, math.sin(query.anim_time * 70)) * 14", 0, 0]},
+                    "leg_alpha": {"rotation": ["math.sin(query.modified_distance_moved * 9) * 12", 0, "math.sin(query.anim_time * 70) * 3"]},
+                    "leg_beta": {"rotation": ["-math.sin(query.modified_distance_moved * 9) * 12", 0, "-math.sin(query.anim_time * 70) * 3"]}
                 }
             },
             "animation.ngtimpact.sandalphon.swim": {
@@ -1850,12 +1900,24 @@ def build_all_animations():
             "animation.ngtimpact.matarael.crawl": {
                 "loop": True,
                 "bones": {
-                    "body": {"position": [0, "math.sin(query.anim_time * 110) * 1.1", 0]},
-                    "acid_eye": {"scale": ["1.0 + math.sin(query.anim_time * 180) * 0.10", 1.0, "1.0 + math.sin(query.anim_time * 180) * 0.10"]},
-                    "leg_fl": {"rotation": [0, "math.sin(query.modified_distance_moved * 14) * 20", "math.max(0, math.cos(query.modified_distance_moved * 14)) * 12"]},
-                    "leg_br": {"rotation": [0, "math.sin(query.modified_distance_moved * 14) * 20", "math.max(0, math.cos(query.modified_distance_moved * 14)) * 12"]},
-                    "leg_fr": {"rotation": [0, "-math.sin(query.modified_distance_moved * 14) * 20", "math.max(0, -math.cos(query.modified_distance_moved * 14)) * 12"]},
-                    "leg_bl": {"rotation": [0, "-math.sin(query.modified_distance_moved * 14) * 20", "math.max(0, -math.cos(query.modified_distance_moved * 14)) * 12"]}
+                    "body": {"position": [0, "math.sin(query.anim_time * 85) * 0.6", 0], "rotation": ["math.sin(query.anim_time * 70) * 1.5", 0, 0]},
+                    "acid_eye": {"scale": ["1.0 + math.sin(query.anim_time * 110) * 0.07", 1.0, "1.0 + math.sin(query.anim_time * 110) * 0.07"]},
+                    "leg_fl": {"rotation": [0, "math.sin(query.modified_distance_moved * 12) * 16", "math.max(0, math.cos(query.modified_distance_moved * 12)) * 10"]},
+                    "leg_br": {"rotation": [0, "math.sin(query.modified_distance_moved * 12) * 16", "math.max(0, math.cos(query.modified_distance_moved * 12)) * 10"]},
+                    "leg_fr": {"rotation": [0, "-math.sin(query.modified_distance_moved * 12) * 16", "math.max(0, -math.cos(query.modified_distance_moved * 12)) * 10"]},
+                    "leg_bl": {"rotation": [0, "-math.sin(query.modified_distance_moved * 12) * 16", "math.max(0, -math.cos(query.modified_distance_moved * 12)) * 10"]},
+                    "leg_f": {"rotation": [0, "math.sin(query.modified_distance_moved * 12 + 1.57) * 14", "math.max(0, math.sin(query.modified_distance_moved * 12)) * 9"]},
+                    "leg_b": {"rotation": [0, "-math.sin(query.modified_distance_moved * 12 + 1.57) * 14", "math.max(0, -math.sin(query.modified_distance_moved * 12)) * 9"]},
+                    "leg_r": {"rotation": [0, "-math.sin(query.modified_distance_moved * 12 + 1.57) * 14", "math.max(0, math.sin(query.modified_distance_moved * 12)) * 9"]},
+                    "leg_l": {"rotation": [0, "math.sin(query.modified_distance_moved * 12 + 1.57) * 14", "math.max(0, -math.sin(query.modified_distance_moved * 12)) * 9"]},
+                    "tibia_fl": {"rotation": [0, 0, "-math.max(0, math.cos(query.modified_distance_moved * 12)) * 13"]},
+                    "tibia_br": {"rotation": [0, 0, "-math.max(0, math.cos(query.modified_distance_moved * 12)) * 13"]},
+                    "tibia_fr": {"rotation": [0, 0, "-math.max(0, -math.cos(query.modified_distance_moved * 12)) * 13"]},
+                    "tibia_bl": {"rotation": [0, 0, "-math.max(0, -math.cos(query.modified_distance_moved * 12)) * 13"]},
+                    "tibia_f": {"rotation": [0, 0, "-math.max(0, math.sin(query.modified_distance_moved * 12)) * 12"]},
+                    "tibia_b": {"rotation": [0, 0, "-math.max(0, -math.sin(query.modified_distance_moved * 12)) * 12"]},
+                    "tibia_r": {"rotation": [0, 0, "-math.max(0, math.sin(query.modified_distance_moved * 12)) * 12"]},
+                    "tibia_l": {"rotation": [0, 0, "-math.max(0, -math.sin(query.modified_distance_moved * 12)) * 12"]}
                 }
             },
             "animation.ngtimpact.sahaquiel.glide": {

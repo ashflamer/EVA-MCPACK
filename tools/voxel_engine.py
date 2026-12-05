@@ -297,6 +297,30 @@ def draw_face_emblem(img: Image.Image, x0: int, y0: int, w: int, h: int, emblem:
             draw.point((x0 + w - 3, ey), fill=(230, 255, 236, 255))
         draw.line([(cx, ey1 - 1), (cx, ey2 + 1)], fill=(238, 120, 28, 255))
         draw.line([(x0 + 1, max(y0, ey1 - 2)), (x0 + w - 2, max(y0, ey1 - 2))], fill=(246, 246, 250, 255))
+    elif emblem == "shamshel_eyes":
+        # Shamshel's sloped mantle face: paired luminous eyes, no humanoid EVA visor.
+        draw.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(112, 35, 78, 255))
+        draw.line([(x0 + 1, y0 + 1), (x0 + w - 2, y0 + 1)], fill=(248, 166, 204, 255))
+        ey = y0 + max(1, int(h * 0.40))
+        eye_r = max(1, min(w, h) // 7)
+        for ex in (x0 + max(2, w // 3), x0 + w - 1 - max(2, w // 3)):
+            draw.ellipse([ex - eye_r - 1, ey - eye_r, ex + eye_r + 1, ey + eye_r], fill=(44, 8, 28, 255), outline=(248, 118, 182, 255))
+            draw.point((ex, ey), fill=(255, 226, 244, 255))
+        seam_y = min(y0 + h - 2, ey + max(2, h // 4))
+        draw.line([(x0 + 2, seam_y), (cx, min(y0 + h - 1, seam_y + 1)), (x0 + w - 3, seam_y)], fill=(70, 14, 42, 255))
+    elif emblem == "sandalphon_mask":
+        # Sandalphon's larval volcanic face: molten slit-eyes and a dark gaping jaw, not an EVA helmet.
+        draw.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(54, 22, 14, 255))
+        draw.line([(x0 + 1, y0 + 1), (cx, y0), (x0 + w - 2, y0 + 1)], fill=(206, 74, 18, 255))
+        ey = y0 + max(1, int(h * 0.34))
+        eye_w = max(1, w // 5)
+        for ex in (x0 + max(1, w // 4), x0 + w - 1 - max(1, w // 4)):
+            draw.rectangle([ex - eye_w // 2, ey, ex + eye_w // 2, min(y0 + h - 2, ey + 1)], fill=(255, 188, 34, 255))
+            draw.point((ex, ey), fill=(255, 248, 170, 255))
+        mouth_y = min(y0 + h - 2, y0 + int(h * 0.70))
+        draw.rectangle([x0 + 2, mouth_y, x0 + w - 3, min(y0 + h - 1, mouth_y + max(1, h // 5))], fill=(18, 6, 5, 255))
+        for tx in range(x0 + 3, x0 + w - 3, 2):
+            draw.point((tx, mouth_y), fill=(255, 112, 16, 255))
     elif emblem == "mp_grin":
         # End of Evangelion horror: smooth EYELESS porcelain skull split by a huge crimson grin + jagged teeth!
         my = y0 + max(1, int(h * 0.45))
