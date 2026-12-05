@@ -2828,4 +2828,42 @@ test("55. v2.7.0 Fine-Voxel Mobile Budget, Smooth Animation Cadence & 4 GB Targe
   console.log(`    Mobile profile audit: max ${maxCubes} cubes / ${maxTriangles} estimated triangles / ${Math.round(maxAtlasBytes / 1024)} KiB RGBA atlas; max sine ${Math.max(...frequencies).toFixed(3)} rad/s.`);
 });
 
+test("56. Reference-guided EVA silhouettes, Israfel twin forms, Matarael eight-leg rig & animation bone bindings", () => {
+  const modelDir = path.resolve("bedrock/resource_pack/models/entity");
+  const readGeo = id => JSON.parse(fs.readFileSync(path.join(modelDir, `${id}.geo.json`), "utf-8"))["minecraft:geometry"][0];
+  const evaGeos = ["eva_unit_00", "eva_unit_01", "eva_unit_02"].map(readGeo);
+  assert.equal(new Set(evaGeos.map(geo => JSON.stringify(geo))).size, 3,
+    "The three EVA reference rigs must have distinct geometry, not color-only palette swaps.");
+  const evaPylonTop = geo => Math.max(...geo.bones
+    .filter(bone => bone.name.startsWith("shoulder_pylon_"))
+    .flatMap(bone => (bone.cubes || []).map(cube => cube.origin[1] + cube.size[1])));
+  assert.ok(evaPylonTop(evaGeos[1]) > evaPylonTop(evaGeos[0]),
+    "Unit-01 should keep the taller swept shoulder silhouette; Unit-00 stays compact.");
+
+  const israfel = readGeo("angel_israfel");
+  const israfelBones = new Set(israfel.bones.map(bone => bone.name));
+  for (const bone of ["twin_alpha", "twin_beta", "head_alpha", "head_beta", "leg_alpha", "leg_beta"]) {
+    assert.ok(israfelBones.has(bone), `Israfel is missing split-form bone '${bone}'.`);
+  }
+  const matarael = readGeo("angel_matarael");
+  const mataraelBones = new Set(matarael.bones.map(bone => bone.name));
+  const legNames = ["fl", "fr", "br", "bl", "f", "r", "b", "l"];
+  for (const id of legNames) {
+    assert.ok(mataraelBones.has(`leg_${id}`) && mataraelBones.has(`tibia_${id}`),
+      `Matarael's eight-leg rig is missing the ${id} joint pair.`);
+  }
+
+  const animations = JSON.parse(fs.readFileSync(
+    path.resolve("bedrock/resource_pack/animations/ngtimpact.animation.json"), "utf-8")).animations;
+  for (const [modelId, animationId] of [
+    ["angel_israfel", "animation.ngtimpact.israfel.dance"],
+    ["angel_matarael", "animation.ngtimpact.matarael.crawl"],
+  ]) {
+    const modelBones = new Set(readGeo(modelId).bones.map(bone => bone.name));
+    for (const boneName of Object.keys(animations[animationId].bones)) {
+      assert.ok(modelBones.has(boneName), `${animationId} targets missing ${modelId} bone '${boneName}'.`);
+    }
+  }
+});
+
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, MOBILE-4GB PROFILE & ATERNOS TESTS PASSED WITH 0 ERRORS!`);
