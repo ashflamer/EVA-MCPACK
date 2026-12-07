@@ -14,6 +14,7 @@ import { SPEC } from "../data/specData.js";
 import { getWorldState, saveWorldState, getPilotState, savePilotState } from "./stateManager.js";
 import { playLclHeartbeat, playSoundSafe, playBgmForAll, broadcastRadioTransmission } from "./audioSystem.js";
 import { triggerCutscene } from "./cutsceneSystem.js";
+import { completeCampaignMission, getCampaignSpawnLocation } from "./storySystem.js";
 
 /**
  * Generates the personalized opening monologue of the Voice of Instrumentality
@@ -296,13 +297,14 @@ function enterRedLclRealmForPilot(player, evaLabel) {
  * GRAND FINALE STAGE 1: EVA-00 & EVA-02 launch first; ONLY 1 SEELE S2 MP-EVA arrives.
  * EVA-01 is held in Central Dogma on a 5-minute (300s / 6000 tick) emergency launch timer!
  */
-export function startSeeleMpEvaFinale(dimension, currentTick = 0) {
+export function startSeeleMpEvaFinale(dimension, currentTick = 0, spawnLocation = null) {
   const ws = getWorldState();
-  ws.act = 4;
+  const campaignTick = Math.max(Number(ws.campaignClockTicks || 0), Number(currentTick || 0));
+  ws.act = Math.max(ws.act, 3);
   ws.mpEvaFinalePhase = 1;
   ws.mpEvaFinale = {
     stage: 1,
-    startedTick: currentTick,
+    startedTick: campaignTick,
     eva01DelayTicks: 6000, // 5 minutes
     eva01DelayRemainingSec: 300,
     eva01Launched: false,
@@ -314,10 +316,10 @@ export function startSeeleMpEvaFinale(dimension, currentTick = 0) {
   };
   saveWorldState(ws);
 
-  const origin = ws.hqOrigin || { x: 2400, y: 70, z: 2400 };
+  const origin = spawnLocation || getCampaignSpawnLocation("mp_eva_s2_assault", dimension, ws.hqOrigin || { x: 2400, y: 70, z: 2400 });
   try {
     if (dimension && typeof dimension.spawnEntity === "function") {
-      const mp1 = dimension.spawnEntity("ngtimpact:angel_mp_eva_s2_assault", { x: origin.x + 24, y: origin.y + 18, z: origin.z - 24 });
+      const mp1 = dimension.spawnEntity("ngtimpact:angel_mp_eva_s2_assault", { x: origin.x, y: origin.y, z: origin.z });
       if (mp1) mp1.nameTag = "§cSEELE S2 MP-EVA #1 §7[Vanguard]";
     }
   } catch {}
@@ -329,7 +331,7 @@ export function startSeeleMpEvaFinale(dimension, currentTick = 0) {
     "§4[FINALE STAGE 1] §fEVA-00 & EVA-02 — LAUNCH IMMEDIATELY! §c1 SEELE S2-Engine MP-EVA§f descending over Tokyo-2! §dEVA-01§f launch cage is locked for §e5:00§f — hold the line!",
     "§4"
   );
-  return { ok: true, stage: 1, mpEvasSpawned: 1, eva01DelayTicks: 6000 };
+  return { ok: true, stage: 1, mpEvasSpawned: 1, eva01DelayTicks: 6000, location: origin };
 }
 
 /**
@@ -401,6 +403,12 @@ export function launchEva01AndSkyAscension(dimension, currentTick = 0) {
   ws.mpEvaFinale.mpEvasSpawned = 3;
   ws.mpEvaFinale.eva01LiftProgress = 150;
   ws.mpEvaFinalePhase = 2;
+  const authoredOrder = SPEC.campaign?.angel_order || [];
+  const allAuthoredAngelsDefeated = authoredOrder.length > 0
+    && authoredOrder.every(id => (ws.angelsDefeated || []).includes(id));
+  if (ws.campaignSchedule?.nextAngelId === "mp_eva_s2_assault" && allAuthoredAngelsDefeated) {
+    completeCampaignMission("mp_eva_s2_assault", currentTick);
+  }
   saveWorldState(ws);
 
   const origin = ws.hqOrigin || { x: 2400, y: 70, z: 2400 };
@@ -631,6 +639,7 @@ export function presentFinalTitleCardAndFinishCampaign(preferredCardKey = null, 
   ws.campaignCompleted = true;
   ws.finalTitleCardKey = card.key;
   ws.mpEvaFinale.stage = 6;
+  completeCampaignMission("instrumentality", currentTick);
   saveWorldState(ws);
 
   playBgmForAll("bgm_11_credits", 0.8);

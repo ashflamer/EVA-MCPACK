@@ -14,11 +14,193 @@ import {
   savePilotState,
   assignLilithPilot,
   isLilithSoftlockFallbackAvailable,
+  discoverLocation,
   TICKS_PER_CAMPAIGN_DAY
 } from "./stateManager.js";
 import { broadcastRadioTransmission, playSoundSafe, playBgmForAll } from "./audioSystem.js";
 import { triggerCutscene } from "./cutsceneSystem.js";
-import { buildAntarcticaPrologueSite, buildNervHqAndTokyo2 } from "./worldBuilder.js";
+import {
+  buildAntarcticaPrologueSite,
+  buildNervHqAndTokyo2,
+  buildGaghielCarrier,
+  spawnStoryCharacter
+} from "./worldBuilder.js";
+
+const STORY_MISSIONS = Array.isArray(SPEC.campaign?.missions) ? SPEC.campaign.missions : [];
+const STORY_MISSION_BY_ID = new Map(STORY_MISSIONS.map(mission => [mission.id, mission]));
+const STORY_MISSION_BY_ANGEL_ID = new Map(
+  STORY_MISSIONS.filter(mission => mission.angel_id).map(mission => [mission.angel_id, mission])
+);
+const CAMPAIGN_ANGEL_ORDER = Array.isArray(SPEC.campaign?.angel_order) ? SPEC.campaign.angel_order : [];
+const CAMPAIGN_ANGEL_COUNT = CAMPAIGN_ANGEL_ORDER.length;
+
+function ensureStoryCampaignState(ws) {
+  if (!ws.storyCampaign || typeof ws.storyCampaign !== "object") {
+    ws.storyCampaign = { currentMissionId: null, unlockedMissionIds: [], completedMissionIds: [], lastUpdatedTick: 0 };
+  }
+  if (!Array.isArray(ws.storyCampaign.unlockedMissionIds)) ws.storyCampaign.unlockedMissionIds = [];
+  if (!Array.isArray(ws.storyCampaign.completedMissionIds)) ws.storyCampaign.completedMissionIds = [];
+  return ws.storyCampaign;
+}
+
+function campaignNowTick(ws, suppliedTick = 0) {
+  return Math.max(0, Number(ws?.campaignClockTicks || 0), Number(suppliedTick || 0));
+}
+
+function getCompletedCampaignAngelIds(ws) {
+  const defeated = new Set(ws.angelsDefeated || []);
+  const ledger = new Set(ensureStoryCampaignState(ws).completedMissionIds);
+  return new Set(CAMPAIGN_ANGEL_ORDER.filter(id =>
+    defeated.has(id) || ledger.has(STORY_MISSION_BY_ANGEL_ID.get(id)?.id)
+  ));
+}
+
+function getExpectedCampaignAngelId(ws) {
+  const completed = getCompletedCampaignAngelIds(ws);
+  return CAMPAIGN_ANGEL_ORDER.find(id => !completed.has(id)) || null;
+}
+
+function isCampaignMissionComplete(mission, ws) {
+  const ledger = ensureStoryCampaignState(ws).completedMissionIds;
+  switch (mission?.completion) {
+    case "second_impact_transition": return ws.act > 0 || ledger.includes(mission.id);
+    case "nerv_hq_powered": return Boolean(ws.nervHqPowered && ws.magiTerminalOnline) || ledger.includes(mission.id);
+    case "eva_unit_00_assembled": return Boolean(ws.evaAssembled?.eva_unit_00) || ledger.includes(mission.id);
+    case "angel_defeated": return (ws.angelsDefeated || []).includes(mission.angel_id) || ledger.includes(mission.id);
+    case "kaworu_bond_milestone": return (ws.completedQuests || []).includes("q22_kaworu_dialogue") || ledger.includes(mission.id);
+    case "finale_launch": return Number(ws.mpEvaFinalePhase || 0) > 0 || ledger.includes(mission.id);
+    case "finale_complete": return ledger.includes(mission.id) || Boolean(ws.campaignCompleted);
+    case "campaign_complete": return Boolean(ws.campaignCompleted) || ledger.includes(mission.id);
+    default: return ledger.includes(mission.id);
+  }
+}
+
+function resolveCurrentCampaignMissionId(ws) {
+  const finalePhase = Number(ws.mpEvaFinalePhase || 0);
+  const finalAssaultComplete = ensureStoryCampaignState(ws).completedMissionIds.includes("mp_eva_s2_assault");
+  if (ws.campaignCompleted || finalAssaultComplete || (ws.act >= 4 && finalePhase === 0)) return "instrumentality";
+  if (finalePhase > 0) return "mp_eva_s2_assault";
+  if (ws.act <= 0) return "antarctica_prologue";
+  if (!ws.nervHqPowered || !ws.magiTerminalOnline) return "tokyo2_reconstruction";
+  if (!ws.evaAssembled?.eva_unit_00) return "eva00_assembly";
+
+  const activeId = ws.activeAngelId || ws.activeEncounterSync?.id;
+  if (activeId) return STORY_MISSION_BY_ANGEL_ID.get(activeId)?.id || "mp_eva_s2_assault";
+
+  const scheduledId = ws.campaignSchedule?.nextAngelId || getExpectedCampaignAngelId(ws);
+  if (scheduledId === "mp_eva_s2_assault") {
+    return ws.campaignSchedule?.final20DayPrepActive || ws.campaignSchedule?.active
+      ? "final_preparations"
+      : "mp_eva_s2_assault";
+  }
+  if (scheduledId) return STORY_MISSION_BY_ANGEL_ID.get(scheduledId)?.id || "final_preparations";
+  return "sachiel";
+}
+
+function reconcileLegacyCampaignSchedule(ws) {
+  const schedule = ws.campaignSchedule;
+  if (!schedule || schedule.nextAngelId || !ws.evaAssembled?.eva_unit_00) return false;
+
+  const now = campaignNowTick(ws);
+  const expected = getExpectedCampaignAngelId(ws);
+  const completed = getCompletedCampaignAngelIds(ws);
+  if (expected) {
+    schedule.nextAngelId = expected;
+    schedule.stageIndex = Math.max(0, CAMPAIGN_ANGEL_ORDER.indexOf(expected));
+    if (completed.size === 0 && expected === (SPEC.campaign?.initial_angel_id || "sachiel")) {
+      const delayDays = Number(SPEC.campaign?.first_angel_delay_days || 10);
+      schedule.active = true;
+      schedule.ready = false;
+      schedule.nextAngelDueTick = now + delayDays * TICKS_PER_CAMPAIGN_DAY;
+      schedule.daysRemaining = delayDays;
+    } else {
+      schedule.active = false;
+      schedule.ready = true;
+      schedule.nextAngelDueTick = now;
+      schedule.daysRemaining = 0;
+    }
+    schedule.readyAnnounced = false;
+  } else {
+    const prepDays = Number(SPEC.campaign?.final_preparation_days || 20);
+    schedule.nextAngelId = "mp_eva_s2_assault";
+    schedule.active = true;
+    schedule.ready = false;
+    schedule.final20DayPrepActive = true;
+    schedule.final20DayDueTick = now + prepDays * TICKS_PER_CAMPAIGN_DAY;
+    schedule.nextAngelDueTick = schedule.final20DayDueTick;
+    schedule.daysRemaining = prepDays;
+  }
+  saveWorldState(ws);
+  return true;
+}
+
+/** Records a campaign ledger event once; side-quest completion remains in `completedQuests`. */
+export function completeCampaignMission(missionId, currentTick = 0) {
+  const ws = getWorldState();
+  const ledger = ensureStoryCampaignState(ws);
+  if (!STORY_MISSION_BY_ID.has(missionId) || ledger.completedMissionIds.includes(missionId)) return false;
+  ledger.completedMissionIds.push(missionId);
+  ledger.lastUpdatedTick = campaignNowTick(ws, currentTick);
+  saveWorldState(ws);
+  return true;
+}
+
+export function setCampaignMissionCurrent(missionId, currentTick = 0) {
+  const ws = getWorldState();
+  if (!STORY_MISSION_BY_ID.has(missionId)) return false;
+  const ledger = ensureStoryCampaignState(ws);
+  const changed = ledger.currentMissionId !== missionId || !ledger.unlockedMissionIds.includes(missionId);
+  ledger.currentMissionId = missionId;
+  if (!ledger.unlockedMissionIds.includes(missionId)) ledger.unlockedMissionIds.push(missionId);
+  ledger.lastUpdatedTick = campaignNowTick(ws, currentTick);
+  if (changed) saveWorldState(ws);
+  return changed;
+}
+
+export function getCampaignMissionTimeline() {
+  const ws = getWorldState();
+  const current = getCurrentStoryMission();
+  const currentId = current?.id;
+  const ledger = ensureStoryCampaignState(ws);
+  return STORY_MISSIONS.map(mission => {
+    const completed = isCampaignMissionComplete(mission, ws);
+    const optionalUnlocked = Boolean(mission.optional && (
+      (ws.angelsDefeated || []).includes(mission.unlock_after)
+      || ledger.completedMissionIds.includes(STORY_MISSION_BY_ANGEL_ID.get(mission.unlock_after)?.id)
+      || ws.campaignSchedule?.nextAngelId === "mp_eva_s2_assault"
+    ));
+    const status = completed ? "completed"
+      : mission.id === currentId ? "current"
+      : optionalUnlocked ? "optional"
+      : "locked";
+    return { ...mission, status };
+  });
+}
+
+function isAnimeEpisodeUnlocked(episode, ws = getWorldState()) {
+  if (!episode) return false;
+  const completedEpisodes = ws.animeStory?.completedEpisodes || [];
+  if (episode.ep === 0) {
+    return ws.act === 0 || completedEpisodes.includes(0)
+      || ensureStoryCampaignState(ws).completedMissionIds.includes("antarctica_prologue");
+  }
+  if (episode.angelId) {
+    const mission = STORY_MISSION_BY_ANGEL_ID.get(episode.angelId);
+    if (mission && isCampaignMissionComplete(mission, ws)) return true;
+    if (ws.activeAngelId === episode.angelId || ws.activeEncounterSync?.id === episode.angelId) return true;
+    if (ws.campaignSchedule?.nextAngelId !== episode.angelId) return false;
+    if (episode.angelId === "mp_eva_s2_assault") {
+      return Boolean(ws.campaignSchedule?.ready || Number(ws.mpEvaFinalePhase || 0) > 0);
+    }
+    return true; // The assigned chapter's scene may be replayed during its authored countdown.
+  }
+  if (episode.ep === 24) {
+    return (ws.angelsDefeated || []).includes("bardiel_rogue")
+      || ensureStoryCampaignState(ws).completedMissionIds.includes("kaworu_interlude")
+      || ws.campaignSchedule?.nextAngelId === "mp_eva_s2_assault";
+  }
+  return false;
+}
 
 /**
  * ACT 0 — Playable Antarctica Expedition Prologue!
@@ -27,6 +209,7 @@ import { buildAntarcticaPrologueSite, buildNervHqAndTokyo2 } from "./worldBuilde
 export function startAntarcticaPrologue(dimension, origin) {
   const ws = getWorldState();
   ws.act = 0;
+  setCampaignMissionCurrent("antarctica_prologue");
   saveWorldState(ws);
   buildAntarcticaPrologueSite(dimension, origin || { x: 0, y: 70, z: 0 });
   playBgmForAll("bgm_01_wasteland", 0.65);
@@ -43,6 +226,8 @@ export function triggerSecondImpactTransition(player) {
   ws.act = 1;
   ws.seeleScenario = ws.ngPlus ? 5 : 2;
   completeQuest("q01_antarctic_samples");
+  completeCampaignMission("antarctica_prologue");
+  setCampaignMissionCurrent("tokyo2_reconstruction");
   saveWorldState(ws);
 
   triggerCutscene("CS-01", {
@@ -83,145 +268,336 @@ export function triggerSecondImpactTransition(player) {
 /**
  * Complete Survival Angel Campaign Calendar — Exact Minecraft-Day gaps from EVA-00 completion to Final 20-Day Prep!
  */
-export const CAMPAIGN_ANGEL_SCHEDULE = [
-  { id: "sachiel",    label: "Angel 1 — Sachiel",                              minDays: 10, maxDays: 10, volcano: false },
-  { id: "shamshel",   label: "Angel 2 — Shamshel (Flying Tentacle Angel)",     minDays: 10, maxDays: 13, volcano: false },
-  { id: "ramiel",     label: "Angel 3 — Ramiel (Flying Laser Angel)",          minDays: 10, maxDays: 10, volcano: false },
-  { id: "gaghiel",    label: "Angel 4 — Volcano Leviathan (Whale Monster)",    minDays: 5,  maxDays: 5,  volcano: true  },
-  { id: "israfel",    label: "Angel 5 — Israfel (2-Core Twin Angel)",          minDays: 10, maxDays: 10, volcano: false },
-  { id: "matarael",   label: "Angel 6 — Matarael (Spider Angel)",              minDays: 10, maxDays: 10, volcano: false },
-  { id: "sahaquiel",  label: "Angel 7 — Sahaquiel (Falling Atmosphere Angel)", minDays: 10, maxDays: 10, volcano: false },
-  { id: "bardiel",    label: "Angel 8 — Bardiel (Corrupted EVA)",              minDays: 10, maxDays: 10, volcano: false },
-  { id: "sandalphon", label: "Angel 9 — Kaworu / Tabris (Human-Like Angel)",   minDays: 10, maxDays: 10, volcano: false }
-];
+export const CAMPAIGN_ANGEL_SCHEDULE = CAMPAIGN_ANGEL_ORDER
+  .map(id => {
+    const mission = STORY_MISSION_BY_ANGEL_ID.get(id);
+    if (!mission || mission.kind !== "angel") return null;
+    const days = Math.max(0, Number(mission.days_after_previous || 0));
+    return {
+      id,
+      missionId: mission.id,
+      label: mission.title,
+      minDays: days,
+      maxDays: days,
+      volcano: mission.spawn_anchor === "volcano",
+      locationId: mission.location_id
+    };
+  })
+  .filter(Boolean);
+
+function getNextCampaignDays(scheduleEntry) {
+  return Math.max(0, Number(scheduleEntry?.minDays || 0));
+}
+
+function announceCampaignMissionReady(mission, ws, currentTick = 0) {
+  if (!mission || ws.campaignSchedule?.readyAnnounced) return false;
+  ws.campaignSchedule.readyAnnounced = true;
+  saveWorldState(ws);
+  broadcastRadioTransmission(
+    "misato",
+    "Misato Katsuragi",
+    `§c[STORY MISSION READY — ${mission.title}] §f${mission.briefing} Objective: ${mission.objective}`,
+    "§c"
+  );
+  return true;
+}
 
 /**
- * Schedules the next Angel in the Survival Campaign (or the 20-Minecraft-Day Final Preparation countdown!)
+ * Advances only the defeated campaign encounter that the authored schedule expected.
+ * Admin/debug or spawn-egg encounters never call this progression path.
  */
-export function scheduleNextCampaignAngel(defeatedAngelId, currentTick = 0, rng = Math.random) {
+export function scheduleNextCampaignAngel(defeatedAngelId, currentTick = 0, _rng = null) {
   const ws = getWorldState();
-  const idx = CAMPAIGN_ANGEL_SCHEDULE.findIndex(s => s.id === defeatedAngelId);
-  if (idx < 0) return { scheduled: false };
+  const idx = CAMPAIGN_ANGEL_SCHEDULE.findIndex(entry => entry.id === defeatedAngelId);
+  if (idx < 0) return { scheduled: false, reason: "not_campaign_angel" };
 
-  // Special Post-Angel 1 Unlock: Secret Terminal Dogma Entrance + Glass Vial -> Lilith -> EVA-01 + Dummy System!
+  const schedule = ws.campaignSchedule;
+  const completed = getCompletedCampaignAngelIds(ws);
+  const precedingClears = CAMPAIGN_ANGEL_ORDER.slice(0, idx).every(id => completed.has(id));
+  if (!completed.has(defeatedAngelId) || (schedule?.nextAngelId && schedule.nextAngelId !== defeatedAngelId) || !precedingClears) {
+    return { scheduled: false, reason: "out_of_order", expectedId: schedule?.nextAngelId || getExpectedCampaignAngelId(ws) };
+  }
+
+  const now = campaignNowTick(ws, currentTick);
   if (defeatedAngelId === "sachiel") {
+    discoverLocation("terminal_dogma");
     broadcastRadioTransmission(
       "ritsuko",
       "Ritsuko Akagi",
-      "Angel 1 neutralized! Search Central Dogma's west bulkhead for the §dSecret Entrance to Terminal Dogma§f — craft a §eGlass Vial (Empty Sample Vial)§f, collect §cLilith's Sample§f to unlock §dEVA-01§f, and train on the §bDummy System Drones (+10% Sync)§f!",
+      "Sachiel neutralized. Search Central Dogma's west bulkhead for the §dSecret Terminal Dogma entrance§f. Bring an Empty Glass Vial to Lilith to unlock EVA-01; Dummy System drones are available for Sync training.",
       "§b"
     );
   }
 
-  // Special Volcano Victory Reward: Unlock NERV Positron Sniper Rifle & Pallet Rifle!
-  if (defeatedAngelId === "gaghiel") {
-    ws.campaignSchedule.firearmsUnlocked = true;
-    ws.campaignSchedule.volcanoMissionActive = false;
-    ws.campaignSchedule.volcanoEvaId = null;
+  if (defeatedAngelId === SPEC.campaign?.volcano_mission_id) {
+    schedule.firearmsUnlocked = true;
+    schedule.volcanoMissionActive = false;
+    schedule.volcanoEvaId = null;
     if (!ws.unlockedResearch.includes("positron_optics")) ws.unlockedResearch.push("positron_optics");
     broadcastRadioTransmission(
       "misato",
       "Misato Katsuragi",
-      "§a[ARMORY UNLOCKED] §fVolcano Leviathan eliminated! NERV Heavy Firearms — §ePositron Sniper Rifle§f & §ePallet Rifle§f — are now unlocked for crafting and combat!",
+      "§a[ARMORY UNLOCKED] §fSandalphon's Mount Hakone operation is complete. NERV Heavy Firearms — Positron Rifle and Pallet Rifle — are now available.",
       "§a"
     );
   }
 
+  schedule.active = false;
+  schedule.ready = false;
+  schedule.readyAnnounced = false;
+  schedule.daysRemaining = 0;
+  schedule.volcanoRadarAnnounced = false;
+  schedule.volcanoMissionActive = false;
+  schedule.volcanoEvaId = null;
+
   const nextIdx = idx + 1;
   if (nextIdx >= CAMPAIGN_ANGEL_SCHEDULE.length) {
-    // All 9 pre-finale Angels defeated -> Start the 20-Minecraft-Day Final Preparation Window!
-    const prepDays = 20;
-    ws.campaignSchedule.active = true;
-    ws.campaignSchedule.stageIndex = nextIdx;
-    ws.campaignSchedule.nextAngelId = "mp_eva_s2_assault";
-    ws.campaignSchedule.final20DayPrepActive = true;
-    ws.campaignSchedule.final20DayDueTick = currentTick + prepDays * TICKS_PER_CAMPAIGN_DAY;
-    ws.campaignSchedule.nextAngelDueTick = ws.campaignSchedule.final20DayDueTick;
-    ws.campaignSchedule.daysRemaining = prepDays;
+    const prepDays = Number(SPEC.campaign?.final_preparation_days || 20);
+    schedule.active = true;
+    schedule.stageIndex = CAMPAIGN_ANGEL_SCHEDULE.length;
+    schedule.nextAngelId = "mp_eva_s2_assault";
+    schedule.nextAngelDueTick = now + prepDays * TICKS_PER_CAMPAIGN_DAY;
+    schedule.daysRemaining = prepDays;
+    schedule.final20DayPrepActive = true;
+    schedule.final20DayDueTick = schedule.nextAngelDueTick;
     ws.act = Math.max(ws.act, 3);
     saveWorldState(ws);
+    setCampaignMissionCurrent("final_preparations", now);
+    const onlineDimension = world.getAllPlayers()[0]?.dimension;
+    if (onlineDimension) spawnStoryCharacter(onlineDimension, "kaworu");
     broadcastRadioTransmission(
       "misato",
       "Misato Katsuragi",
-      "§4[FINAL 20-DAY PREPARATION] §fAll Angels fallen — SEELE's Mass-Production S2 EVAs are mobilizing! You have §e20 Minecraft Days§f to gather intel, train on Dummy Systems, craft armor & replacement limbs, and ready EVA-00, EVA-01 & EVA-02!",
+      `§4[FINAL PREPARATION] §fThe nine authored Angel encounters are over. SEELE's Mass-Production Eva squadron is mobilizing. The assault is projected in §e${prepDays} Minecraft Days§f — repair, resupply, and ready Units 00, 01, and 02.`,
       "§4"
     );
     return { scheduled: true, final20DayPrep: true, days: prepDays, nextAngelId: "mp_eva_s2_assault" };
   }
 
   const next = CAMPAIGN_ANGEL_SCHEDULE[nextIdx];
-  const span = Math.max(0, next.maxDays - next.minDays);
-  const chosenDays = next.minDays + (span > 0 ? Math.floor(rng() * (span + 1)) : 0);
-  ws.campaignSchedule.active = true;
-  ws.campaignSchedule.stageIndex = nextIdx;
-  ws.campaignSchedule.nextAngelId = next.id;
-  ws.campaignSchedule.nextAngelDueTick = currentTick + chosenDays * TICKS_PER_CAMPAIGN_DAY;
-  ws.campaignSchedule.daysRemaining = chosenDays;
-  ws.campaignSchedule.volcanoRadarAnnounced = false;
-  saveWorldState(ws);
+  const chosenDays = getNextCampaignDays(next);
+  schedule.active = true;
+  schedule.stageIndex = nextIdx;
+  schedule.nextAngelId = next.id;
+  schedule.nextAngelDueTick = now + chosenDays * TICKS_PER_CAMPAIGN_DAY;
+  schedule.daysRemaining = chosenDays;
+  schedule.final20DayPrepActive = false;
+  schedule.final20DayDueTick = 0;
 
+  if (next.id === SPEC.campaign?.volcano_mission_id) discoverLocation("volcanic_site");
+  if (next.id === SPEC.campaign?.naval_mission_id) {
+    const onlineDimension = world.getAllPlayers()[0]?.dimension;
+    if (onlineDimension) {
+      buildGaghielCarrier(onlineDimension);
+      spawnStoryCharacter(onlineDimension, "asuka");
+    }
+  }
+
+  saveWorldState(ws);
+  setCampaignMissionCurrent(next.missionId, now);
   broadcastRadioTransmission(
     "makoto",
     "Makoto Hyuga",
     next.volcano
-      ? `§6[5-DAY REST PERIOD] §fMAGI forecasts §e${chosenDays} Minecraft Days§f of calm before seismic anomalies begin near Mt. Hakone Volcano. Repair EVAs and practice with Dummy Systems!`
-      : `§e[CAMPAIGN COUNTDOWN] §fNext Pattern Blue (§c${next.label}§f) projected in §e${chosenDays} Minecraft Days§f. Repair limbs, craft gear, and boost Sync Rate (+10%/session)!`,
+      ? `§6[HAKONE CALDERA OPERATION] §fSandalphon's Pattern Blue is projected in §e${chosenDays} Minecraft Days§f. NERV authorizes one EVA in a D-Type Prog Suit for the descent.`
+      : next.id === SPEC.campaign?.naval_mission_id
+        ? `§b[RED SEA OPERATION] §fAsuka and the UN carrier group are assigned to ${next.label}. Gaghiel is projected in §e${chosenDays} Minecraft Days§f.`
+        : `§e[CAMPAIGN COUNTDOWN] §fThe next authored Pattern Blue, ${next.label}, is projected in §e${chosenDays} Minecraft Days§f. Repair, craft, and train for this chapter.`,
     "§e"
   );
   return { scheduled: true, nextAngelId: next.id, days: chosenDays, volcano: next.volcano };
 }
 
+export function getCampaignSpawnLocation(angelId, dimension = null, fallback = null) {
+  let ws = getWorldState();
+  const mission = STORY_MISSION_BY_ANGEL_ID.get(angelId);
+  if (!mission) return fallback || ws.hqOrigin || { x: 0, y: 70, z: 48 };
+
+  if (mission.spawn_anchor === "carrier" && (!ws.gaghielCarrierOrigin || !ws.structuresBuilt?.gaghielCarrier)) {
+    buildGaghielCarrier(dimension);
+    ws = getWorldState();
+  }
+  const anchor = mission.spawn_anchor === "volcano"
+    ? (ws.volcanoOrigin || ws.hqOrigin)
+    : mission.spawn_anchor === "carrier"
+      ? (ws.gaghielCarrierOrigin || ws.hqOrigin)
+      : mission.spawn_anchor === "terminal_dogma"
+        ? (ws.terminalDogmaOrigin || ws.secretTerminalDogmaOrigin || ws.hqOrigin)
+        : (ws.hqOrigin || fallback);
+  if (!anchor) return fallback || { x: 0, y: 70, z: 48 };
+
+  const offset = Array.isArray(mission.spawn_offset) ? mission.spawn_offset : [0, 0, 0];
+  return {
+    x: Math.floor(Number(anchor.x || 0) + Number(offset[0] || 0)),
+    y: Math.floor(Number(anchor.y || 70) + Number(offset[1] || 0)),
+    z: Math.floor(Number(anchor.z || 0) + Number(offset[2] || 0))
+  };
+}
+
 /**
- * Per-second campaign calendar ticker — updates days remaining, announces Volcano Radar Alert,
- * spawns due Angels, or launches the 3-S2-MP-EVA Grand Finale after the 20-day prep window!
+ * Counts down authored arrivals, announces a ready mission, and waits for the player to deploy.
+ * The timer never rolls a random Angel or starts a fight behind the player's back.
  */
-export function tickCampaignScheduleSecond(dimension, currentTick = 0, callbacks = {}) {
+export function tickCampaignScheduleSecond(_dimension, currentTick = 0, _callbacks = {}) {
   const ws = getWorldState();
-  const sched = ws.campaignSchedule;
-  if (!sched || !sched.active || !sched.nextAngelId || ws.campaignCompleted) {
-    return { active: false };
+  const schedule = ws.campaignSchedule;
+  if (!schedule || !schedule.nextAngelId || ws.campaignCompleted) return { active: false };
+
+  const now = campaignNowTick(ws, currentTick);
+  const remainingTicks = Math.max(0, Number(schedule.nextAngelDueTick || 0) - now);
+  if (schedule.active && remainingTicks > 0) {
+    const daysLeft = Math.ceil(remainingTicks / TICKS_PER_CAMPAIGN_DAY);
+    if (daysLeft !== schedule.daysRemaining) {
+      schedule.daysRemaining = daysLeft;
+      saveWorldState(ws);
+    }
+    return { active: true, nextAngelId: schedule.nextAngelId, daysRemaining: daysLeft };
   }
 
-  const remainingTicks = Math.max(0, (sched.nextAngelDueTick || 0) - currentTick);
-  const daysLeft = Math.ceil(remainingTicks / TICKS_PER_CAMPAIGN_DAY);
-  if (daysLeft !== sched.daysRemaining) {
-    sched.daysRemaining = daysLeft;
+  if (remainingTicks > 0) return { active: Boolean(schedule.active), nextAngelId: schedule.nextAngelId, daysRemaining: schedule.daysRemaining };
+
+  schedule.active = false;
+  schedule.daysRemaining = 0;
+  const dueId = schedule.nextAngelId;
+  const mission = STORY_MISSION_BY_ANGEL_ID.get(dueId) || STORY_MISSION_BY_ID.get(dueId);
+  if (dueId === SPEC.campaign?.volcano_mission_id) {
+    if (!schedule.volcanoRadarAnnounced) {
+      schedule.volcanoRadarAnnounced = true;
+      discoverLocation("volcanic_site");
+      broadcastRadioTransmission(
+        "maya",
+        "Maya Ibuki",
+        "§6[VOLCANO RADAR ALERT] §fPattern Blue confirmed inside the Mount Hakone caldera. Sandalphon is maturing in the magma. Deploy one EVA in the D-Type Prog Suit to authorize the descent.",
+        "§6"
+      );
+    }
+    schedule.ready = Boolean(schedule.volcanoMissionActive && schedule.volcanoEvaId);
     saveWorldState(ws);
-  }
-
-  if (remainingTicks > 0) {
-    return { active: true, nextAngelId: sched.nextAngelId, daysRemaining: daysLeft };
-  }
-
-  const dueId = sched.nextAngelId;
-  sched.active = false;
-  saveWorldState(ws);
-
-  if (dueId === "gaghiel" && !sched.volcanoRadarAnnounced) {
-    sched.volcanoRadarAnnounced = true;
-    saveWorldState(ws);
-    broadcastRadioTransmission(
-      "maya",
-      "Maya Ibuki",
-      "§6[VOLCANO RADAR ALERT!] §fPattern Blue detected deep inside §cMt. Hakone Volcano§f — a whale-like Angel is maturing in the magma! §eOnly 1 EVA (EVA-01 or EVA-02)§f wearing the §6Volcano Prog Suit§f may descend!",
-      "§6"
-    );
+    setCampaignMissionCurrent(mission?.id || dueId, now);
+    if (!schedule.ready) return { active: false, ready: false, awaitingVolcanoDeployment: true, missionId: mission?.id || null };
+  } else {
+    schedule.ready = true;
   }
 
   if (dueId === "mp_eva_s2_assault") {
-    sched.final20DayPrepActive = false;
-    saveWorldState(ws);
-    if (typeof callbacks.onLaunchFinale === "function") {
-      callbacks.onLaunchFinale(dimension, currentTick);
-    }
-    return { active: false, launchedFinale: true };
+    schedule.final20DayPrepActive = false;
+    completeCampaignMission("final_preparations", now);
+    setCampaignMissionCurrent("mp_eva_s2_assault", now);
+  } else if (mission?.id) {
+    setCampaignMissionCurrent(mission.id, now);
+  }
+  announceCampaignMissionReady(mission, ws, now);
+  saveWorldState(ws);
+  return { active: false, ready: true, nextAngelId: dueId, missionId: mission?.id || null };
+}
+
+/**
+ * Launches only the next authored campaign encounter, and only after its authored arrival window.
+ */
+export function launchNextStoryMission(player, currentTick = 0, callbacks = {}) {
+  if (!player?.dimension) return { ok: false, reason: "no_dimension" };
+  const ws = getWorldState();
+  const schedule = ws.campaignSchedule;
+  if (ws.activeAngelId || ws.activeEncounterSync?.id) {
+    return { ok: false, reason: "encounter_active", angelId: ws.activeAngelId || ws.activeEncounterSync?.id };
+  }
+  if (ws.recovery?.active) return { ok: false, reason: "recovery_active" };
+  if (!ws.nervHqPowered || !ws.magiTerminalOnline) {
+    player.sendMessage("§c[MAGI OFFLINE] §fRestore NERV HQ power and activate the MAGI Terminal before authorizing a story deployment.");
+    return { ok: false, reason: "magi_offline" };
+  }
+  if (!ws.evaAssembled?.eva_unit_00) {
+    player.sendMessage("§c[EVA-00 REQUIRED] §fAssemble EVA Unit-00 in the Creation Chamber before authorizing Angel missions.");
+    return { ok: false, reason: "eva00_required" };
   }
 
-  if (typeof callbacks.onSpawnAngel === "function") {
-    const loc = (dueId === "gaghiel" && ws.volcanoOrigin) ? ws.volcanoOrigin : (ws.hqOrigin || { x: 2400, y: 70, z: 2400 });
-    callbacks.onSpawnAngel(dueId, dimension, loc);
+  const dueId = schedule?.nextAngelId;
+  if (!dueId) return { ok: false, reason: "campaign_not_ready", mission: getCurrentStoryMission() };
+  const now = campaignNowTick(ws, currentTick);
+  const dueTick = Number(schedule.nextAngelDueTick || 0);
+  const expectedId = getExpectedCampaignAngelId(ws);
+  if (schedule.active && now < dueTick) {
+    const daysRemaining = Math.ceil((dueTick - now) / TICKS_PER_CAMPAIGN_DAY);
+    player.sendMessage(`§6[MISSION NOT YET DUE] §fMAGI projects ${dueId} in §e${daysRemaining} Minecraft day(s)§f. Use the interval to repair and prepare.`);
+    return { ok: false, reason: "not_due", daysRemaining, dueId };
   }
-  return { active: false, spawnedAngelId: dueId };
+  if (now < dueTick) {
+    const daysRemaining = Math.ceil((dueTick - now) / TICKS_PER_CAMPAIGN_DAY);
+    player.sendMessage(`§6[MISSION NOT YET DUE] §fMAGI projects ${dueId} in §e${daysRemaining} Minecraft day(s)§f. Use the interval to repair and prepare.`);
+    return { ok: false, reason: "not_due", daysRemaining, dueId };
+  }
+
+  if (dueId === "mp_eva_s2_assault") {
+    if (expectedId) return { ok: false, reason: "out_of_order", expectedId, dueId };
+    const missingEvas = ["eva_unit_00", "eva_unit_01", "eva_unit_02"].filter(evaId => !ws.evaAssembled?.[evaId]);
+    if (missingEvas.length > 0) {
+      player.sendMessage(`§6[FINAL PREPARATION] §fAssemble all three EVA units before the SEELE assault: ${missingEvas.join(", ")}.`);
+      return { ok: false, reason: "final_evas_unassembled", missingEvas };
+    }
+    if (typeof callbacks.onLaunchFinale !== "function") return { ok: false, reason: "finale_handler_missing" };
+    const mission = STORY_MISSION_BY_ID.get("mp_eva_s2_assault");
+    if (!mission) return { ok: false, reason: "mission_not_found", dueId };
+    schedule.active = false;
+    schedule.ready = false;
+    schedule.readyAnnounced = false;
+    schedule.final20DayPrepActive = false;
+    schedule.final20DayDueTick = 0;
+    schedule.daysRemaining = 0;
+    saveWorldState(ws);
+    completeCampaignMission("final_preparations", now);
+    setCampaignMissionCurrent(mission.id, now);
+    player.sendMessage(`§4[${mission.title}] §f${mission.objective}`);
+    announceCampaignMissionReady(mission, ws, now);
+    const location = getCampaignSpawnLocation(dueId, player.dimension, player.location);
+    let launchResult = null;
+    try { launchResult = callbacks.onLaunchFinale(player.dimension, now, location, mission); } catch {}
+    if (!launchResult || launchResult.ok === false) {
+      schedule.ready = true;
+      saveWorldState(ws);
+      return { ok: false, reason: "finale_launch_failed", missionId: mission.id };
+    }
+    return { ok: true, launchedFinale: true, missionId: mission.id, launchResult };
+  }
+
+  if (dueId !== expectedId) return { ok: false, reason: "out_of_order", expectedId, dueId };
+  const mission = STORY_MISSION_BY_ANGEL_ID.get(dueId);
+  if (!mission) return { ok: false, reason: "mission_not_found", dueId };
+  if (dueId === SPEC.campaign?.volcano_mission_id && (!schedule.volcanoMissionActive || !schedule.volcanoEvaId)) {
+    player.sendMessage("§6[VOLCANO DEPLOYMENT REQUIRED] §fChoose one assembled EVA-01 or EVA-02 and equip its D-Type Prog Suit before launching Sandalphon.");
+    return { ok: false, reason: "volcano_suit_required", missionId: mission.id };
+  }
+  if (typeof callbacks.onSpawnAngel !== "function") return { ok: false, reason: "encounter_handler_missing", missionId: mission.id };
+
+  if (dueId === SPEC.campaign?.naval_mission_id) {
+    const carrier = buildGaghielCarrier(player.dimension);
+    if (carrier?.built === false) return { ok: false, reason: "carrier_build_failed" };
+    spawnStoryCharacter(player.dimension, "asuka");
+  }
+  const location = getCampaignSpawnLocation(dueId, player.dimension, player.location);
+  schedule.active = false;
+  schedule.ready = false;
+  schedule.readyAnnounced = false;
+  schedule.daysRemaining = 0;
+  saveWorldState(ws);
+  setCampaignMissionCurrent(mission.id, now);
+  player.sendMessage(`§c[STORY DEPLOYMENT — ${mission.title}] §f${mission.objective}`);
+  announceCampaignMissionReady(mission, ws, now);
+
+  let encounter = null;
+  try {
+    encounter = callbacks.onSpawnAngel(dueId, player.dimension, location, {
+      campaignProgression: true,
+      campaignMissionId: mission.id,
+      currentTick: now
+    });
+  } catch {}
+  if (!encounter) {
+    schedule.ready = true;
+    saveWorldState(ws);
+    player.sendMessage("§c[DEPLOYMENT FAILED] §fNERV could not establish the encounter. The mission remains ready to retry.");
+    return { ok: false, reason: "encounter_spawn_failed", missionId: mission.id };
+  }
+  return { ok: true, missionId: mission.id, angelId: dueId, location, encounter };
 }
 
 /**
@@ -397,134 +773,118 @@ export function completeQuest(questId) {
   const ws = getWorldState();
   if (!ws.completedQuests.includes(questId)) {
     ws.completedQuests.push(questId);
+    if (questId === "q22_kaworu_dialogue") completeCampaignMission("kaworu_interlude");
     saveWorldState(ws);
     return true;
   }
   return false;
 }
 
-export const SURVIVAL_STORY_MISSIONS = [
-  {
-    id: "ep1_antarctica",
-    episode: 1,
-    title: "EPISODE 01: THE ICE VAULT",
-    speaker: "Dr. Ritsuko Akagi",
-    briefing: "Antarctica, Ground Zero. Strange bio-readings are pulsing inside the Expedition Dome. Walk inside and interact with Adam's Egg — if we don't secure 3x Adam Samples before resonance peaks, Second Impact will reshape the world!",
-    objective: "Enter the Antarctica Dome (near spawn) & interact with Adam's Egg.",
-    icon: "textures/items/adam_sample"
-  },
-  {
-    id: "ep2_report_nerv",
-    episode: 2,
-    title: "EPISODE 02: WELCOME TO TOKYO-2",
-    speaker: "Misato Katsuragi",
-    briefing: "Fifteen years after Second Impact, NERV HQ stands above the Geofront. All 6 NERV officers are waiting inside the Pyramid. Report to Misato, Ritsuko & Maya, and begin gathering the 7 Evangelion ores from underground!",
-    objective: "Visit NERV HQ Pyramid, talk to Misato/Ritsuko, and craft an Umbilical Power Station.",
-    icon: "textures/items/nerv_field_guide"
-  },
-  {
-    id: "ep3_power_hq",
-    episode: 3,
-    title: "EPISODE 03: AWAKEN THE MAGI",
-    speaker: "Maya Ibuki",
-    briefing: "Without geo-thermal power and MAGI supercomputer consensus, we can't track incoming Angels! Craft and place the Umbilical Power Station, MAGI Terminal, and LCL Tank inside NERV HQ.",
-    objective: "Place an Umbilical Power Station & MAGI Terminal inside NERV HQ.",
-    icon: "textures/items/sync_crystal"
-  },
-  {
-    id: "ep4_forge_eva",
-    episode: 4,
-    title: "EPISODE 04: BIRTH OF AN EVANGELION",
-    speaker: "Dr. Ritsuko Akagi",
-    briefing: "Power is online! Now head east into the towering 54-block Restraint Cage Hangar. Craft & place the EVA Assembly Core on the reinforced launch pad, then manufacture your first 49-block Evangelion unit!",
-    objective: "Place EVA Assembly Core in Cage Bay & assemble Eva Unit 00, 01, or 02.",
-    icon: "textures/items/eva_ctrl_primary_strike"
-  },
-  {
-    id: "ep5_first_angel",
-    episode: 5,
-    title: "EPISODE 05: PATTERN BLUE!",
-    speaker: "Shigeru Aoba",
-    briefing: "RED ALERT! All sirens sound across Tokyo-2! The 3rd Angel, Sachiel, is advancing on NERV HQ! Board your EVA Entry Plug, deploy your A.T. Field, and shatter its core with your Progressive Knife or Positron Rifle!",
-    objective: "Board your EVA & defeat your first Angel (Sachiel)!",
-    icon: "textures/items/at_shard"
-  },
-  {
-    id: "ep6_terminal_dogma",
-    episode: 6,
-    title: "EPISODE 06: SECRET OF TERMINAL DOGMA",
-    speaker: "Kaworu Nagisa",
-    briefing: "Two Angels have fallen, yet SEELE watches from the shadows. Unlock Level 4 Clearance at MAGI, descend the ladder shaft beneath NERV HQ to Terminal Dogma, and extract a Lilith Sample to bond with Eva Unit 01!",
-    objective: "Defeat 2 Angels, unlock Level 4 Clearance, & interact with Lilith with an Empty Vial.",
-    icon: "textures/items/lilith_sample"
-  },
-  {
-    id: "ep7_spear_sacrifice",
-    episode: 7,
-    title: "EPISODE 07: THE LANCE OF LONGINUS",
-    speaker: "Misato Katsuragi",
-    briefing: "Eight Angels defeated. SEELE's final scenario is nearly complete. Unlock Divine Artifact Analysis at MAGI, perform the Sync Sacrifice as Unit 01's pilot, and forge the Spear of Longinus!",
-    objective: "Defeat 8 Angels, perform Sync Sacrifice at MAGI, & forge the Spear of Longinus.",
-    icon: "textures/items/spear_of_longinus"
-  },
-  {
-    id: "ep8_instrumentality",
-    episode: 8,
-    title: "EPISODE 08: HUMAN INSTRUMENTALITY",
-    speaker: "Voice of Instrumentality",
-    briefing: "White wings darken the sky above Tokyo-2. The Mass-Production S2-Engine EVAs descend. Survive the final battle, enter the Pitch-Black LCL Void, and answer the 5 questions honestly to decide the fate of humanity!",
-    objective: "Defeat the Final S2-Engine EVA Squadron & complete the LCL Void Ending!",
-    icon: "textures/items/crystallized_lcl"
-  }
-];
+export const SURVIVAL_STORY_MISSIONS = STORY_MISSIONS;
 
 export function getCurrentStoryMission() {
   const ws = getWorldState();
-  const anyEvaBuilt = Boolean(ws.evaAssembled?.eva_unit_00 || ws.evaAssembled?.eva_unit_01 || ws.evaAssembled?.eva_unit_02);
-  if (ws.act === 0 && !ws.completedQuests.includes("q01_antarctic_samples")) return SURVIVAL_STORY_MISSIONS[0];
-  if (!ws.nervHqPowered && ws.angelsDefeated.length === 0) return SURVIVAL_STORY_MISSIONS[2];
-  if (!anyEvaBuilt && ws.angelsDefeated.length === 0) return SURVIVAL_STORY_MISSIONS[3];
-  if (ws.angelsDefeated.length < 1) return SURVIVAL_STORY_MISSIONS[4];
-  if (ws.angelsDefeated.length < 2 || !ws.lilithPilotId) return SURVIVAL_STORY_MISSIONS[5];
-  if (ws.angelsDefeated.length < 8 || !ws.spearSacrificeComplete) return SURVIVAL_STORY_MISSIONS[6];
-  return SURVIVAL_STORY_MISSIONS[7];
+  ensureStoryCampaignState(ws);
+  reconcileLegacyCampaignSchedule(ws);
+
+  const missionId = resolveCurrentCampaignMissionId(ws);
+  const mission = STORY_MISSION_BY_ID.get(missionId) || STORY_MISSIONS[0];
+  if (!mission) return null;
+  setCampaignMissionCurrent(mission.id, ws.campaignClockTicks || 0);
+
+  // Reconcile fact-based milestones into the saved story ledger (safe for migrated worlds too).
+  let changed = false;
+  const ledger = ensureStoryCampaignState(ws);
+  for (const candidate of STORY_MISSIONS) {
+    if (!isCampaignMissionComplete(candidate, ws)) continue;
+    if (!ledger.completedMissionIds.includes(candidate.id)) {
+      ledger.completedMissionIds.push(candidate.id);
+      changed = true;
+    }
+  }
+  if (changed) saveWorldState(ws);
+
+  const angelsCompleted = getCompletedCampaignAngelIds(ws).size;
+  const daysRemaining = ws.campaignSchedule?.active
+    ? Math.max(0, Number(ws.campaignSchedule.daysRemaining || 0))
+    : 0;
+  return {
+    ...mission,
+    progress: {
+      angelsCompleted,
+      angelCount: CAMPAIGN_ANGEL_COUNT,
+      daysRemaining,
+      missionReady: Boolean(ws.campaignSchedule?.ready),
+      encounterActive: Boolean(ws.activeAngelId || ws.activeEncounterSync?.id),
+      hqPowered: Boolean(ws.nervHqPowered),
+      magiOnline: Boolean(ws.magiTerminalOnline)
+    }
+  };
 }
 
-export function openStoryCampaignDialog(player, onTriggerNextAngel = null) {
+export function openStoryCampaignDialog(player, onTriggerNextAngel = null, onOpenWorldMap = null, onDeployVolcano = null) {
   const ws = getWorldState();
   const m = getCurrentStoryMission();
-  const hq = ws.hqOrigin ? `(${ws.hqOrigin.x}, ${ws.hqOrigin.y}, ${ws.hqOrigin.z})` : "Near Spawn";
-  const bay = ws.evaBayOrigin ? `(${ws.evaBayOrigin.x}, ${ws.evaBayOrigin.y}, ${ws.evaBayOrigin.z})` : "East of NERV HQ";
+  if (!m) return null;
+  const timeline = getCampaignMissionTimeline();
+  const completedCount = timeline.filter(entry => entry.status === "completed").length;
+  const hq = ws.hqOrigin ? `(${ws.hqOrigin.x}, ${ws.hqOrigin.y}, ${ws.hqOrigin.z})` : "Not established";
+  const bay = ws.evaBayOrigin ? `(${ws.evaBayOrigin.x}, ${ws.evaBayOrigin.y}, ${ws.evaBayOrigin.z})` : "Awaiting the NERV build";
+  const campaignDays = m.progress.daysRemaining > 0
+    ? `\n§6MAGI countdown: §e${m.progress.daysRemaining} Minecraft day(s)`
+    : m.progress.missionReady ? "\n§aMAGI: mission window open — deployment is authorized."
+    : "";
+  const objectiveLine = m.kind === "angel" && m.progress.encounterActive
+    ? "§cPATTERN BLUE ENGAGED — support your active EVA encounter."
+    : m.objective;
+  const isMissionLaunchable = ["angel", "final_prep", "finale"].includes(m.kind);
 
   const form = new ActionFormData()
-    .title(`§c╔ ${m.title} ╗`)
+    .title(`§c╔ CHAPTER ${m.chapter || 0} — ${m.title} ╗`)
     .body(
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `§bTRANSMISSION FROM: §f${m.speaker.toUpperCase()}\n` +
+      `§bTRANSMISSION FROM: §f${String(m.speaker || "NERV").toUpperCase()}\n` +
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `§f"${m.briefing}"\n\n` +
-      `§e▶ ACTIVE OBJECTIVE:\n§a${m.objective}\n\n` +
+      `§f${m.briefing}\n\n` +
+      `§e▶ ACTIVE OBJECTIVE:\n§a${objectiveLine}\n` +
+      `${campaignDays}\n\n` +
       `§8────────────────────────────────────\n` +
+      `§7Story milestones: §a${completedCount}/${STORY_MISSIONS.length} §8| §7Angel encounters: §e${m.progress.angelsCompleted}/${m.progress.angelCount} §8| §7Final enemy: §dSEELE MP-EVA (not an Angel)\n` +
       `§7NERV HQ: §f${hq} §8| §7EVA Bay: §f${bay}\n` +
-      `§7Angels Defeated: §e${ws.angelsDefeated.length}/10 §8| §7HQ Power: ${ws.nervHqPowered ? "§aONLINE" : "§cOFFLINE"}`
+      `§7HQ Power: ${m.progress.hqPowered ? "§aONLINE" : "§cOFFLINE"} §8| §7MAGI: ${m.progress.magiOnline ? "§aONLINE" : "§cOFFLINE"}`
     )
-    .button("Roger That — Continue", m.icon)
-    .button("Sound Red Alert (Next Angel)", "textures/items/eva_ctrl_primary_strike")
-    .button("View All 8 Episodes", "textures/items/nerv_field_guide");
+    .button(isMissionLaunchable ? "▶ Launch Current Story Mission" : "▶ Continue Current Objective", m.icon || "textures/items/nerv_field_guide")
+    .button("Open Chapter Timeline", "textures/items/nerv_field_guide")
+    .button("World Map & Fast Travel", "textures/items/seele_document");
+
+  if (m.angel_id === SPEC.campaign?.volcano_mission_id) {
+    form.button("Equip D-Type Prog Suit — Assign One EVA", "textures/items/eva_coolant_module");
+  }
 
   form.show(player).then(res => {
-    if (res.canceled || res.selection === 0) return;
-    if (res.selection === 1) {
-      if (typeof onTriggerNextAngel === "function") {
+    if (res.canceled) return;
+    if (res.selection === 0) {
+      if (isMissionLaunchable && typeof onTriggerNextAngel === "function") {
         onTriggerNextAngel(player);
       } else {
-        player.sendMessage("§c[RED ALERT] §fUse the NERV Operations Manual → 'Deploy Next Angel' when your EVA is ready!");
+        player.sendMessage(`§e[CURRENT OBJECTIVE] §f${m.objective}`);
       }
+    } else if (res.selection === 1) {
+      const lines = getCampaignMissionTimeline().map(entry => {
+        const tag = entry.status === "completed" ? "§a[DONE]"
+          : entry.status === "current" ? "§e[NOW]"
+          : entry.status === "optional" ? "§d[OPTIONAL]"
+          : "§8[LOCKED]";
+        return `${tag} §f${entry.title}`;
+      });
+      player.sendMessage(`§9=== STORY CAMPAIGN — ${completedCount}/${STORY_MISSIONS.length} MILESTONES ===\n${lines.join("\n")}`);
+    } else if (res.selection === 2 && typeof onOpenWorldMap === "function") {
+      onOpenWorldMap(player);
     } else if (res.selection === 2) {
-      const list = SURVIVAL_STORY_MISSIONS.map(ep =>
-        `${ep.episode < m.episode ? "§a[DONE]" : (ep.episode === m.episode ? "§e[NOW]" : "§8[LOCK]")} §f${ep.title}`
-      ).join("\n");
-      player.sendMessage(`§9=== EVANGELION SURVIVAL STORY CAMPAIGN ===\n${list}`);
+      player.sendMessage("§b[WORLD MAP] §fOpen the NERV Operations Manual to select a discovered fast-travel destination.");
+    } else if (res.selection === 3 && m.angel_id === SPEC.campaign?.volcano_mission_id) {
+      if (typeof onDeployVolcano === "function") onDeployVolcano(player);
+      else player.sendMessage("§6[VOLCANO OPERATION] §fUse the NERV Operations Manual to assign one EVA-01 or EVA-02 with a D-Type Prog Suit.");
     }
   }).catch(() => {});
   return m;
@@ -537,10 +897,22 @@ export function openStoryCampaignDialog(player, onTriggerNextAngel = null) {
  */
 export function openMagiTerminalMenu(player, openArchiveFn) {
   const ws = getWorldState();
+  if (!ws.nervHqPowered) {
+    player?.sendMessage("§c[MAGI OFFLINE] §fRestore NERV HQ power with an Umbilical Power Station before activating the MAGI Terminal.");
+    return { ok: false, reason: "hq_power_required" };
+  }
+  if (!ws.magiTerminalOnline) {
+    ws.magiTerminalOnline = true;
+    saveWorldState(ws);
+    player?.sendMessage("§b[MAGI ONLINE] §fMelchior-1, Balthasar-2, and Casper-3 accept the pilot's credentials.");
+  }
   const ps = getPilotState(player);
   const seeleLine = ws.seeleCountdownVisible
     ? `§cSEELE Countdown: Scenario ${ws.seeleScenario} / 23`
     : "§8SEELE Countdown: [CLASSIFIED — Complete Scenario Analyst]";
+  const finaleComplete = Number(ws.mpEvaFinalePhase || 0) >= 2
+    || ensureStoryCampaignState(ws).completedMissionIds.includes("mp_eva_s2_assault");
+  const finaleStatus = finaleComplete ? "COMPLETE" : Number(ws.mpEvaFinalePhase || 0) > 0 ? "IN PROGRESS" : "PENDING";
 
   const form = new ActionFormData()
     .title("§6╔ MAGI SUPERCOMPUTER ╗")
@@ -548,7 +920,7 @@ export function openMagiTerminalMenu(player, openArchiveFn) {
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       `§bMELCHIOR-1 §8| §bBALTHASAR-2 §8| §bCASPER-3\n` +
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `§fAct: §e${ws.act} §8| §fTokyo-2: §a${ws.cityIntegrity}% §8| §fAngels: §c${ws.angelsDefeated.length}/10\n` +
+      `§fAct: §e${ws.act} §8| §fTokyo-2: §a${ws.cityIntegrity}% §8| §fStory Angels: §c${getCompletedCampaignAngelIds(ws).size}/${CAMPAIGN_ANGEL_COUNT} §8| §fSEELE Finale: §d${finaleStatus}\n` +
       `${seeleLine}\n` +
       `§fResearch: §b${ws.unlockedResearch.length}/${SPEC.quests.research_tree.length} §8| §fQuests: §e${ws.completedQuests.length}/24`
     )
@@ -1114,7 +1486,7 @@ export function ensureSquadEvasReady(dimension, ws, evaIds = ["eva_unit_00", "ev
   };
   const ready = [];
   for (const eid of evaIds) {
-    latestWs.evaAssembled[eid] = true;
+    if (!latestWs.evaAssembled?.[eid]) continue;
     const off = offsets[eid] || { dx: 6, dz: 18, role: "shinji", base: eid };
     const isNpc = Boolean(squad.roles[off.role]?.controller === "npc");
     const tag = `${off.base}${isNpc ? " — AI)" : ")"}`;
@@ -1140,7 +1512,7 @@ export function ensureSquadEvasReady(dimension, ws, evaIds = ["eva_unit_00", "ev
 /**
  * Rallies ALL connected co-op squad members together to Central Dogma and deploys all 3 EVAs side-by-side!
  */
-export function rallyCoopSquadToCentralDogma(initiator, includeAllThreeEvas = true) {
+export function rallyCoopSquadToCentralDogma(initiator, includeAllThreeEvas = true, requestedEvaIds = null) {
   let ws = getWorldState();
   if (!ws.structuresBuilt.tokyo2 && initiator && initiator.dimension) {
     buildNervHqAndTokyo2(initiator.dimension, initiator.location || { x: 0, y: 70, z: 0 }, {
@@ -1154,11 +1526,15 @@ export function rallyCoopSquadToCentralDogma(initiator, includeAllThreeEvas = tr
   allPlayers.forEach((p, idx) => {
     try {
       p.teleport({ x: dogma.x + (idx - 1) * 2, y: dogma.y + 1, z: dogma.z });
-      p.sendMessage("§b[NERV CO-OP SQUAD RALLY] §fAll Evangelion Pilots assembled in §eCentral Dogma§f — Units 00, 01 & 02 are fueled and ready on the launch bays!");
+      p.sendMessage(`§b[NERV CO-OP SQUAD RALLY] §fAll Evangelion Pilots assembled in §eCentral Dogma§f — manufactured units are on the launch bays${(ws.evaAssembled || {}).eva_unit_00 ? ", including Unit-00" : ""}${(ws.evaAssembled || {}).eva_unit_01 ? ", including Unit-01" : ""}${(ws.evaAssembled || {}).eva_unit_02 ? ", including Unit-02" : ""}.`);
     } catch {}
   });
-  const spawnedEvas = includeAllThreeEvas && initiator?.dimension
-    ? ensureSquadEvasReady(initiator.dimension, ws, ["eva_unit_00", "eva_unit_01", "eva_unit_02"])
+  const assembledEvas = Object.keys(ws.evaAssembled || {}).filter(evaId => ws.evaAssembled[evaId]);
+  const evaIds = Array.isArray(requestedEvaIds)
+    ? requestedEvaIds.filter(evaId => assembledEvas.includes(evaId))
+    : assembledEvas;
+  const spawnedEvas = includeAllThreeEvas && initiator?.dimension && evaIds.length
+    ? ensureSquadEvasReady(initiator.dimension, ws, evaIds)
     : [];
   return { ralliedCount: allPlayers.length, spawnedEvas };
 }
@@ -1192,107 +1568,57 @@ export function useSdatPlayer(player, currentTick = 0) {
  * Plays a full scripted Neon Genesis Evangelion Anime Episode (Title Card + Japanese/English Subtitle +
  * Multi-Beat Character Dialogue + Full Co-Op Squad Teleport & All-3-EVA Launch Readiness + Episode Angel)!
  */
-export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
-  const ep = ANIME_EPISODES.find(e => e.ep === episodeNum) || ANIME_EPISODES[1];
+export function playAnimeEpisode(player, episodeNum, _spawnAngelFn = null) {
+  const ep = ANIME_EPISODES.find(entry => entry.ep === episodeNum);
+  if (!ep) return { ok: false, reason: "episode_not_found", episode: episodeNum };
   const ws = getWorldState();
   const ps = getPilotState(player);
-  if (!ws.animeStory) ws.animeStory = { currentEpisode: 0, completedEpisodes: [], startedAsShinji: true };
-  ws.animeStory.currentEpisode = ep.ep;
-  if (ep.ep >= 1 && ws.act === 0) ws.act = 1;
-  if (ep.ep >= 3 && ws.act < 2) ws.act = 2;
-  if (ep.ep >= 24 && ws.act < 3) ws.act = 3;
-  if (ep.autoDeployEva) {
-    ws.evaAssembled[ep.autoDeployEva] = true;
-    ws.evaAssembled.eva_unit_01 = true;
+  const currentMission = getCurrentStoryMission();
+  if (!isAnimeEpisodeUnlocked(ep, ws)) {
+    player?.sendMessage(
+      `§c[CHAPTER LOCKED] §f${ep.title} is not available yet. Current assignment: §e${currentMission?.title || "NERV briefing unavailable"}§f. The Episode Select is a replay journal; it cannot skip the campaign.`
+    );
+    return { ok: false, reason: "episode_locked", episode: ep.ep, currentMissionId: currentMission?.id || null };
   }
+
+  if (!ws.animeStory) ws.animeStory = { currentEpisode: 0, completedEpisodes: [], startedAsShinji: true };
+  if (!Array.isArray(ws.animeStory.completedEpisodes)) ws.animeStory.completedEpisodes = [];
+  ws.animeStory.currentEpisode = ep.ep;
+  if (!ws.animeStory.completedEpisodes.includes(ep.ep)) ws.animeStory.completedEpisodes.push(ep.ep);
   saveWorldState(ws);
 
-  // If jumping straight to Episode 1+ before Tokyo-2 is built, build Tokyo-2 & Central Dogma immediately!
-  if (ep.ep >= 1 && !ws.structuresBuilt.tokyo2 && player && player.dimension) {
-    buildNervHqAndTokyo2(player.dimension, player.location || { x: 0, y: 70, z: 0 }, {
-      survivalMode: true,
-      farFromAntarctica: true
-    });
-  }
-  const latestWs = getWorldState();
-  const squad = syncSquadNpcFill();
   const allPlayers = world.getAllPlayers ? world.getAllPlayers() : (player ? [player] : []);
   const isCoop = allPlayers.length >= 2;
-
-  // Ensure the ENTIRE 3-EVA squad (Humans + AI NPC Co-Pilots) deploys together in Central Dogma!
-  const dogma = latestWs.centralDogmaOrigin || latestWs.hqOrigin || player.location || { x: 0, y: 70, z: 0 };
-  if (ep.ep >= 1 && player && player.dimension) {
-    const dim = player.dimension;
-    // Teleport ALL online squad members together to Central Dogma if anyone is far away
-    allPlayers.forEach((p, idx) => {
-      try {
-        const loc = p.location || { x: 0, y: 70, z: 0 };
-        const distSq = (loc.x - dogma.x) ** 2 + (loc.z - dogma.z) ** 2;
-        if (distSq > 160 * 160) {
-          p.teleport({ x: dogma.x + (idx - 1) * 2, y: dogma.y + 1, z: dogma.z });
-        }
-      } catch {}
-    });
-
-    // ALWAYS deploy ALL 3 EVAs (00, 01, 02) whether 1, 2, or 3 players are online —
-    // AI NPC Rei & Asuka automatically fill any unfilled seats so the story plays out identically!
-    ensureSquadEvasReady(dim, latestWs, ["eva_unit_00", "eva_unit_01", "eva_unit_02"]);
-
-    // Equip EVERY online pilot with their Child's matching wearable Plugsuit & Episode signature weapon!
-    for (const p of allPlayers) {
-      const pPersona = getPilotPersona(p);
-      try {
-        const inv = p.getComponent("minecraft:inventory")?.container;
-        if (inv) {
-          let hasPlugsuit = false;
-          let hasWpn = !ep.grantWeapon;
-          const size = typeof inv.size === "number" ? inv.size : 0;
-          for (let i = 0; i < size; i++) {
-            const item = inv.getItem(i);
-            if (!item) continue;
-            if (item.typeId === pPersona.plugsuitItem || item.typeId === "ngtimpact:plugsuit_eva01") hasPlugsuit = true;
-            if (ep.grantWeapon && item.typeId === `ngtimpact:${ep.grantWeapon}`) hasWpn = true;
-          }
-          if (!hasPlugsuit) inv.addItem(new ItemStack(pPersona.plugsuitItem, 1));
-          if (!hasWpn && ep.grantWeapon) inv.addItem(new ItemStack(`ngtimpact:${ep.grantWeapon}`, 1));
-        }
-      } catch {}
-    }
-  }
-
-  // Authentic Neon Genesis Evangelion Anime Episode Title Card (Japanese + English + BGM + Sting!)
-  playBgmForAll(ep.bgm || "bgm_02_geofront", 0.70);
+  const squad = syncSquadNpcFill();
   const npcSummary = squad.npcUnits.length > 0
-    ? `AI NPC Co-Pilots active in ${squad.npcUnits.map(u => u.replace("eva_unit_", "UNIT-")).join(" & ")}`
-    : "Full 3-Human Co-Op Squad Active!";
-  for (const p of allPlayers) {
+    ? `AI co-pilots on standby in ${squad.npcUnits.map(unit => unit.replace("eva_unit_", "Unit-")).join(" and ")}`
+    : "Human pilot squad online";
+
+  // Episode Select is a presentation/replay surface only: it never assembles EVAs, teleports players,
+  // changes Acts, grants weapons, or spawns an Angel. Campaign deployments use the gated NERV mission board.
+  playBgmForAll(ep.bgm || "bgm_02_geofront", 0.70);
+  for (const pilot of allPlayers) {
     try {
-      p.camera?.fade({ fadeColor: { red: 0.02, green: 0.02, blue: 0.05 }, fadeTime: { fadeInTime: 0.35, holdTime: 1.0, fadeOutTime: 0.65 } });
-      p.onScreenDisplay?.setTitle(`§f§l${ep.jp}`, {
+      pilot.camera?.fade({ fadeColor: { red: 0.02, green: 0.02, blue: 0.05 }, fadeTime: { fadeInTime: 0.35, holdTime: 1.0, fadeOutTime: 0.65 } });
+      pilot.onScreenDisplay?.setTitle(`§f§l${ep.jp}`, {
         subtitle: `§6${ep.title}`,
         fadeInDuration: 10,
         stayDuration: 85,
         fadeOutDuration: 20
       });
     } catch {}
-    p.sendMessage(`§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
-    p.sendMessage(`§f§l${ep.jp}  §8//  §6§l${ep.title}`);
-    p.sendMessage(`§e[OBJECTIVE] §f${ep.objective}`);
-    p.sendMessage(`§b[3-EVA SQUAD READY] §fUnits §b00§f, §d01§f & §c02§f deployed — §7${npcSummary}`);
-    p.sendMessage(`§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+    pilot.sendMessage("§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    pilot.sendMessage(`§f§l${ep.jp}  §8//  §6§l${ep.title}`);
+    pilot.sendMessage(`§e[CHAPTER OBJECTIVE] §f${ep.objective}`);
+    pilot.sendMessage(`§b[CAMPAIGN JOURNAL] §7${npcSummary} — replay only; use the NERV Mission Briefing to deploy.`);
+    pilot.sendMessage("§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
   }
 
-  // Issue strictly PRIVATE individual unit commands for all 3 deployed EVAs (>1 EVA deployed!)
-  if (ep.ep >= 1) {
-    assignMultiEvaEpisodeCommands(ep, latestWs.campaignClockTicks || 0);
-  }
-
-  // Timed Multi-Beat Anime Scripted Dialogue
-  for (const beat of ep.beats) {
+  for (const beat of ep.beats || []) {
     const emitBeat = () => {
-      for (const p of world.getAllPlayers()) {
-        p.sendMessage(`${beat.speaker}§r: §f${beat.text}`);
-        playSoundSafe(p, "ngtimpact.sfx.cutscene_sting", { volume: 0.4 });
+      for (const pilot of world.getAllPlayers()) {
+        pilot.sendMessage(`${beat.speaker}§r: §f${beat.text}`);
+        playSoundSafe(pilot, "ngtimpact.sfx.cutscene_sting", { volume: 0.4 });
       }
     };
     if (beat.delay <= 0) emitBeat();
@@ -1301,27 +1627,15 @@ export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
     }
   }
 
-  // Spawn the Episode's Angel if applicable!
-  if (ep.angelId && typeof spawnAngelFn === "function" && player && player.dimension) {
-    const spawnPos = latestWs.hqOrigin
-      ? { x: latestWs.hqOrigin.x + 28, y: latestWs.hqOrigin.y + 4, z: latestWs.hqOrigin.z + 32 }
-      : { x: (player.location?.x || 0) + 28, y: (player.location?.y || 70) + 4, z: (player.location?.z || 0) + 32 };
-    const triggerSpawn = () => {
-      try { spawnAngelFn(player.dimension, ep.angelId, spawnPos); } catch {}
-    };
-    try { system.runTimeout(triggerSpawn, 60); } catch { triggerSpawn(); }
-  }
-
-  // Special Episode 24: Guide entire squad directly to Kaworu & Lilith in Terminal Dogma!
-  if (ep.ep === 24 && latestWs.terminalDogmaOrigin) {
-    allPlayers.forEach((p, idx) => {
-      try {
-        p.teleport({ x: latestWs.terminalDogmaOrigin.x + (idx - 1), y: latestWs.terminalDogmaOrigin.y + 1, z: latestWs.terminalDogmaOrigin.z - 4 });
-      } catch {}
-    });
-  }
-
-  return { episode: ep.ep, title: ep.title, angelId: ep.angelId, persona: ps.pilotCharacter, coopSquad: isCoop };
+  return {
+    ok: true,
+    episode: ep.ep,
+    title: ep.title,
+    angelId: ep.angelId,
+    persona: ps.pilotCharacter,
+    coopSquad: isCoop,
+    replayOnly: true
+  };
 }
 
 /**
@@ -1329,15 +1643,20 @@ export function playAnimeEpisode(player, episodeNum, spawnAngelFn = null) {
  * Shows live 3-Child Co-Op Roster (Shinji / Rei / Asuka), personalized Plugsuit/EVA launch, Squad Rally,
  * SDAT Cassette Player, and Full 12-Episode Select!
  */
-export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn = null) {
+export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn = null, openCampaignFn = null) {
   const squad = syncSquadNpcFill();
   const ws = getWorldState();
   const ps = getPilotState(player);
   const persona = getPilotPersona(player);
   const curEpNum = ws.animeStory?.currentEpisode ?? 0;
-  const curEp = ANIME_EPISODES.find(e => e.ep === curEpNum) || ANIME_EPISODES[0];
-  const curIdx = ANIME_EPISODES.findIndex(e => e.ep === curEp.ep);
-  const nextEp = ANIME_EPISODES[Math.min(ANIME_EPISODES.length - 1, curIdx + 1)];
+  const rememberedEp = ANIME_EPISODES.find(e => e.ep === curEpNum) || ANIME_EPISODES[0];
+  const campaignMission = getCurrentStoryMission();
+  const missionEpisode = campaignMission?.angel_id
+    ? ANIME_EPISODES.find(episode => episode.angelId === campaignMission.angel_id)
+    : campaignMission?.id === "antarctica_prologue" ? ANIME_EPISODES.find(episode => episode.ep === 0)
+    : campaignMission?.id === "kaworu_interlude" ? ANIME_EPISODES.find(episode => episode.ep === 24)
+    : null;
+  const curEp = missionEpisode || rememberedEp;
 
   // Build live 3-Child Squad Roster line (shows exact Human vs AI NPC Co-Pilot fill!)
   const onlinePlayers = world.getAllPlayers ? world.getAllPlayers() : [player];
@@ -1366,24 +1685,29 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
       `§f3-EVA Squad: ${rosterSlots}\n` +
       `${privateOrderLine}\n` +
       `${commonOrderLine ? commonOrderLine + "\n" : ""}` +
-      `§fCurrent Episode: §6${curEp.jp}\n` +
-      `§f${curEp.title}\n` +
+      `§fCurrent Campaign: §6${campaignMission?.title || curEp.title}\n` +
+      `§f${campaignMission?.objective || curEp.objective}\n` +
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `§eObjective: §f${curEp.objective}`
+      `§eChapter scenes are replays only; deployment order and timing are controlled by the NERV campaign board.`
     )
-    .button(`▶ PLAY NEXT: Ep.${nextEp.ep} — ${nextEp.title.split(":")[1]?.trim() || nextEp.title}`, "textures/items/gendo_letter")
+    .button(missionEpisode
+      ? `▶ PLAY CHAPTER SCENE: Ep.${missionEpisode.ep} — ${missionEpisode.title}`
+      : "📡 OPEN CURRENT NERV CAMPAIGN BRIEFING", "textures/items/gendo_letter")
     .button(`⚡ Equip ${persona.name.split(" ")[0]}'s Plugsuit + Prog Knife`, persona.plugsuitIcon)
     .button(`🤖 Launch / Board ${persona.unitName.split(" ")[1] || "EVA"} NOW`, "textures/items/eva_ctrl_primary_strike")
     .button(`🎧 Play SDAT Cassette (Track ${ps.sdatTrack || 25})`, "textures/items/sdat_player")
-    .button("📜 Episode Select (Ep. 01 – End of Eva)", "textures/items/nerv_field_guide")
+    .button("📜 Unlocked Chapter Scene Replays", "textures/items/nerv_field_guide")
     .button("👤 Switch Child (Shinji / Rei / Asuka)", "textures/items/sync_crystal")
-    .button("👥 Rally Squad & Deploy All 3 EVAs (Human + AI)", "textures/items/eva_ctrl_radio_panel")
-    .button("📡 Broadcast Common Squad Order (All EVAs)", "textures/items/eva_ctrl_at_field");
+    .button("👥 Rally Squad & Deploy Manufactured EVAs", "textures/items/eva_ctrl_radio_panel")
+    .button("📡 Broadcast Common Squad Order (All EVAs)", "textures/items/eva_ctrl_at_field")
+    .button("🗺 Story Campaign & Mission Board", "textures/items/seele_document");
 
   form.show(player).then(res => {
     if (res.canceled) return;
     if (res.selection === 0) {
-      playAnimeEpisode(player, nextEp.ep, spawnAngelFn);
+      if (missionEpisode) playAnimeEpisode(player, missionEpisode.ep, spawnAngelFn);
+      else if (typeof openCampaignFn === "function") openCampaignFn(player);
+      else player.sendMessage(`§e[CURRENT OBJECTIVE] §f${campaignMission?.objective || "Open the NERV Operations Manual for your mission."}`);
     } else if (res.selection === 1) {
       try {
         const inv = player.getComponent("minecraft:inventory")?.container;
@@ -1394,17 +1718,24 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
       } catch {}
       player.sendMessage(`§b[NERV LOCKER] §fEquipped ${persona.color}${persona.name}'s Plugsuit§f & §eProgressive Knife (PKN-01C)§f! Put the Plugsuit into your Chest Armor slot!`);
     } else if (res.selection === 2) {
-      if (player.dimension) ensureSquadEvasReady(player.dimension, getWorldState(), ["eva_unit_00", "eva_unit_01", "eva_unit_02"]);
-      if (typeof boardEvaFn === "function") boardEvaFn(player);
-      else playAnimeEpisode(player, Math.max(1, curEpNum), spawnAngelFn);
+      const latestWs = getWorldState();
+      const assembledEvas = Object.keys(latestWs.evaAssembled || {}).filter(evaId => latestWs.evaAssembled[evaId]);
+      if (assembledEvas.length === 0) {
+        player.sendMessage("§c[NO EVA ASSEMBLED] §fComplete the EVA Assembly Core objective before attempting to board or launch a unit.");
+      } else {
+        if (player.dimension) ensureSquadEvasReady(player.dimension, latestWs, assembledEvas);
+        if (typeof boardEvaFn === "function") boardEvaFn(player);
+        else player.sendMessage(`§b[NERV] §fManufactured units ready: ${assembledEvas.join(", ")}. Use an EVA to board.`);
+      }
     } else if (res.selection === 3) {
       useSdatPlayer(player, ws.campaignClockTicks || 0);
     } else if (res.selection === 4) {
       const epForm = new ActionFormData()
         .title("§6╔ ANIME EPISODE SELECT (EP.00 – EoE) ╗")
-        .body("§fChoose any iconic Neon Genesis Evangelion episode to play its cutscene, dialogue & Angel battle:");
+        .body("§fOnly reached campaign chapters can be replayed. Locked chapters cannot change the campaign's encounter order or spawn an enemy.");
       for (const e of ANIME_EPISODES) {
-        epForm.button(`Ep.${String(e.ep).padStart(2, "0")}: ${e.title.replace(/^EPISODE \d+:\s*|^PROLOGUE:\s*/, "")}`, "textures/items/gendo_letter");
+        const unlocked = isAnimeEpisodeUnlocked(e, getWorldState());
+        epForm.button(`${unlocked ? "§a[UNLOCKED]" : "§8[LOCKED]"} Ep.${String(e.ep).padStart(2, "0")}: ${e.title.replace(/^EPISODE \d+:\s*|^PROLOGUE:\s*/, "")}`, "textures/items/gendo_letter");
       }
       epForm.show(player).then(epRes => {
         if (epRes.canceled || epRes.selection === undefined) return;
@@ -1424,7 +1755,9 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
         if (ids[cRes.selection]) setPilotPersona(player, ids[cRes.selection], true);
       }).catch(() => {});
     } else if (res.selection === 6) {
-      rallyCoopSquadToCentralDogma(player, true);
+      const assembledEvas = Object.keys(getWorldState().evaAssembled || {}).filter(evaId => getWorldState().evaAssembled[evaId]);
+      if (assembledEvas.length === 0) player.sendMessage("§c[NO EVA ASSEMBLED] §fManufacture an EVA before squad rally deployment.");
+      else rallyCoopSquadToCentralDogma(player, true, assembledEvas);
     } else if (res.selection === 7) {
       const cmdForm = new ActionFormData()
         .title("§6╔ NERV COMMON SQUAD COMMANDS (ALL EVAs) ╗")
@@ -1445,6 +1778,9 @@ export function openShinjiStoryJournal(player, spawnAngelFn = null, boardEvaFn =
           broadcastCommonCommand(presets[cRes.selection], ws.campaignClockTicks || 0);
         }
       }).catch(() => {});
+    } else if (res.selection === 8) {
+      if (typeof openCampaignFn === "function") openCampaignFn(player);
+      else player.sendMessage("§b[STORY CAMPAIGN] §fOpen the NERV Operations Manual for the authored mission board.");
     }
   }).catch(() => {});
   return { episode: curEp.ep, persona: persona.id, squadSize: onlinePlayers.length, npcUnits: squad.npcUnits };

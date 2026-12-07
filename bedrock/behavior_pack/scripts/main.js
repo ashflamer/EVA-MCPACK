@@ -19,13 +19,14 @@ import {
   savePilotState
 } from "./systems/stateManager.js";
 import { tickDestructionQueue, tickStructureBuildQueue, registerRebuiltCityBlock, validateEvaCreationChamber, buildNervHqAndTokyo2, streamEvangelionWorldSector } from "./systems/worldBuilder.js";
-import { tickPilotedEvaSecond, tickNpcCoPilotEvas, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, boardNearestEva, syncMountedEvaPilot, syncPilotHeldWeaponToEva, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration, trainWithDummySystem } from "./systems/evaSystem.js";
+import { tickPilotedEvaSecond, tickNpcCoPilotEvas, tickEvaAssemblyJobsSecond, openEvaManufacturingMenu, boardEva, boardNearestEva, syncMountedEvaPilot, syncPilotHeldWeaponToEva, getEvaCombatStats, handleEvaControlItem, handleDirectWeaponUse, grantEvaHotbarControls, repairEvaSubsystems, reattachEvaLimb, runLclSyncCalibration, trainWithDummySystem, deployVolcanoMissionEva } from "./systems/evaSystem.js";
 import { spawnAngelEncounter, damageActiveAngel, getActiveEncounter, ensureActiveEncounterForNearbyAngels, handlePilotDisconnect, handlePilotReconnect, advanceRecoveryCampaignClock, tickActiveAngelAISecond } from "./systems/angelSystem.js";
 import {
   startAntarcticaPrologue,
   triggerSecondImpactTransition,
   tickOperationalClockAndSeele,
   tickCampaignScheduleSecond,
+  launchNextStoryMission,
   collectLilithSample,
   openMagiTerminalMenu,
   openStoryCampaignDialog,
@@ -46,6 +47,19 @@ import {
 import { handleDebugCommand, openAccessibilityConfigUI, openNervOperationsHub } from "./systems/debugCommands.js";
 
 let tickCounter = 0;
+
+function openCampaignBriefing(player, currentTick = tickCounter) {
+  const now = Math.max(Number(getWorldState().campaignClockTicks || 0), Number(currentTick || 0));
+  openStoryCampaignDialog(
+    player,
+    pilot => launchNextStoryMission(pilot, now, {
+      onSpawnAngel: spawnAngelEncounter,
+      onLaunchFinale: (dimension, campaignTick, location) => startSeeleMpEvaFinale(dimension, campaignTick, location)
+    }),
+    pilot => openNervOperationsHub(pilot, currentTick),
+    pilot => deployVolcanoMissionEva(pilot, null, now)
+  );
+}
 
 function giveItemSafe(player, itemId, amount = 1) {
   try {
@@ -141,7 +155,10 @@ export function useEmptyVialOnSampleTarget(player, targetEntity, currentTick = 0
   }
 
   if (target.typeId === "ngtimpact:adam_egg") {
-    consumeItemSafe(player, "ngtimpact:empty_sample_vial", 1);
+    if (!hasItemSafe(player, "ngtimpact:empty_sample_vial") || !consumeItemSafe(player, "ngtimpact:empty_sample_vial", 1)) {
+      player.sendMessage("§c[ANTARCTIC SAMPLE LOCKED] §fBring an Empty Sample Vial to Adam's Egg before the expedition can extract the sample.");
+      return { ok: false, reason: "empty_vial_required" };
+    }
     giveItemSafe(player, "ngtimpact:adam_sample", 3);
     try { player.playSound("random.orb", { volume: 1.0, pitch: 1.2 }); } catch {}
     player.sendMessage("§a[VIAL FILLED — ADAM SAMPLE] §fEmpty Glass Vial filled with §e3x Adam Sample§f! Initiating Act 1 transition...");
@@ -352,7 +369,7 @@ export function initializeThirdImpactPack() {
         startAntarcticaPrologue(player.dimension, player.location);
         if (typeof system?.runTimeout === "function") {
           system.runTimeout(() => {
-            try { openStoryCampaignDialog(player); } catch {}
+            try { openCampaignBriefing(player, tickCounter); } catch {}
           }, 80);
         }
       } else if (isLateJoin) {
@@ -400,8 +417,9 @@ export function initializeThirdImpactPack() {
       } else if (itemId === "ngtimpact:gendo_letter") {
         openShinjiStoryJournal(
           player,
-          (dim, aid, pos) => spawnAngelEncounter(dim, aid, pos),
-          (p) => { const r = boardNearestEva(p, tickCounter); if (r?.ok) grantEvaHotbarControls(p); return r; }
+          (dim, aid, pos, options) => spawnAngelEncounter(aid, dim, pos, options),
+          (p) => { const r = boardNearestEva(p, tickCounter); if (r?.ok) grantEvaHotbarControls(p); return r; },
+          (p) => openCampaignBriefing(p, tickCounter)
         );
       } else if (itemId === "ngtimpact:empty_sample_vial") {
         useEmptyVialOnSampleTarget(player, null, tickCounter);
@@ -472,6 +490,16 @@ export function initializeThirdImpactPack() {
       if (!player || !block) return;
 
       if (block.typeId === "ngtimpact:magi_terminal") {
+        const ws = getWorldState();
+        if (!ws.nervHqPowered) {
+          player.sendMessage("§c[MAGI OFFLINE] §fRestore NERV HQ power with an Umbilical Power Station before activating the MAGI Terminal.");
+          return;
+        }
+        if (!ws.magiTerminalOnline) {
+          ws.magiTerminalOnline = true;
+          saveWorldState(ws);
+          player.sendMessage("§b[MAGI ONLINE] §fMelchior-1, Balthasar-2, and Casper-3 accept the pilot's credentials.");
+        }
         openMagiTerminalMenu(player, openInWorldClassifiedArchive);
       } else if (block.typeId === "ngtimpact:eva_assembly_core") {
         openEvaManufacturingMenu(player, block.location, tickCounter);
@@ -514,7 +542,7 @@ export function initializeThirdImpactPack() {
         player,
         tid.replace("ngtimpact:npc_", ""),
         tickCounter,
-        (dim, aid, pos) => spawnAngelEncounter(dim, aid, pos),
+        (dim, aid, pos) => spawnAngelEncounter(aid, dim, pos),
         (p) => { const r = boardNearestEva(p, tickCounter); if (r?.ok) grantEvaHotbarControls(p); return r; }
       );
     }
@@ -557,7 +585,13 @@ export function initializeThirdImpactPack() {
           player.sendMessage("§a[NERV POWER RESTORED] §fUmbilical Power Station online! NERV HQ & Geofront grid energized!");
         }
       } else if (bid === "ngtimpact:magi_terminal") {
-        if (player) player.sendMessage("§b[MAGI ONLINE] §fMAGI Supercomputer Terminal installed! Interact with it to unlock NERV research.");
+        ws.magiTerminalOnline = Boolean(ws.nervHqPowered);
+        saveWorldState(ws);
+        if (player) player.sendMessage(
+          ws.magiTerminalOnline
+            ? "§b[MAGI ONLINE] §fMAGI Terminal installed and connected to NERV's restored power grid."
+            : "§c[MAGI STANDBY] §fTerminal installed; restore NERV HQ power before bringing MAGI online."
+        );
       } else if (bid === "ngtimpact:lcl_tank") {
         if (player) player.sendMessage("§b[LCL BAY READY] §fLCL Immersion Tank installed! Interact with it to run Sync Calibration.");
       } else if (bid === "ngtimpact:eva_assembly_core") {
@@ -621,12 +655,9 @@ export function initializeThirdImpactPack() {
 
       const allPlayers = world.getAllPlayers();
       const primaryDim = allPlayers.length > 0 ? allPlayers[0].dimension : null;
-      tickEvaAssemblyJobsSecond(primaryDim, tickCounter);
-      tickCampaignScheduleSecond(primaryDim, tickCounter, {
-        onSpawnAngel: spawnAngelEncounter,
-        onLaunchFinale: startSeeleMpEvaFinale
-      });
-      tickSeeleMpEvaFinaleSecond(primaryDim, tickCounter);
+      tickEvaAssemblyJobsSecond(primaryDim, ws.campaignClockTicks);
+      tickCampaignScheduleSecond(primaryDim, ws.campaignClockTicks);
+      tickSeeleMpEvaFinaleSecond(primaryDim, ws.campaignClockTicks);
 
       for (const player of allPlayers) {
         tickPilotedEvaSecond(player, tickCounter);

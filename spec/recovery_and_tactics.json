@@ -161,6 +161,7 @@
   "world_locations": [
     { "id": "antarctica_site", "name": "Antarctica Prologue Expedition Site", "act_min": 0, "coords": [0, 70, 0], "continuity": "project_original" },
     { "id": "tokyo2_perimeter", "name": "Tokyo-2 Fortified Perimeter", "act_min": 1, "coords": [0, 72, 120], "continuity": "deliberate_deviation" },
+    { "id": "un_carrier", "name": "UN Naval Carrier — Red Sea Operation", "act_min": 2, "coords": [0, 76, 50], "continuity": "canon" },
     { "id": "nerv_hq_bridge", "name": "NERV HQ Tactical Command Bridge", "act_min": 1, "coords": [0, 42, 0], "continuity": "canon" },
     { "id": "geofront_dome", "name": "GeoFront Subterranean Cavern", "act_min": 1, "coords": [0, 32, -40], "continuity": "canon" },
     { "id": "maintenance_bay", "name": "NERV EVA Cage & Maintenance Bay", "act_min": 1, "coords": [28, 36, -12], "continuity": "canon" },

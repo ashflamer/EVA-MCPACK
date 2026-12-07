@@ -16,7 +16,7 @@ import {
 } from "./stateManager.js";
 import { triggerCutscene } from "./cutsceneSystem.js";
 import { spawnAngelEncounter, neutralizeAngelAtField, damageActiveAngel, applyAngel9Choice } from "./angelSystem.js";
-import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice, openStoryCampaignDialog, getCurrentStoryMission } from "./storySystem.js";
+import { openMagiTerminalMenu, triggerSecondImpactTransition, collectLilithSample, performSpearSyncSacrifice, openStoryCampaignDialog, getCurrentStoryMission, launchNextStoryMission } from "./storySystem.js";
 import { beginInstrumentalitySequence, resolveEnding, openInWorldClassifiedArchive, startSeeleMpEvaFinale, presentFinalTitleCardAndFinishCampaign } from "./lclRealmSystem.js";
 import { boardEva, boardNearestEva, grantEvaHotbarControls, repairEvaSubsystems, deployEvaDuringRecovery, openEvaManufacturingMenu, toggleEvaCameraMode, trainWithDummySystem, deployVolcanoMissionEva } from "./evaSystem.js";
 import { buildNervHqAndTokyo2, findGroundY, flattenLocalBattleArena } from "./worldBuilder.js";
@@ -55,6 +55,20 @@ export function openRecoveryAndReadinessUI(player, currentTick = 0) {
   }).catch(() => {});
 }
 
+function resolveFastTravelDestination(ws, locationId) {
+  switch (locationId) {
+    case "antarctica_site": return ws.antarcticaOrigin || { x: 0, y: 70, z: 0 };
+    case "tokyo2_perimeter": return ws.hqOrigin ? { x: ws.hqOrigin.x, y: ws.hqOrigin.y + 1, z: ws.hqOrigin.z + 38 } : null;
+    case "nerv_hq_bridge": return ws.centralDogmaOrigin || ws.hqOrigin;
+    case "geofront_dome": return ws.centralDogmaOrigin || ws.hqOrigin;
+    case "maintenance_bay": return ws.evaBayOrigin;
+    case "terminal_dogma": return ws.terminalDogmaOrigin;
+    case "volcanic_site": return ws.volcanoOrigin;
+    case "un_carrier": return ws.gaghielCarrierOrigin;
+    default: return null;
+  }
+}
+
 export function openWorldMapAndGuideUI(player) {
   const ws = getWorldState();
   const locs = (SPEC.recovery?.world_locations || [])
@@ -67,26 +81,62 @@ export function openWorldMapAndGuideUI(player) {
   const liveCoords = [];
   if (ws.hqOrigin) liveCoords.push(`NERV HQ Shell: (${ws.hqOrigin.x}, ${ws.hqOrigin.y}, ${ws.hqOrigin.z}) — Power: ${ws.nervHqPowered ? "ONLINE" : "OFFLINE (craft & place Umbilical Power Station!)"}`);
   if (ws.evaBayOrigin) liveCoords.push(`EVA Cage Pad: (${ws.evaBayOrigin.x}, ${ws.evaBayOrigin.y}, ${ws.evaBayOrigin.z})`);
-  if (ws.terminalDogmaOrigin) liveCoords.push(`Terminal Dogma (Lilith): (${ws.terminalDogmaOrigin.x}, ${ws.terminalDogmaOrigin.y}, ${ws.terminalDogmaOrigin.z})`);
-  if (ws.volcanoOrigin) liveCoords.push(`Mt. Hakone Volcano: (${ws.volcanoOrigin.x}, ${ws.volcanoOrigin.y}, ${ws.volcanoOrigin.z})`);
+  if (ws.terminalDogmaOrigin && ws.discoveredLocations.includes("terminal_dogma")) liveCoords.push(`Terminal Dogma (Lilith): (${ws.terminalDogmaOrigin.x}, ${ws.terminalDogmaOrigin.y}, ${ws.terminalDogmaOrigin.z})`);
+  if (ws.volcanoOrigin && ws.discoveredLocations.includes("volcanic_site")) liveCoords.push(`Mt. Hakone Volcano: (${ws.volcanoOrigin.x}, ${ws.volcanoOrigin.y}, ${ws.volcanoOrigin.z})`);
+  if (ws.gaghielCarrierOrigin && ws.discoveredLocations.includes("un_carrier")) liveCoords.push(`UN Carrier: (${ws.gaghielCarrierOrigin.x}, ${ws.gaghielCarrierOrigin.y}, ${ws.gaghielCarrierOrigin.z})`);
 
   const survivalSteps = [
     "1. Mine the 7 underground ores below (Stone / Iron / Diamond pickaxes).",
-    "2. Craft & place Umbilical Power Station (restores NERV HQ power), MAGI Terminal & LCL Tank.",
+    "2. Craft & place an Umbilical Power Station, then activate the installed MAGI Terminal.",
     "3. Build/use an open-sky NERV Plating pad (24+ clear sky) & place your crafted EVA Assembly Core.",
     "4. Craft EVA parts (bakelite_composite, soul_matrix, nervsteel_ingot, crystallized_lcl, at_shard + Adam/Lilith sample) & interact with EVA Assembly Core!",
     "5. Craft your 3D EVA Weapons (Progressive Knife, Pallet Rifle, Positron Rifle, A.T. Field Blade & Spear of Longinus)."
   ].join("\n");
 
+  const travelStops = (SPEC.recovery?.world_locations || [])
+    .filter(loc => ws.discoveredLocations.includes(loc.id))
+    .map(loc => ({ loc, destination: resolveFastTravelDestination(ws, loc.id) }))
+    .filter(entry => entry.destination);
   const form = new ActionFormData()
-    .title("SURVIVAL BUILD GUIDE, LOCATIONS & ORES")
+    .title("NERV WORLD MAP & FAST TRAVEL")
     .body(
       `=== SURVIVAL PROGRESSION (CRAFT & BUILD YOURSELF) ===\n${survivalSteps}\n\n` +
       (liveCoords.length ? `=== LIVE WORLD COORDINATES ===\n${liveCoords.join("\n")}\n\n` : "") +
-      `=== STRATEGIC LOCATIONS ===\n${locs}\n\n=== RESOURCE & ORE GUIDE ===\n${ores}`
-    )
-    .button("Close");
-  form.show(player).catch(() => {});
+      `=== STRATEGIC LOCATIONS ===\n${locs}\n\n=== RESOURCE & ORE GUIDE ===\n${ores}\n\n` +
+      `Fast travel is limited to locations already introduced by the story (${travelStops.length} available).`
+    );
+  for (const { loc, destination } of travelStops) {
+    form.button(`FAST TRAVEL — ${loc.name}`, "textures/items/seele_document");
+  }
+  form.button("Close", "textures/items/nerv_field_guide");
+  form.show(player).then(res => {
+    if (res.canceled || res.selection === undefined || res.selection >= travelStops.length) return;
+    const { loc, destination } = travelStops[res.selection];
+    try {
+      player.teleport({ x: destination.x, y: destination.y + 1, z: destination.z });
+      player.sendMessage(`§b[NERV TRANSIT] §fFast-travelled to §e${loc.name}§f (${destination.x}, ${destination.y}, ${destination.z}).`);
+    } catch {
+      player.sendMessage(`§c[NERV TRANSIT FAILED] §fCould not reach ${loc.name}; travel there on foot from the current region.`);
+    }
+  }).catch(() => {});
+}
+
+function launchCampaignFromHub(player, currentTick) {
+  const now = Math.max(Number(getWorldState().campaignClockTicks || 0), Number(currentTick || 0));
+  return launchNextStoryMission(player, now, {
+    onSpawnAngel: spawnAngelEncounter,
+    onLaunchFinale: (dimension, campaignTick, location) => startSeeleMpEvaFinale(dimension, campaignTick, location)
+  });
+}
+
+function openCampaignFromHub(player, currentTick) {
+  const now = Math.max(Number(getWorldState().campaignClockTicks || 0), Number(currentTick || 0));
+  return openStoryCampaignDialog(
+    player,
+    pilot => launchCampaignFromHub(pilot, now),
+    openWorldMapAndGuideUI,
+    pilot => deployVolcanoMissionEva(pilot, null, now)
+  );
 }
 
 export function openNervOperationsHub(player, currentTick = 0) {
@@ -94,15 +144,19 @@ export function openNervOperationsHub(player, currentTick = 0) {
   const ps = getPilotState(player);
   const m = getCurrentStoryMission();
   const recTag = ws.recovery.active ? " | §cRECOVERY" : "";
+  const missionTitle = m?.title || "STORY CAMPAIGN — awaiting NERV briefing";
+  const missionObjective = m?.objective || "Check the campaign spec and restore world data.";
+  const storyAngelCount = Math.min((ws.angelsDefeated || []).filter(id => (SPEC.campaign?.angel_order || []).includes(id)).length, (SPEC.campaign?.angel_order || []).length);
+  const finaleDone = Number(ws.mpEvaFinalePhase || 0) >= 2 || Boolean(ws.storyCampaign?.completedMissionIds?.includes("mp_eva_s2_assault"));
   const form = new ActionFormData()
     .title("§9╔ NERV OPERATIONS MANUAL ╗")
     .body(
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `§e▶ ${m.title}\n` +
-      `§aObjective: §f${m.objective}\n` +
+      `§e▶ ${missionTitle}\n` +
+      `§aObjective: §f${missionObjective}\n` +
       `§8━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       `§fAct ${ws.act} §8| §fState: §b${ws.battleState}${recTag} §8| §fTokyo-2: §a${ws.cityIntegrity}%\n` +
-      `§fAngels: §c${ws.angelsDefeated.length}/10 §8| §fSync: §b${ps.syncRate}% §8| §fTrauma: §c${ps.traumaTier}/5`
+      `§fStory Angels: §c${storyAngelCount}/${(SPEC.campaign?.angel_order || []).length} §8| §fSEELE Finale: §d${finaleDone ? "COMPLETE" : "PENDING"} §8| §fSync: §b${ps.syncRate}% §8| §fTrauma: §c${ps.traumaTier}/5`
     )
     .button("MAGI Supercomputer", "textures/items/sync_crystal")
     .button("Performance & Settings", "textures/items/nerv_field_guide")
@@ -156,12 +210,8 @@ export function openNervOperationsHub(player, currentTick = 0) {
         } catch {}
       }
     } else if (res.selection === 3) {
-      const nextNum = Math.min(10, ws.angelsDefeated.length + 1);
-      spawnAngelEncounter(nextNum, player.dimension, {
-        x: Math.floor(player.location.x) + 24,
-        y: Math.floor(player.location.y),
-        z: Math.floor(player.location.z) + 24
-      });
+      const result = launchCampaignFromHub(player, currentTick);
+      if (!result?.ok) player.sendMessage(`§6[NERV DEPLOYMENT] §f${result?.reason || "Mission unavailable"}. Check the campaign briefing and MAGI countdown.`);
     } else if (res.selection === 4) {
       openRecoveryAndReadinessUI(player, currentTick);
     } else if (res.selection === 5) {
@@ -171,14 +221,7 @@ export function openNervOperationsHub(player, currentTick = 0) {
     } else if (res.selection === 7) {
       boardNearestEva(player);
     } else if (res.selection === 8) {
-      openStoryCampaignDialog(player, (p) => {
-        const nextNum = Math.min(10, ws.angelsDefeated.length + 1);
-        spawnAngelEncounter(nextNum, p.dimension, {
-          x: Math.floor(p.location.x) + 24,
-          y: Math.floor(p.location.y),
-          z: Math.floor(p.location.z) + 24
-        });
-      });
+      openCampaignFromHub(player, currentTick);
     }
   }).catch(() => {});
 }
@@ -233,7 +276,7 @@ export function handleDebugCommand(player, rawMessage, currentTick = 0) {
     }
 
     case "story": {
-      openStoryCampaignDialog(player);
+      openCampaignFromHub(player, currentTick);
       return true;
     }
 

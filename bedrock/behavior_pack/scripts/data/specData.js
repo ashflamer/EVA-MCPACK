@@ -3704,6 +3704,332 @@ export const SPEC = {
       "behavior": "If the bonded Lilith pilot disconnects permanently or admin reassigns, NERV Command authorizes emergency neural transfer so Eva Unit 01 and the Spear of Longinus Sync Sacrifice can never softlock a multiplayer server."
     }
   },
+  "campaign": {
+    "schema_version": "1.0.0",
+    "title": "Neon Genesis: Third Impact \u2014 Story Campaign",
+    "continuity": "anime_aligned_with_documented_project_adaptations",
+    "encounter_policy": "authored_order_only",
+    "random_campaign_encounters": false,
+    "initial_angel_id": "sachiel",
+    "first_angel_delay_days": 10,
+    "final_preparation_days": 20,
+    "volcano_mission_id": "sandalphon",
+    "naval_mission_id": "gaghiel",
+    "angel_order": [
+      "sachiel",
+      "shamshel",
+      "ramiel",
+      "gaghiel",
+      "israfel",
+      "sandalphon",
+      "matarael",
+      "sahaquiel",
+      "bardiel_rogue"
+    ],
+    "missions": [
+      {
+        "id": "antarctica_prologue",
+        "chapter": 1,
+        "act": 0,
+        "kind": "prologue",
+        "episode": 0,
+        "title": "PROLOGUE \u2014 THE ICE VAULT",
+        "speaker": "Dr. Ritsuko Akagi",
+        "location_id": "antarctica_site",
+        "briefing": "Antarctica, 2000. Enter the research vault, examine Adam's Egg, and recover the samples before the expedition's last transmission cuts out.",
+        "objective": "Use an Empty Sample Vial on Adam's Egg to secure the samples and begin the Second Impact transition.",
+        "completion": "second_impact_transition",
+        "icon": "textures/items/adam_sample"
+      },
+      {
+        "id": "tokyo2_reconstruction",
+        "chapter": 2,
+        "act": 1,
+        "kind": "preparation",
+        "title": "ACT I \u2014 WAKE THE GEOFONT",
+        "speaker": "Misato Katsuragi",
+        "location_id": "nerv_hq_bridge",
+        "briefing": "Fifteen years later, Tokyo-2 is NERV's last line. Meet the operations crew, restore the Geofront grid, and prepare the city before the first Pattern Blue alert.",
+        "objective": "Restore NERV HQ power with an Umbilical Power Station and bring the MAGI Terminal online.",
+        "completion": "nerv_hq_powered",
+        "icon": "textures/items/nerv_field_guide"
+      },
+      {
+        "id": "eva00_assembly",
+        "chapter": 3,
+        "act": 1,
+        "kind": "preparation",
+        "title": "ACT I \u2014 FIRST ACTIVATION",
+        "speaker": "Dr. Ritsuko Akagi",
+        "location_id": "maintenance_bay",
+        "briefing": "The city is powered, but NERV cannot defend it without an active Bio-Unit. Complete the first launchable EVA and run the pre-invasion readiness checks.",
+        "objective": "Assemble EVA Unit-00 in the Creation Chamber. MAGI then begins the fixed ten-day warning window for Sachiel.",
+        "completion": "eva_unit_00_assembled",
+        "icon": "textures/items/eva_ctrl_primary_strike"
+      },
+      {
+        "id": "sachiel",
+        "chapter": 4,
+        "act": 2,
+        "kind": "angel",
+        "episode": 1,
+        "angel_id": "sachiel",
+        "days_after_previous": 10,
+        "title": "EPISODE 01 \u2014 ANGEL ATTACK: SACHIEL",
+        "speaker": "Misato Katsuragi",
+        "location_id": "tokyo2_perimeter",
+        "spawn_anchor": "tokyo2",
+        "spawn_offset": [
+          28,
+          4,
+          32
+        ],
+        "briefing": "Pattern Blue at the Tokyo-2 perimeter. Sachiel is the first combat deployment: learn to raise an A.T. Field, close safely, and expose the core.",
+        "objective": "Launch an EVA and neutralize the Third Angel, Sachiel, before its self-destruct reaches the city.",
+        "completion": "angel_defeated",
+        "icon": "textures/items/at_shard"
+      },
+      {
+        "id": "shamshel",
+        "chapter": 5,
+        "act": 2,
+        "kind": "angel",
+        "episode": 3,
+        "angel_id": "shamshel",
+        "days_after_previous": 10,
+        "title": "EPISODE 03 \u2014 THE TRANSFER: SHAMSHEL",
+        "speaker": "Makoto Hyuga",
+        "location_id": "tokyo2_perimeter",
+        "spawn_anchor": "tokyo2",
+        "spawn_offset": [
+          -30,
+          12,
+          22
+        ],
+        "briefing": "A new Pattern Blue approaches. Shamshel's energy whips can sever an EVA's umbilical cable; maintain formation and watch the battery clock.",
+        "objective": "Cut through Shamshel's whip range, protect the power cable, and destroy its core.",
+        "completion": "angel_defeated",
+        "icon": "textures/items/eva_ctrl_cable_toggle"
+      },
+      {
+        "id": "ramiel",
+        "chapter": 6,
+        "act": 2,
+        "kind": "angel",
+        "episode": 6,
+        "angel_id": "ramiel",
+        "days_after_previous": 10,
+        "title": "EPISODE 06 \u2014 OPERATION YASHIMA: RAMIEL",
+        "speaker": "Misato Katsuragi",
+        "location_id": "tokyo2_perimeter",
+        "spawn_anchor": "tokyo2",
+        "spawn_offset": [
+          0,
+          18,
+          -38
+        ],
+        "briefing": "Ramiel's particle beam can pierce an A.T. Field. MAGI assigns a coordinated shield-and-rifle operation instead of a frontal charge.",
+        "objective": "Hold the shield line, charge the Positron Rifle, and land a precise core shot.",
+        "completion": "angel_defeated",
+        "icon": "textures/items/positron_rifle"
+      },
+      {
+        "id": "gaghiel",
+        "chapter": 7,
+        "act": 2,
+        "kind": "angel",
+        "episode": 8,
+        "angel_id": "gaghiel",
+        "days_after_previous": 5,
+        "title": "EPISODE 08 \u2014 ASUKA ARRIVES: GAGHIEL",
+        "speaker": "Asuka Langley Soryu",
+        "location_id": "un_carrier",
+        "spawn_anchor": "carrier",
+        "spawn_offset": [
+          0,
+          8,
+          0
+        ],
+        "briefing": "Asuka and EVA-02 arrive with the UN carrier group. Gaghiel attacks from the Red Sea; this is a naval rescue, not a volcano mission.",
+        "objective": "Defend the carrier, deploy the assigned EVA squad, and bring Gaghiel down.",
+        "completion": "angel_defeated",
+        "icon": "textures/items/eva_ctrl_grapple"
+      },
+      {
+        "id": "israfel",
+        "chapter": 8,
+        "act": 2,
+        "kind": "angel",
+        "episode": 9,
+        "angel_id": "israfel",
+        "days_after_previous": 10,
+        "title": "EPISODE 09 \u2014 BOTH OF YOU, DANCE: ISRAFEL",
+        "speaker": "Misato Katsuragi",
+        "location_id": "tokyo2_perimeter",
+        "spawn_anchor": "tokyo2",
+        "spawn_offset": [
+          32,
+          2,
+          30
+        ],
+        "briefing": "Israfel divides into two cores. NERV replaces solo aggression with a rehearsed, synchronized two-unit plan.",
+        "objective": "Coordinate both EVA pilots and destroy Israfel's twin cores inside the synchronization window.",
+        "completion": "angel_defeated",
+        "icon": "textures/items/eva_ctrl_radio_panel"
+      },
+      {
+        "id": "sandalphon",
+        "chapter": 9,
+        "act": 2,
+        "kind": "angel",
+        "episode": 10,
+        "angel_id": "sandalphon",
+        "days_after_previous": 5,
+        "title": "EPISODE 10 \u2014 MAGMADIVER: SANDALPHON",
+        "speaker": "Dr. Ritsuko Akagi",
+        "location_id": "volcanic_site",
+        "spawn_anchor": "volcano",
+        "spawn_offset": [
+          0,
+          0,
+          0
+        ],
+        "briefing": "Thermal readings point to Sandalphon inside the Mount Hakone caldera. This is the campaign's single-EVA D-Type Prog Suit operation.",
+        "objective": "Equip one EVA with the Volcano Prog Suit, descend into the caldera, and neutralize Sandalphon.",
+        "completion": "angel_defeated",
+        "icon": "textures/items/eva_coolant_module"
+      },
+      {
+        "id": "matarael",
+        "chapter": 10,
+        "act": 2,
+        "kind": "angel",
+        "episode": 11,
+        "angel_id": "matarael",
+        "days_after_previous": 10,
+        "title": "EPISODE 11 \u2014 THE DAY TOKYO-2 STOOD STILL: MATARAEL",
+        "speaker": "Maya Ibuki",
+        "location_id": "geofront_dome",
+        "spawn_anchor": "tokyo2",
+        "spawn_offset": [
+          0,
+          14,
+          -26
+        ],
+        "briefing": "A blackout traps NERV inside the Geofront. Matarael's acid eye is descending through the shaft while radar and the normal HUD are unavailable.",
+        "objective": "Use tactical illumination, restore a safe launch route, and destroy Matarael's exposed core.",
+        "completion": "angel_defeated",
+        "icon": "textures/items/flare_launcher"
+      },
+      {
+        "id": "sahaquiel",
+        "chapter": 11,
+        "act": 2,
+        "kind": "angel",
+        "episode": 12,
+        "angel_id": "sahaquiel",
+        "days_after_previous": 10,
+        "title": "EPISODE 12 \u2014 THE ORBITAL INTERCEPT: SAHAQUIEL",
+        "speaker": "Misato Katsuragi",
+        "location_id": "tokyo2_perimeter",
+        "spawn_anchor": "tokyo2",
+        "spawn_offset": [
+          0,
+          62,
+          0
+        ],
+        "briefing": "Sahaquiel is falling toward Tokyo-2. The squad must intercept it in the air and keep the impact away from the city grid.",
+        "objective": "Reach Sahaquiel, hold it with the EVA A.T. Fields, and shatter its core before impact.",
+        "completion": "angel_defeated",
+        "icon": "textures/items/eva_ctrl_at_field"
+      },
+      {
+        "id": "bardiel_rogue",
+        "chapter": 12,
+        "act": 3,
+        "kind": "angel",
+        "episode": 18,
+        "angel_id": "bardiel_rogue",
+        "days_after_previous": 10,
+        "title": "EPISODE 18 \u2014 THE CHOICE OF LIFE: BARDIEL",
+        "speaker": "Commander Gendo Ikari",
+        "location_id": "tokyo2_perimeter",
+        "spawn_anchor": "tokyo2",
+        "spawn_offset": [
+          22,
+          2,
+          -22
+        ],
+        "briefing": "Bardiel has infected an EVA frame. A pilot may still be inside. NERV presents the Dummy System choice before authorizing the fight.",
+        "objective": "Make the Dummy System decision, then stop Bardiel while limiting harm to the trapped pilot.",
+        "completion": "angel_defeated",
+        "icon": "textures/items/seele_keycard"
+      },
+      {
+        "id": "kaworu_interlude",
+        "chapter": 13,
+        "act": 3,
+        "kind": "optional_interlude",
+        "episode": 24,
+        "optional": true,
+        "unlock_after": "bardiel_rogue",
+        "title": "EPISODE 24 \u2014 THE FIFTH VISITOR",
+        "speaker": "Kaworu Nagisa",
+        "location_id": "terminal_dogma",
+        "briefing": "A quiet optional interlude follows Bardiel: meet Kaworu in Terminal Dogma, question what SEELE and NERV have hidden, and decide how much of the bond to pursue.",
+        "objective": "Find Kaworu in Terminal Dogma and speak with him. This character appears only after the story reaches this chapter.",
+        "completion": "kaworu_bond_milestone",
+        "icon": "textures/items/lcl_pool_block"
+      },
+      {
+        "id": "final_preparations",
+        "chapter": 14,
+        "act": 3,
+        "kind": "final_prep",
+        "title": "ACT III \u2014 TWENTY DAYS BEFORE THE ASSAULT",
+        "speaker": "Misato Katsuragi",
+        "location_id": "nerv_hq_bridge",
+        "briefing": "The nine authored Angel encounters are over. SEELE is moving its Mass-Production Eva units. Use the fixed preparation window to repair, resupply, and ready the squad.",
+        "objective": "Prepare the three EVA units for the Mass-Production S\u00b2-Engine assault. The final enemy is SEELE's Eva squadron, not an Angel.",
+        "completion": "finale_launch",
+        "icon": "textures/items/spear_of_longinus"
+      },
+      {
+        "id": "mp_eva_s2_assault",
+        "chapter": 15,
+        "act": 3,
+        "kind": "finale",
+        "episode": 26,
+        "angel_id": "mp_eva_s2_assault",
+        "location_id": "tokyo2_perimeter",
+        "spawn_anchor": "tokyo2",
+        "spawn_offset": [
+          0,
+          92,
+          0
+        ],
+        "title": "END OF EVANGELION \u2014 SEELE'S MASS-PRODUCTION EVA ASSAULT",
+        "speaker": "SEELE Council",
+        "briefing": "White wings cross the sky above Tokyo-2. SEELE's Mass-Production Eva squadron descends to begin the Human Instrumentality scenario.",
+        "objective": "Survive the scripted Unit-00/02 defense and Unit-01 ascent, then enter the Instrumentality sequence.",
+        "completion": "finale_complete",
+        "icon": "textures/items/spear_of_longinus"
+      },
+      {
+        "id": "instrumentality",
+        "chapter": 16,
+        "act": 4,
+        "kind": "ending",
+        "title": "ACT IV \u2014 THE LCL VOID",
+        "speaker": "Voice of Instrumentality",
+        "location_id": "lcl_realm",
+        "briefing": "With the final assault concluded, each pilot faces the Instrumentality questions alone. The ending is personal: the pilot's answers decide what they return to.",
+        "objective": "Complete the five LCL Void questions and choose the outcome for your pilot.",
+        "completion": "campaign_complete",
+        "icon": "textures/items/crystallized_lcl"
+      }
+    ]
+  },
   "recovery": {
     "schema_version": "2.2.0",
     "continuity_registry": {
@@ -3917,6 +4243,17 @@ export const SPEC = {
           120
         ],
         "continuity": "deliberate_deviation"
+      },
+      {
+        "id": "un_carrier",
+        "name": "UN Naval Carrier \u2014 Red Sea Operation",
+        "act_min": 2,
+        "coords": [
+          0,
+          76,
+          50
+        ],
+        "continuity": "canon"
       },
       {
         "id": "nerv_hq_bridge",
