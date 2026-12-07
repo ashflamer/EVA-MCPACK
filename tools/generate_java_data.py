@@ -197,7 +197,12 @@ def main():
         + [(i["id"], i["name"]) for i in materials["crafted_materials"]]
         + [(w["id"], w["name"]) for w in materials["weapons"]]
     )
-    voxel_3d_items = {"spear_of_longinus", "progressive_knife", "positron_rifle", "pallet_rifle", "at_field_blade", "umbilical_cable_segment"}
+    # Preserve hand-authored voxel item models as well as the generated weapon models.
+    # Replacement limbs are repair parts with dedicated 3D meshes, not flat icon sprites.
+    voxel_3d_items = {
+        "spear_of_longinus", "progressive_knife", "positron_rifle", "pallet_rifle",
+        "at_field_blade", "umbilical_cable_segment", "eva_replacement_arm", "eva_replacement_leg",
+    }
     for iid, iname in all_items:
         lang[f"item.{ns}.{iid}"] = iname
         if iid in voxel_3d_items and (ASSETS / "models" / "item" / f"{iid}.json").exists():

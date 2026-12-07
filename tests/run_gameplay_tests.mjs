@@ -2866,4 +2866,43 @@ test("56. Reference-guided EVA silhouettes, Israfel twin forms, Matarael eight-l
   }
 });
 
+test("57. Generator parity, hand-fitted giant hitboxes & voxel replacement-limb models", () => {
+  const branding = JSON.parse(fs.readFileSync(path.resolve("spec/branding.json"), "utf-8"));
+  const specModule = fs.readFileSync(path.resolve("bedrock/behavior_pack/scripts/data/specData.js"), "utf-8");
+  const specMatch = specModule.match(/export const SPEC = (\{[\s\S]*\});\s*$/);
+  assert.ok(specMatch, "Generated Bedrock specData.js must export its JSON bundle.");
+  assert.deepEqual(JSON.parse(specMatch[1]).branding, branding,
+    "Bedrock runtime branding must mirror spec/branding.json.");
+  const javaBranding = JSON.parse(fs.readFileSync(
+    path.resolve("java/common/src/main/resources/data/ngtimpact/spec/branding.json"), "utf-8"));
+  assert.deepEqual(javaBranding, branding, "Java runtime branding must mirror spec/branding.json.");
+
+  const expectedHitboxes = {
+    eva_unit_00: [1.8, 6.89],
+    eva_unit_02: [1.8, 6.89],
+    mp_eva_s2: [6.91, 9.16],
+    angel_mp_eva_s2_assault: [6.91, 9.16],
+    angel_israfel: [1.88, 4.72],
+    angel_sandalphon: [4.89, 1.81],
+    angel_matarael: [2.48, 3.39],
+  };
+  for (const [entityId, [width, height]] of Object.entries(expectedHitboxes)) {
+    const entity = JSON.parse(fs.readFileSync(
+      path.resolve(`bedrock/behavior_pack/entities/${entityId}.json`), "utf-8"))["minecraft:entity"];
+    assert.equal(entity.components["minecraft:collision_box"].width, width,
+      `${entityId} should preserve its calibrated hitbox width through generation.`);
+    assert.equal(entity.components["minecraft:collision_box"].height, height,
+      `${entityId} should preserve its calibrated hitbox height through generation.`);
+  }
+
+  const itemModelDir = path.resolve("java/common/src/main/resources/assets/ngtimpact/models/item");
+  for (const limb of ["eva_replacement_arm", "eva_replacement_leg"]) {
+    const model = JSON.parse(fs.readFileSync(path.join(itemModelDir, `${limb}.json`), "utf-8"));
+    assert.ok(Array.isArray(model.elements) && model.elements.length >= 3,
+      `${limb} must stay a detailed 3D voxel model, not fall back to a flat generated icon.`);
+    assert.equal(model.textures["0"], `ngtimpact:entity/weapon_${limb}`,
+      `${limb} must keep its dedicated generated texture.`);
+  }
+});
+
 console.log(`\nALL ${passed} END-TO-END GAMEPLAY, MULTIPLAYER, RECOVERY, RITSUKO, WORLDGEN, GIANT-SCALE, ANTI-JITTER, MOBILE-4GB PROFILE & ATERNOS TESTS PASSED WITH 0 ERRORS!`);

@@ -13,7 +13,7 @@ export const SPEC = {
       "tagline": "The Angels are coming. The Evas are waiting. The choice \u2014 always \u2014 is yours."
     },
     "versions": {
-      "mod_version": "2.1.0",
+      "mod_version": "2.7.0",
       "java": {
         "target_minecraft": "26.3",
         "supported_minecraft": [
