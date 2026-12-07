@@ -2,12 +2,12 @@
  * Tokyo-2 Ultra-Lean Zero-Lag World Builder & Flat Battle Arena Generator (Aternos 20-TPS Safe!)
  * - Strictly fits all landmarks within Aternos's 4-chunk (64-block) loaded radius so EVERY building & NPC renders!
  * - Executes at most 1 small fill every 2 ticks (<= 1,600 blocks) and <= 48 fine blocks/tick (24 Low-End) — ZERO LAG!
- * - Spawns all 6 NERV NPCs, Lilith, Adam's Egg & SEELE Helicopter early on solid ground pads (never stuck behind 600 fills!)
+ * - Introduces NPCs and set pieces at their authored story chapters; no random Angel or late-cast spawns.
  * - Flattens a clean battle plaza so giant EVAs & Angels fight smoothly without getting stuck on hills!
  */
 
 import { world, system } from "@minecraft/server";
-import { getWorldState, saveWorldState, getPilotState, savePilotState } from "./stateManager.js";
+import { getWorldState, saveWorldState, getPilotState, savePilotState, discoverLocation } from "./stateManager.js";
 import { broadcastRadioTransmission, broadcastSound } from "./audioSystem.js";
 
 const destructionQueue = [];
@@ -34,6 +34,112 @@ export function getPendingStructureBlockCount() {
 export function clearStructureBuildQueue() {
   structureQueue.length = 0;
   buildTickDivider = 0;
+}
+
+const STORY_GATED_NPC_IDS = ["asuka", "kaworu"];
+
+function isStoryNpcUnlocked(npcId, ws = getWorldState()) {
+  if (npcId === "asuka") {
+    return ws.campaignSchedule?.nextAngelId === "gaghiel"
+      || (ws.angelsDefeated || []).includes("gaghiel");
+  }
+  if (npcId === "kaworu") {
+    return ws.campaignSchedule?.nextAngelId === "mp_eva_s2_assault"
+      || (ws.angelsDefeated || []).includes("bardiel_rogue");
+  }
+  return true;
+}
+
+function getStoryNpcSpawn(npcId, ws = getWorldState()) {
+  if (npcId === "asuka") {
+    const anchor = ws.gaghielCarrierOrigin || ws.hqOrigin;
+    if (!anchor) return null;
+    return {
+      typeId: "ngtimpact:npc_asuka",
+      pos: { x: anchor.x + 4, y: anchor.y + 1, z: anchor.z + 5 },
+      nameTag: "§cAsuka Langley Soryu §7[UN Carrier Arrival — Talk]"
+    };
+  }
+  if (npcId === "kaworu") {
+    const anchor = ws.terminalDogmaOrigin || ws.secretTerminalDogmaOrigin || ws.centralDogmaOrigin || ws.hqOrigin;
+    if (!anchor) return null;
+    return {
+      typeId: "ngtimpact:npc_kaworu",
+      pos: { x: anchor.x + 2, y: anchor.y + 1, z: anchor.z + 2 },
+      nameTag: "§dKaworu Nagisa §7[Terminal Dogma — Optional Story]"
+    };
+  }
+  return null;
+}
+
+/**
+ * Spawns a named story character only when the authored campaign reaches their introduction.
+ * Asuka arrives with the Gaghiel/UN carrier chapter; Kaworu appears after Bardiel, at Terminal Dogma.
+ */
+export function spawnStoryCharacter(dimension, npcId) {
+  const ws = getWorldState();
+  if (!STORY_GATED_NPC_IDS.includes(npcId) || !isStoryNpcUnlocked(npcId, ws)) {
+    return { spawned: false, reason: "story_locked" };
+  }
+  if (!dimension || typeof dimension.spawnEntity !== "function") {
+    return { spawned: false, reason: "no_dimension" };
+  }
+  const spawn = getStoryNpcSpawn(npcId, ws);
+  if (!spawn) return { spawned: false, reason: "location_unavailable" };
+
+  try {
+    const existing = typeof dimension.getEntities === "function"
+      ? dimension.getEntities({ type: spawn.typeId })
+      : [];
+    const present = existing.find(entity => entity && !entity.removed);
+    if (present) {
+      try {
+        present.teleport?.(spawn.pos);
+        present.nameTag = spawn.nameTag;
+      } catch {}
+      return { spawned: false, alreadyPresent: true, entity: present, location: spawn.pos };
+    }
+  } catch {}
+
+  try {
+    const entity = dimension.spawnEntity(spawn.typeId, spawn.pos);
+    if (!entity) return { spawned: false, reason: "spawn_failed" };
+    entity.nameTag = spawn.nameTag;
+    return { spawned: true, entity, location: spawn.pos };
+  } catch {
+    return { spawned: false, reason: "spawn_failed" };
+  }
+}
+
+/**
+ * Repairs old saves that placed late-story characters in NERV HQ at world creation.
+ * Locked character entities are removed; unlocked ones are spawned once at their chapter location.
+ */
+export function syncStoryCharacterAvailability(dimension) {
+  if (!dimension || typeof dimension.getEntities !== "function") return { checked: 0, spawned: [], removed: [] };
+  const ws = getWorldState();
+  const spawned = [];
+  const removed = [];
+
+  for (const npcId of STORY_GATED_NPC_IDS) {
+    const typeId = `ngtimpact:npc_${npcId}`;
+    let entities = [];
+    try { entities = dimension.getEntities({ type: typeId }) || []; } catch {}
+    if (isStoryNpcUnlocked(npcId, ws)) {
+      const result = spawnStoryCharacter(dimension, npcId);
+      if (result.spawned) spawned.push(npcId);
+    } else {
+      for (const entity of entities) {
+        try {
+          if (entity && !entity.removed && typeof entity.remove === "function") {
+            entity.remove();
+            removed.push(npcId);
+          }
+        } catch {}
+      }
+    }
+  }
+  return { checked: STORY_GATED_NPC_IDS.length, spawned, removed };
 }
 
 const NON_GROUND_BLOCKS = new Set([
@@ -89,6 +195,61 @@ export function findGroundY(dimension, x, z, fallbackY = 70) {
     } catch {}
   }
   return clampedFallback;
+}
+
+/**
+ * Builds a compact, authored UN carrier arena for Gaghiel's Red Sea encounter.
+ * It is created only when that campaign chapter is scheduled; it is never a random worldgen structure.
+ */
+export function buildGaghielCarrier(dimension) {
+  const ws = getWorldState();
+  if (ws.structuresBuilt?.gaghielCarrier && ws.gaghielCarrierOrigin) {
+    return { alreadyBuilt: true, origin: ws.gaghielCarrierOrigin };
+  }
+  if (!dimension || !ws.hqOrigin) return { built: false, reason: "nerv_hq_unavailable" };
+
+  const cx = Math.floor(ws.hqOrigin.x);
+  const cz = Math.floor(ws.hqOrigin.z + 50);
+  const seaY = findGroundY(dimension, cx, cz, ws.hqOrigin.y);
+  const deckY = seaY + 3;
+  const fills = [];
+  const blocks = [];
+
+  // Red Sea water surrounds the hull; the deck remains close enough to Tokyo-2 for low-chunk servers.
+  pushFillBox(fills, cx - 24, seaY, cz - 34, cx + 24, seaY + 1, cz + 34, "minecraft:water");
+  pushFillBox(fills, cx - 13, seaY, cz - 26, cx + 13, seaY + 2, cz + 26, "minecraft:gray_concrete");
+  pushFillBox(fills, cx - 17, deckY, cz - 30, cx + 17, deckY, cz + 30, "ngtimpact:nerv_plating");
+  pushFillBox(fills, cx - 9, deckY + 1, cz - 12, cx + 9, deckY + 6, cz - 3, "minecraft:gray_concrete", "hollow");
+  pushFillBox(fills, cx - 8, deckY + 2, cz - 11, cx + 8, deckY + 4, cz - 10, "minecraft:glass");
+
+  // Flight-deck centerline, bow/tail markers, bridge radar, and the squad rendezvous pad.
+  for (let z = -22; z <= 20; z += 6) {
+    blocks.push({ pos: { x: cx, y: deckY + 1, z: cz + z }, type: "minecraft:yellow_concrete" });
+  }
+  for (const [dx, dz] of [[-14, -26], [14, -26], [-14, 26], [14, 26]]) {
+    blocks.push({ pos: { x: cx + dx, y: deckY + 1, z: cz + dz }, type: "minecraft:redstone_lamp" });
+  }
+  blocks.push({ pos: { x: cx, y: deckY + 7, z: cz - 8 }, type: "minecraft:iron_bars" });
+  blocks.push({ pos: { x: cx, y: deckY + 8, z: cz - 8 }, type: "minecraft:sea_lantern" });
+
+  ws.gaghielCarrierOrigin = { x: cx, y: deckY, z: cz };
+  ws.structuresBuilt.gaghielCarrier = true;
+  discoverLocation("un_carrier");
+  saveWorldState(ws);
+
+  return enqueueStructureJob(
+    dimension,
+    "UN Carrier — Gaghiel Red Sea Operation",
+    blocks,
+    [],
+    () => broadcastRadioTransmission(
+      "misato",
+      "Misato Katsuragi",
+      `UN carrier group ready at (${cx}, ${deckY}, ${cz}). Asuka and Unit-02 report aboard; Gaghiel's naval encounter is now staged.`,
+      "§b"
+    ),
+    fills
+  );
 }
 
 /**
@@ -738,23 +899,20 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
   ws.terminalDogmaOrigin = { x: shaftX, y: dogmaY, z: shaftZ + 6 };
   ws.evaBayOrigin = { x: bayX, y: hqY, z: bayZ };
 
-  // --- 7. ALL 9 ICONIC ANIME NERV NPCs (Incl. Gendo, Rei, Asuka!) + 2 DUMMY DRONES + LILITH + SEELE HELICOPTER ---
+  // --- 7. ACT I NERV CAST + TRAINING DRONES + HIDDEN LILITH (Asuka/Kaworu are introduced by later missions) ---
   const npcY = opts.farFromAntarctica ? hangarY : hqY;
   const npcBaseZ = opts.farFromAntarctica ? (hqZ + 14) : hqZ;
   const entities = [
     { typeId: "ngtimpact:npc_misato",  pos: { x: hqX,     y: npcY, z: npcBaseZ - 2 }, nameTag: "§bMisato Katsuragi §7[Talk / Story]" },
     { typeId: "ngtimpact:npc_gendo",   pos: { x: hqX,     y: npcY, z: npcBaseZ - 3 }, nameTag: "§6Commander Gendo Ikari §7[Talk / Story]" },
     { typeId: "ngtimpact:npc_rei",     pos: { x: hqX - 2, y: npcY, z: npcBaseZ - 2 }, nameTag: "§bRei Ayanami (First Child) §7[Talk]" },
-    { typeId: "ngtimpact:npc_asuka",   pos: { x: hqX + 2, y: npcY, z: npcBaseZ - 2 }, nameTag: "§cAsuka Langley Soryu (Second Child) §7[Talk]" },
     { typeId: "ngtimpact:npc_ritsuko", pos: { x: hqX + 3, y: npcY, z: npcBaseZ - 1 }, nameTag: "§bDr. Ritsuko Akagi §7[Talk]" },
     { typeId: "ngtimpact:npc_maya",    pos: { x: hqX - 3, y: npcY, z: npcBaseZ - 1 }, nameTag: "§aMaya Ibuki §7[Talk]" },
     { typeId: "ngtimpact:npc_makoto",  pos: { x: hqX + 5, y: npcY, z: npcBaseZ + 1 }, nameTag: "§aMakoto Hyuga §7[Talk]" },
     { typeId: "ngtimpact:npc_shigeru", pos: { x: hqX - 5, y: npcY, z: npcBaseZ + 1 }, nameTag: "§aShigeru Aoba §7[Talk]" },
-    { typeId: "ngtimpact:npc_kaworu",  pos: { x: hqX + 7, y: npcY, z: npcBaseZ - 2 }, nameTag: "§dKaworu Nagisa §7[Talk]" },
     { typeId: "ngtimpact:training_drone", pos: { x: hqX - 8, y: npcY, z: npcBaseZ + 2 }, nameTag: "§eDummy System Training Target §7[Tap or Hit: +10% Sync]" },
     { typeId: "ngtimpact:training_drone", pos: { x: hqX + 8, y: npcY, z: npcBaseZ + 2 }, nameTag: "§eDummy System Training Target §7[Tap or Hit: +10% Sync]" },
-    { typeId: "ngtimpact:lilith",      pos: { x: shaftX,  y: dogmaY, z: shaftZ + 10 }, nameTag: "§cLilith §7[Use Glass Vial]" },
-    { typeId: "ngtimpact:seele_helicopter", pos: { x: hqX, y: hqY + 22, z: hqZ - 20 }, nameTag: "§4SEELE Patrol Helicopter" }
+    { typeId: "ngtimpact:lilith",      pos: { x: shaftX,  y: dogmaY, z: shaftZ + 10 }, nameTag: "§cLilith §7[Use Glass Vial]" }
   ];
 
   ws.structuresBuilt.nervHq = true;
@@ -762,15 +920,22 @@ export function buildNervHqAndTokyo2(dimension, origin, options = {}) {
   ws.structuresBuilt.terminalDogma = true;
   if (furnishMachines) {
     ws.nervHqPowered = true;
+    ws.magiTerminalOnline = true;
     ws.atProjectorsPowered = Math.max(ws.atProjectorsPowered, 6);
   }
   ws.cityBlocksInitial = Math.max(ws.cityBlocksInitial, 1500);
-  for (const locId of ["tokyo2_surface", "geofront_nerv_hq", "terminal_dogma"]) {
-    if (!ws.discoveredLocations.includes(locId)) ws.discoveredLocations.push(locId);
+  for (const locId of [
+    "tokyo2_perimeter",
+    "nerv_hq_bridge",
+    "geofront_dome",
+    "maintenance_bay"
+  ]) {
+    discoverLocation(locId);
   }
   saveWorldState(ws);
 
   return enqueueStructureJob(dimension, "Tokyo-2, NERV HQ, 54-Blk EVA Cage, Volcano & Terminal Dogma", blocks, entities, () => {
+    syncStoryCharacterAvailability(dimension);
     broadcastRadioTransmission(
       "misato",
       "Misato Katsuragi",

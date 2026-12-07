@@ -44,6 +44,7 @@ def main():
     cutscenes = load_spec("cutscenes.json")
     questions = load_spec("lcl_questions.json")
     lilith_route = load_spec("lilith_route.json")
+    campaign = load_spec("campaign.json")
 
     ns = branding["namespace"]
     disp = branding["rename_layer"]["display_name"]
@@ -1144,6 +1145,7 @@ def main():
         "cutscenes": cutscenes,
         "questions": questions,
         "lilithRoute": lilith_route,
+        "campaign": campaign,
         "recovery": load_spec("recovery_and_tactics.json")
     }
     spec_js_path = BP / "scripts" / "data" / "specData.js"

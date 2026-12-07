@@ -142,16 +142,17 @@ public final class StoryProgressionManager {
         }
     }
 
+    /** Fixed, authored Angel arrivals mirrored from spec/campaign.json. The MP-EVA finale is separate. */
     public static final List<ScheduledAngel> CAMPAIGN_SCHEDULE = List.of(
-        new ScheduledAngel("sachiel",    10, 10, false),
-        new ScheduledAngel("shamshel",   10, 13, false),
-        new ScheduledAngel("ramiel",     10, 10, false),
-        new ScheduledAngel("gaghiel",     5,  5, true),
-        new ScheduledAngel("israfel",    10, 10, false),
-        new ScheduledAngel("matarael",   10, 10, false),
-        new ScheduledAngel("sahaquiel",  10, 10, false),
-        new ScheduledAngel("bardiel",    10, 10, false),
-        new ScheduledAngel("sandalphon", 10, 10, false)
+        new ScheduledAngel("sachiel",      10, 10, false),
+        new ScheduledAngel("shamshel",     10, 10, false),
+        new ScheduledAngel("ramiel",       10, 10, false),
+        new ScheduledAngel("gaghiel",       5,  5, false),
+        new ScheduledAngel("israfel",      10, 10, false),
+        new ScheduledAngel("sandalphon",    5,  5, true),
+        new ScheduledAngel("matarael",     10, 10, false),
+        new ScheduledAngel("sahaquiel",    10, 10, false),
+        new ScheduledAngel("bardiel_rogue", 10, 10, false)
     );
 
     public static final class FinalTitleCard {
@@ -215,7 +216,16 @@ public final class StoryProgressionManager {
     }
 
     public static boolean deployVolcanoMissionEva(WorldStateData state, PlayerPilotData pilot, String evaId) {
+        return deployVolcanoMissionEva(state, pilot, evaId, state.campaignClockTicks);
+    }
+
+    public static boolean deployVolcanoMissionEva(WorldStateData state, PlayerPilotData pilot, String evaId, long currentTick) {
+        if (!"sandalphon".equals(state.nextScheduledAngelId)
+            || currentTick < state.nextScheduledAngelDueTick
+            || !state.campaignScheduleActive) return false;
         if (!"eva_unit_01".equals(evaId) && !"eva_unit_02".equals(evaId)) return false;
+        if ("eva_unit_01".equals(evaId) && !state.eva01Assembled) return false;
+        if ("eva_unit_02".equals(evaId) && !state.eva02Assembled) return false;
         if (state.volcanoEvaId != null && !state.volcanoEvaId.equals(evaId)) return false;
         state.volcanoEvaId = evaId;
         pilot.volcanoProgSuitEquipped = true;
@@ -223,10 +233,6 @@ public final class StoryProgressionManager {
     }
 
     public static String scheduleNextCampaignAngel(WorldStateData state, String defeatedAngelId, long currentTick, Random rng) {
-        if ("gaghiel".equals(defeatedAngelId)) {
-            state.firearmsUnlocked = true;
-            state.volcanoEvaId = null;
-        }
         int idx = -1;
         for (int i = 0; i < CAMPAIGN_SCHEDULE.size(); i++) {
             if (CAMPAIGN_SCHEDULE.get(i).id.equals(defeatedAngelId)) {
@@ -234,7 +240,15 @@ public final class StoryProgressionManager {
                 break;
             }
         }
-        if (idx < 0) return null;
+        if (idx < 0 || !state.angelsDefeated.contains(defeatedAngelId)) return null;
+        for (int i = 0; i < idx; i++) {
+            if (!state.angelsDefeated.contains(CAMPAIGN_SCHEDULE.get(i).id)) return null;
+        }
+        if (!defeatedAngelId.equals(state.nextScheduledAngelId)) return null;
+        if ("sandalphon".equals(defeatedAngelId)) {
+            state.firearmsUnlocked = true;
+            state.volcanoEvaId = null;
+        }
         int nextIdx = idx + 1;
         if (nextIdx >= CAMPAIGN_SCHEDULE.size()) {
             state.campaignScheduleActive = true;
@@ -254,7 +268,8 @@ public final class StoryProgressionManager {
     }
 
     public static void startSeeleMpEvaFinale(WorldStateData state, long currentTick) {
-        state.act = 4;
+        state.act = Math.max(state.act, 3);
+        state.mpEvaFinalePhase = 1;
         state.mpEvaFinaleStage = 1;
         state.mpEvaFinaleStartedTick = currentTick;
         state.eva01DelayTicks = 6000L; // 5 minutes
@@ -286,6 +301,8 @@ public final class StoryProgressionManager {
         state.eva01Launched = true;
         state.mpEvasSpawned = 3;
         state.eva01LiftBlocks = 150;
+        state.mpEvaFinalePhase = 2;
+        state.act = Math.max(state.act, 4);
         for (PlayerPilotData p : pilots) p.inRedLclRealm = false;
         state.mpEvaFinaleStage = 5;
     }

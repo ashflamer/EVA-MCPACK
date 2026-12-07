@@ -43,11 +43,13 @@ export function defaultWorldState() {
     atProjectorsPowered: 0,
     watchtowersBuilt: 0,
     nervHqPowered: false,
+    magiTerminalOnline: false,
     structuresBuilt: {
       antarctica: false,
       nervHq: false,
       tokyo2: false,
-      terminalDogma: false
+      terminalDogma: false,
+      gaghielCarrier: false
     },
     hqOrigin: null,
     evaBayOrigin: null,
@@ -151,8 +153,17 @@ export function defaultWorldState() {
     commonCommand: null,
     centralDogmaOrigin: null,
     secretTerminalDogmaOrigin: null,
+    gaghielCarrierOrigin: null,
+    storyCampaign: {
+      currentMissionId: "antarctica_prologue",
+      unlockedMissionIds: ["antarctica_prologue"],
+      completedMissionIds: [],
+      lastUpdatedTick: 0
+    },
     campaignSchedule: {
       active: false,
+      ready: false,
+      readyAnnounced: false,
       stageIndex: 0,
       nextAngelId: null,
       nextAngelDueTick: 0,
@@ -270,6 +281,16 @@ function mergeWorldState(rawObj) {
   merged.recovery = { ...def.recovery, ...(rawObj?.recovery || {}) };
   merged.config = { ...def.config, ...(rawObj?.config || {}) };
   merged.campaignSchedule = { ...def.campaignSchedule, ...(rawObj?.campaignSchedule || {}) };
+  merged.storyCampaign = { ...def.storyCampaign, ...(rawObj?.storyCampaign || {}) };
+  if (!Array.isArray(merged.storyCampaign.unlockedMissionIds)) merged.storyCampaign.unlockedMissionIds = [...def.storyCampaign.unlockedMissionIds];
+  if (!Array.isArray(merged.storyCampaign.completedMissionIds)) merged.storyCampaign.completedMissionIds = [];
+  if (!rawObj?.storyCampaign) {
+    const legacyMissionIds = (SPEC.campaign?.missions || [])
+      .filter(mission => mission.completion === "angel_defeated" && (merged.angelsDefeated || []).includes(mission.angel_id))
+      .map(mission => mission.id);
+    if (merged.act > 0 && !legacyMissionIds.includes("antarctica_prologue")) legacyMissionIds.unshift("antarctica_prologue");
+    merged.storyCampaign.completedMissionIds = [...new Set([...merged.storyCampaign.completedMissionIds, ...legacyMissionIds])];
+  }
   merged.mpEvaFinale = { ...def.mpEvaFinale, ...(rawObj?.mpEvaFinale || {}) };
   merged.structuresBuilt = { ...def.structuresBuilt, ...(rawObj?.structuresBuilt || {}) };
   merged.evaAssemblyJobs = { ...(rawObj?.evaAssemblyJobs || {}) };

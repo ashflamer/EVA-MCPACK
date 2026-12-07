@@ -110,6 +110,7 @@ import {
   CAMPAIGN_ANGEL_SCHEDULE,
   scheduleNextCampaignAngel,
   tickCampaignScheduleSecond,
+  launchNextStoryMission, getCampaignMissionTimeline,
   PILOT_PERSONAS,
   ANIME_EPISODES,
   getPilotPersona,
@@ -269,31 +270,84 @@ test("4. Time-Sliced City Destruction Queue (Aternos & Low-End Mode <= 32 blk/ti
   assert.ok(getWorldState().cityIntegrity < 100);
 });
 
-test("5. Observation Phase (Angels 1-5) -> Adaptation Phase (6-10), Israfel Split, Spear Sacrifice (post-Angel 8) & MP-EVA Finale", () => {
+test("5. Authored Angel Order, Observation/Adaptation Phases, Sandalphon Single-EVA Deployment, Spear Sacrifice & SEELE Finale", () => {
   const { dim, players } = setupFreshWorld(1); // Also proves SOLO SCALING works end-to-end!
   const p = players[0];
 
   const ws = getWorldState();
+  ws.act = 2;
+  ws.hqOrigin = { x: 0, y: 70, z: 0 };
+  ws.evaAssembled = { ...ws.evaAssembled, eva_unit_00: false, eva_unit_01: true, eva_unit_02: true };
   ws.lilithCustomRouteUnlocked = true;
+  ws.campaignSchedule = {
+    ...ws.campaignSchedule,
+    active: true,
+    ready: false,
+    readyAnnounced: false,
+    nextAngelId: "sachiel",
+    nextAngelDueTick: 100,
+    daysRemaining: 10
+  };
+  saveWorldState(ws);
+  assert.equal(launchNextStoryMission(p, 100, { onSpawnAngel: spawnAngelEncounter }).reason, "magi_offline",
+    "A due mission cannot bypass the NERV HQ power / MAGI gate.");
+  ws.nervHqPowered = true;
+  ws.magiTerminalOnline = true;
+  saveWorldState(ws);
+  assert.equal(launchNextStoryMission(p, 100, { onSpawnAngel: spawnAngelEncounter }).reason, "eva00_required",
+    "An online MAGI cannot launch the campaign before EVA-00 is assembled.");
+  ws.evaAssembled.eva_unit_00 = true;
   saveWorldState(ws);
   collectLilithSample(p, 100);
   boardEva(p, "eva_unit_01");
 
-  // Defeat Angels 1..8 (including Israfel twin split window & Lilith emergency hospital slot!)
-  for (let n = 1; n <= 8; n++) {
-    const enc = spawnAngelEncounter(n, dim, { x: 10, y: 70, z: 10 });
-    assert.ok(enc);
-    if (n <= 5) assert.equal(enc.adaptation.adapted, false);
+  // A manually spawned/admin encounter cannot skip the authored queue or enter the campaign ledger.
+  const manualEncounter = spawnAngelEncounter("bardiel_rogue", dim, { x: 8, y: 70, z: 8 });
+  assert.ok(manualEncounter);
+  for (let layer = 0; layer < 5 && !getActiveEncounter()?.atFieldNeutralized; layer++) neutralizeAngelAtField(p, "N");
+  const manualVictory = damageActiveAngel(p, 5000, "progressive_knife", dim, 90);
+  assert.equal(manualVictory.defeated, "bardiel_rogue");
+  assert.deepEqual(getWorldState().angelsDefeated, []);
+  assert.equal(getWorldState().campaignSchedule.nextAngelId, "sachiel");
+  assert.equal(getWorldState().storyCampaign.completedMissionIds.includes("bardiel_rogue"), false);
+
+  // Defeat the first eight authored Angels, launching each only when its calendar entry is due.
+  const firstEight = CAMPAIGN_ANGEL_SCHEDULE.slice(0, 8).map(entry => entry.id);
+  assert.deepEqual(firstEight, ["sachiel", "shamshel", "ramiel", "gaghiel", "israfel", "sandalphon", "matarael", "sahaquiel"]);
+  for (let index = 0; index < firstEight.length; index++) {
+    const angelId = firstEight[index];
+    const dueTick = getWorldState().campaignSchedule.nextAngelDueTick;
+    const readiness = tickCampaignScheduleSecond(dim, dueTick);
+    if (angelId === "sandalphon") {
+      assert.equal(readiness.awaitingVolcanoDeployment, true);
+      assert.equal(getWorldState().campaignSchedule.volcanoRadarAnnounced, true);
+      assert.equal(deployVolcanoMissionEva(p, "eva_unit_00", dueTick).ok, false, "EVA-00 must not enter the authored Volcano mission!");
+      assert.equal(deployVolcanoMissionEva(p, "eva_unit_01", dueTick).ok, true, "Sandalphon requires one assembled EVA-01 or EVA-02 in D-Type gear.");
+    } else {
+      assert.equal(readiness.ready, true, `${angelId} should become launchable at its authored due tick.`);
+    }
+
+    const launch = launchNextStoryMission(p, dueTick, { onSpawnAngel: spawnAngelEncounter });
+    assert.equal(launch.ok, true, `Authored campaign deployment for ${angelId} should succeed: ${JSON.stringify(launch)}`);
+    const enc = launch.encounter;
+    assert.equal(enc.spec.id, angelId);
+    assert.equal(enc.campaignMissionId, angelId);
+    if (angelId === "gaghiel") {
+      assert.ok(dim.getEntities({ type: "ngtimpact:npc_asuka" }).length === 1,
+        "Asuka should arrive with the authored UN carrier / Gaghiel chapter.");
+      assert.ok(getWorldState().gaghielCarrierOrigin, "Gaghiel's carrier encounter must use the authored naval site.");
+    }
+    if (index <= 4) assert.equal(enc.adaptation.adapted, false);
     else assert.equal(enc.adaptation.adapted, true);
 
-    if (n === 1) {
+    if (angelId === "sachiel") {
       const hosp = handlePilotCriticalHitInBattle(p, 500);
       assert.equal(hosp.triggered, true);
       assert.equal(hosp.slotId, "CS-E01");
     }
 
-    if (n === 5) {
-      // Test Israfel regeneration when outside timing window, then simultaneous kill!
+    if (angelId === "israfel") {
+      // Regeneration outside the synchronization window, then a successful simultaneous twin kill.
       resolveIsrafelTwinKill("alpha", 1000);
       const regen = resolveIsrafelTwinKill("beta", 2000);
       assert.equal(regen.regenerated, true);
@@ -303,11 +357,12 @@ test("5. Observation Phase (Angels 1-5) -> Adaptation Phase (6-10), Israfel Spli
     }
 
     neutralizeAngelAtField(p, "N");
-    const win = damageActiveAngel(p, 5000, "positron_rifle", dim, 2200 + n * 20);
-    assert.equal(win.defeated, enc.spec.id);
+    const win = damageActiveAngel(p, 5000, "positron_rifle", dim, dueTick + 20);
+    assert.equal(win.defeated, angelId);
   }
+  assert.deepEqual(getWorldState().angelsDefeated, firstEight);
 
-  // Unlock MAGI chain & perform Spear of Longinus Sync Sacrifice BEFORE Angel 10!
+  // Unlock MAGI chain & perform the Spear Sync Sacrifice after Sahaquiel (authored Angel 8).
   unlockResearchNode(p, "magi_bootstrap");
   unlockResearchNode(p, "eva_chassis_blueprints");
   unlockResearchNode(p, "positron_optics");
@@ -317,26 +372,58 @@ test("5. Observation Phase (Angels 1-5) -> Adaptation Phase (6-10), Israfel Spli
   assert.equal(sac.ok, true);
   assert.equal(sac.newSyncRate, 0);
 
-  // Angel 9 Moral Choice (Option B manual)
+  // Bardiel is authored Angel 9; the Mass-Production EVA assault is a separate finale, not Angel 10.
   applyAngel9Choice(p, "option_b_manual");
-  spawnAngelEncounter(9, dim, { x: 0, y: 70, z: 20 });
-  neutralizeAngelAtField(p, "E");
-  damageActiveAngel(p, 5000, "progressive_knife", dim, 3000);
+  const bardielDue = getWorldState().campaignSchedule.nextAngelDueTick;
+  assert.equal(getWorldState().campaignSchedule.nextAngelId, "bardiel_rogue");
+  assert.equal(tickCampaignScheduleSecond(dim, bardielDue).ready, true);
+  const bardielLaunch = launchNextStoryMission(p, bardielDue, { onSpawnAngel: spawnAngelEncounter });
+  assert.equal(bardielLaunch.ok, true);
+  assert.equal(bardielLaunch.encounter.spec.id, "bardiel_rogue");
+  for (let layer = 0; layer < 5 && !getActiveEncounter()?.atFieldNeutralized; layer++) neutralizeAngelAtField(p, "E");
+  const bardielVictory = damageActiveAngel(p, 5000, "progressive_knife", dim, bardielDue + 20);
+  assert.equal(bardielVictory.defeated, "bardiel_rogue");
+  assert.equal(dim.getEntities({ type: "ngtimpact:npc_kaworu" }).length, 1,
+    "Kaworu should become available only after the authored Bardiel chapter unlocks the optional interlude.");
+  assert.equal(getWorldState().campaignSchedule.nextAngelId, "mp_eva_s2_assault");
+  assert.equal(getWorldState().campaignSchedule.final20DayPrepActive, true);
 
-  // Angel 10 CANON FINALE: Mass-Production S2-Engine EVAs -> 00 & 02 fall first -> 01 suspended ascent!
-  const fin = spawnAngelEncounter(10, dim, { x: 0, y: 90, z: 30 });
-  assert.equal(getWorldState().mpEvaFinalePhase, 1);
-  neutralizeAngelAtField(p, "N");
-  // Drop to <= 50% HP triggers Phase 1 -> Phase 2 (00 & 02 wrecked, 01 launches last!)
-  damageActiveAngel(p, Math.ceil(fin.maxHp * 0.55), "progressive_knife", dim, 3100);
+  const finalDue = getWorldState().campaignSchedule.nextAngelDueTick;
+  assert.equal(tickCampaignScheduleSecond(dim, finalDue).ready, true);
+  const finalPrepWs = getWorldState();
+  finalPrepWs.evaAssembled.eva_unit_02 = false;
+  saveWorldState(finalPrepWs);
+  const blockedFinale = launchNextStoryMission(p, finalDue, { onLaunchFinale: () => ({ ok: true }) });
+  assert.equal(blockedFinale.reason, "final_evas_unassembled");
+  assert.ok(blockedFinale.missingEvas.includes("eva_unit_02"));
+  finalPrepWs.evaAssembled.eva_unit_02 = true;
+  saveWorldState(finalPrepWs);
+  const finaleLaunch = launchNextStoryMission(p, finalDue, {
+    onLaunchFinale: (dimension, tick, location) => startSeeleMpEvaFinale(dimension, tick, location)
+  });
+  assert.equal(finaleLaunch.ok, true);
+  assert.equal(finaleLaunch.launchResult.stage, 1);
+  assert.equal(getWorldState().storyCampaign.completedMissionIds.includes("mp_eva_s2_assault"), false,
+    "Starting the finale must not record it complete.");
+
+  const fin = ensureActiveEncounterForNearbyAngels(dim, p.location);
+  assert.equal(fin?.spec.id, "mp_eva_s2_assault");
+  for (let layer = 0; layer < 5 && !getActiveEncounter()?.atFieldNeutralized; layer++) neutralizeAngelAtField(p, "N");
+  damageActiveAngel(p, Math.ceil(fin.maxHp * 0.55), "progressive_knife", dim, finalDue + 20);
   assert.equal(getWorldState().mpEvaFinalePhase, 2);
   assert.equal(getWorldState().evaArmorIntegrity.eva_unit_00, 0);
   assert.equal(getWorldState().evaArmorIntegrity.eva_unit_02, 0);
+  assert.equal(getWorldState().storyCampaign.completedMissionIds.includes("mp_eva_s2_assault"), false,
+    "The half-health transition is a finale phase change, not mission completion.");
 
-  // Spear of Longinus finishes Finale -> triggers Act 4 Instrumentality!
-  const finRes = damageActiveAngel(p, 999, "spear_of_longinus", dim, 3200);
+  const finRes = damageActiveAngel(p, 9999, "spear_of_longinus", dim, finalDue + 40);
   assert.equal(finRes.triggerInstrumentality, true);
   assert.equal(getWorldState().act, 4);
+  assert.equal(getWorldState().storyCampaign.completedMissionIds.includes("mp_eva_s2_assault"), true,
+    "Defeating the actual SEELE MP-EVA finale completes the mission; its earlier half-health phase change does not.");
+  const ascent = launchEva01AndSkyAscension(dim, finalDue + 6000);
+  assert.equal(ascent.ok, true);
+  assert.equal(getWorldState().storyCampaign.completedMissionIds.includes("mp_eva_s2_assault"), true);
 });
 
 test("6. Pitch-Black LCL Void: Answer Right -> Break Free (True End, Instrumentality End, Third Impact End, NG+ Secret)", () => {
@@ -513,7 +600,14 @@ test("11. ALL 8 @minecraft/server-ui 2.3.0 GUI/UI Forms (Hub, Config Modal, Cock
   openNervOperationsHub(p, 100);
   openAccessibilityConfigUI(p); // Enforces strict @minecraft/server-ui 2.3.0 { defaultValue } options object!
   openCockpitControlForm(p, 110);
+  const blockedMagi = openMagiTerminalMenu(p, openInWorldClassifiedArchive);
+  assert.equal(blockedMagi.reason, "hq_power_required", "The Operations Hub cannot bypass the HQ power gate.");
+  assert.equal(__uiMock.shownForms.some(f => f.title.includes("MAGI")), false, "MAGI must remain unavailable before HQ power is restored.");
+  const poweredWs = getWorldState();
+  poweredWs.nervHqPowered = true;
+  saveWorldState(poweredWs);
   openMagiTerminalMenu(p, openInWorldClassifiedArchive);
+  assert.equal(getWorldState().magiTerminalOnline, true, "Restored HQ power should allow the MAGI to activate.");
   interactWithNpc(p, "ritsuko");
   interactWithNpc(p, "misato");
   presentAngel9MoralChoice(p, () => {});
@@ -855,6 +949,7 @@ test("21. [REC-09 & REC-10 & REC-11] Recovery Expiration, Reconnect During Recov
 
 test("22. [REC-12] Cross-Platform Recovery Spec Parity (Bedrock JS <-> Java Common/Fabric/NeoForge)", () => {
   const jWorld = fs.readFileSync(path.resolve("java/common/src/main/java/com/ngtimpact/data/WorldStateData.java"), "utf-8");
+  const jStory = fs.readFileSync(path.resolve("java/common/src/main/java/com/ngtimpact/system/StoryProgressionManager.java"), "utf-8");
   const jRec = fs.readFileSync(path.resolve("java/common/src/main/java/com/ngtimpact/system/CampaignRecoveryManager.java"), "utf-8");
   const jCalc = fs.readFileSync(path.resolve("java/common/src/main/java/com/ngtimpact/system/CombatReadinessCalculator.java"), "utf-8");
   const jFab = fs.readFileSync(path.resolve("java/fabric/src/main/java/com/ngtimpact/fabric/ThirdImpactFabric.java"), "utf-8");
@@ -863,6 +958,11 @@ test("22. [REC-12] Cross-Platform Recovery Spec Parity (Bedrock JS <-> Java Comm
   assert.ok(jWorld.includes("TICKS_PER_CAMPAIGN_DAY = 24_000L"));
   assert.ok(jWorld.includes("RECOVERY_DURATION_DAYS = 10"));
   assert.ok(jWorld.includes("enum BattleState"));
+  assert.ok(jStory.includes('new ScheduledAngel("gaghiel",       5,  5, false)'));
+  assert.ok(jStory.includes('new ScheduledAngel("sandalphon",    5,  5, true)'));
+  assert.ok(jStory.includes('new ScheduledAngel("bardiel_rogue", 10, 10, false)'));
+  assert.ok(jStory.includes('"sandalphon".equals(defeatedAngelId)'));
+  assert.ok(jStory.includes('"sandalphon".equals(state.nextScheduledAngelId)'));
   assert.ok(jRec.includes("onPlayerDisconnect") && jRec.includes("onEvaDefeated") && jRec.includes("advanceCampaignClock"));
   assert.ok(jCalc.includes("clamp((int) Math.round(score), 5, 95)"));
   assert.ok(jFab.includes("ServerPlayConnectionEvents.DISCONNECT"));
@@ -1188,7 +1288,7 @@ test("30. Anti-Jitter Guards, Full Movement/Fighting Suite (All 5 Weapons, All 1
   ejectFromEva(p, false);
 });
 
-test("31. Survival Auto-Built Structures, Real EVA Manufacturing & Default-ON Vanilla Hostile Mob Suppression", () => {
+test("31. Survival Auto-Built Structures, Story-Gated Kaworu, Real EVA Manufacturing & Default-ON Vanilla Hostile Mob Suppression", () => {
   const { dim, players } = setupFreshWorld(1);
   const p = players[0];
 
@@ -1239,7 +1339,7 @@ test("31. Survival Auto-Built Structures, Real EVA Manufacturing & Default-ON Va
   saveWorldState(wsOff);
   assert.equal(enforceHostileMobSuppression(zAllowed), true, "Re-enabling suppression must clean up active hostiles!");
 
-  // --- SYSTEM 1: Auto-Built Structures (Antarctica Vault -> Second Impact -> NERV HQ + 6 NPCs + 4 Tokyo-2 Towers + Terminal Dogma + Lilith) ---
+  // --- SYSTEM 1: Auto-Built Structures (Antarctica Vault -> Second Impact -> NERV HQ + current-chapter cast + Tokyo-2 landmarks) ---
   startAntarcticaPrologue(dim, { x: 0, y: 70, z: 0 });
   assert.ok(getPendingStructureBlockCount() > 100, "Antarctica Vault must enqueue real enclosed lab blocks & fills!");
   assert.equal(getWorldState().structuresBuilt.antarctica, true);
@@ -1277,15 +1377,16 @@ test("31. Survival Auto-Built Structures, Real EVA Manufacturing & Default-ON Va
   dim.getBlock({ x: bayOrigin.x, y: bayOrigin.y, z: bayOrigin.z }).setType("ngtimpact:eva_assembly_core");
   world.afterEvents.playerPlaceBlock.fire({ player: p, block: { typeId: "ngtimpact:eva_assembly_core", location: bayOrigin, dimension: dim } });
 
-  // Verify all 6 NERV NPCs + Colossal Lilith + SEELE Helicopter spawned ONCE (no duplicates on second call!)
+  // Current-chapter NERV staff and Colossal Lilith spawn ONCE; Kaworu stays gated until Bardiel.
   const expectedEntities = [
     "ngtimpact:npc_misato", "ngtimpact:npc_ritsuko", "ngtimpact:npc_maya",
-    "ngtimpact:npc_makoto", "ngtimpact:npc_shigeru", "ngtimpact:npc_kaworu",
-    "ngtimpact:lilith", "ngtimpact:seele_helicopter"
+    "ngtimpact:npc_makoto", "ngtimpact:npc_shigeru", "ngtimpact:lilith"
   ];
   for (const entId of expectedEntities) {
     assert.equal(dim.spawnedEntities.filter(e => e.typeId === entId).length, 1, `Expected exactly 1 ${entId} auto-spawned!`);
   }
+  assert.equal(dim.spawnedEntities.filter(e => e.typeId === "ngtimpact:npc_kaworu").length, 0,
+    "Kaworu must not be preloaded into Terminal Dogma before the campaign reaches his optional post-Bardiel interlude.");
   const dupCheck = buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 });
   assert.equal(dupCheck.alreadyBuilt, true, "Re-calling buildNervHqAndTokyo2 must NOT duplicate HQ or NPCs!");
 
@@ -1438,14 +1539,21 @@ test("33. Live Aternos Playtest Fixes: Boss HP Bar, Angel Flight/AI & Despawn on
   beginInstrumentalitySequence(200, { autoPromptUI: true });
   assert.ok(__uiMock.shownForms.some(f => f.title.includes("THE VOICE")), "Act 4 Instrumentality must automatically pop up the LCL Ending Question UI!");
 
-  // 7. Interacting with Adam's Egg grants Adam Samples & triggers Second Impact!
+  // 7. Adam's Egg extraction requires the crafted Empty Sample Vial and only then triggers Second Impact.
   const { dim: dim2, players: pl2 } = setupFreshWorld(1);
   const p2 = pl2[0];
   const addedItems = [];
+  p2.inventoryItems = [];
   p2.inventoryComponent = { container: { addItem: (it) => addedItems.push(it) } };
-  world.afterEvents.playerInteractWithEntity.fire({ player: p2, target: { typeId: "ngtimpact:adam_egg" } });
-  assert.ok(addedItems.some(it => it.typeId === "ngtimpact:adam_sample" && it.amount === 3), "Interacting with Adam's Egg must give 3x ngtimpact:adam_sample!");
-  assert.equal(getWorldState().act, 1, "Interacting with Adam's Egg must trigger Second Impact -> Act 1 & Custom Tokyo-2 World!");
+  const eggTarget = { typeId: "ngtimpact:adam_egg" };
+  const blockedSample = useEmptyVialOnSampleTarget(p2, eggTarget, 100);
+  assert.equal(blockedSample.ok, false);
+  assert.equal(blockedSample.reason, "empty_vial_required");
+  assert.equal(getWorldState().act, 0, "Second Impact must not begin without the required sample vial.");
+  p2.inventoryItems.push({ typeId: "ngtimpact:empty_sample_vial", amount: 1 });
+  world.afterEvents.playerInteractWithEntity.fire({ player: p2, target: eggTarget });
+  assert.ok(addedItems.some(it => it.typeId === "ngtimpact:adam_sample" && it.amount === 3), "Using an Empty Sample Vial on Adam's Egg must give 3x ngtimpact:adam_sample!");
+  assert.equal(getWorldState().act, 1, "Vial-gated Adam's Egg extraction must trigger Second Impact -> Act 1 & Custom Tokyo-2 World!");
   assert.ok(getWorldState().volcanoOrigin, "Full Custom World must include Mt. Hakone Volcano!");
   assert.ok(getWorldState().terminalDogmaOrigin, "Full Custom World must include 60-block Underground Terminal Dogma!");
 });
@@ -1527,12 +1635,12 @@ test("34. 3-Player Live Aternos Fixes: Shared EVAs, Repeatable Re-Boarding, Fair
   assert.ok(lclForm.buttons.every(b => b.label.length <= 28),
     "Ending dialog buttons must stay compact (<=28 chars) so Bedrock never truncates button labels!");
 
-  // 9. Thrilling 8-Episode Survival Story Campaign Dialog works cleanly!
+  // 9. Story Campaign Dialog resolves the current authored milestone (including Act IV endings without an episode number).
   __uiMock.reset();
   const mission = getCurrentStoryMission();
-  assert.ok(mission && mission.episode >= 1 && mission.objective.length > 10, "Active story mission must be resolved!");
+  assert.ok(mission && mission.id === "instrumentality" && mission.objective.length > 10, "Act IV must resolve to the Instrumentality campaign milestone.");
   openStoryCampaignDialog(p1);
-  assert.ok(__uiMock.shownForms.some(f => f.title.includes("EPISODE")), "Story Campaign Dialog must open with framed Episode title!");
+  assert.ok(__uiMock.shownForms.some(f => f.title.includes("CHAPTER")), "Story Campaign Dialog must open with the current campaign chapter title.");
 });
 
 test("35. Entire-World Evangelion Generation: Native Overworld Surface Features, Crimson Red Sea Water & Infinite 96x96 Streaming Sectors", () => {
@@ -1958,7 +2066,7 @@ test("41. Underground Central Dogma Hangar, Pre-Battle City Retraction, Visible 
   assert.equal(getWorldState().evaSeveredLimbs.eva_unit_00.rightLeg, true, "Severed 3D right leg must remain missing on the stand until replaced!");
 });
 
-test("42. Act 0 Antarctica Far Away -> Auto-Filling Empty Glass Vial on Adam's Egg -> Full-Screen Act 1 -> Distant Tokyo-2 & Underground Central Dogma Spawn w/ All 6 NPCs", () => {
+test("42. Act 0 Antarctica -> Vial-Gated Adam Sample -> Distant Tokyo-2 & Story-Appropriate Central Dogma Cast", () => {
   const { dim, players } = setupFreshWorld(2);
   const [p1, p2] = players;
   p1.location = { x: 0, y: 70, z: 0 };
@@ -2000,11 +2108,13 @@ test("42. Act 0 Antarctica Far Away -> Auto-Filling Empty Glass Vial on Adam's E
   assert.equal(p1.location.y, ws.centralDogmaOrigin.y, "Player 1 must spawn underground in Central Dogma!");
   assert.equal(p2.location.x, ws.centralDogmaOrigin.x, "Player 2 must teleport into Underground Central Dogma!");
 
-  // Verify ALL 6 NERV NPCs + Dummy Training Drones + Lilith spawned cleanly!
+  // Verify current-chapter NERV staff + Dummy Training Drones + Lilith. Kaworu is post-Bardiel only.
   const allEnts = dim.getEntities();
-  for (const npcId of ["npc_misato", "npc_ritsuko", "npc_maya", "npc_makoto", "npc_shigeru", "npc_kaworu"]) {
+  for (const npcId of ["npc_misato", "npc_ritsuko", "npc_maya", "npc_makoto", "npc_shigeru"]) {
     assert.ok(allEnts.some(e => e.typeId === `ngtimpact:${npcId}`), `Missing ${npcId} in Underground Central Dogma!`);
   }
+  assert.equal(allEnts.filter(e => e.typeId === "ngtimpact:npc_kaworu").length, 0,
+    "Kaworu must remain absent before his optional campaign interlude.");
   assert.ok(allEnts.some(e => e.typeId === "ngtimpact:training_drone"), "Dummy System Training Drones must spawn in Central Dogma!");
   assert.ok(ws.secretTerminalDogmaOrigin, "Secret Terminal Dogma Entrance must exist!");
 });
@@ -2052,71 +2162,87 @@ test("43. EVA-00 Assembly -> Auto 10-Day Countdown to Angel 1 + Dummy System Tra
   assert.equal(getPilotState(p).isLilithPilot, true, "Player bonded as EVA-01 Lilith Pilot!");
 });
 
-test("44. Exact Survival Angel Day Calendar, Strict 1-EVA Volcano Prog Suit Mission -> NERV Firearms Unlock, & 20-Day Final Preparation", () => {
+test("44. Authored Angel Calendar, Gaghiel Carrier Role, Sandalphon 1-EVA Volcano Gate & 20-Day Final Preparation", () => {
   const { dim, players } = setupFreshWorld(2);
   const [p1, p2] = players;
   buildNervHqAndTokyo2(dim, { x: 0, y: 70, z: 0 }, { survivalMode: false });
   let g = 0;
   while (getPendingStructureBlockCount() > 0 && g < 800) { tickStructureBuildQueue(); g++; }
 
+  const expected = [
+    ["sachiel", 10, false, "tokyo2_perimeter"],
+    ["shamshel", 10, false, "tokyo2_perimeter"],
+    ["ramiel", 10, false, "tokyo2_perimeter"],
+    ["gaghiel", 5, false, "un_carrier"],
+    ["israfel", 10, false, "tokyo2_perimeter"],
+    ["sandalphon", 5, true, "volcanic_site"],
+    ["matarael", 10, false, "geofront_dome"],
+    ["sahaquiel", 10, false, "tokyo2_perimeter"],
+    ["bardiel_rogue", 10, false, "tokyo2_perimeter"]
+  ];
+  assert.deepEqual(
+    CAMPAIGN_ANGEL_SCHEDULE.map(entry => [entry.id, entry.minDays, entry.volcano, entry.locationId]),
+    expected,
+    "Bedrock's runtime calendar must match campaign.json's authored IDs, roles, locations, and fixed countdowns."
+  );
+
   const ws0 = getWorldState();
-  ws0.evaAssembled.eva_unit_01 = true;
-  ws0.evaAssembled.eva_unit_02 = true;
+  ws0.act = 2;
+  ws0.evaAssembled = { ...ws0.evaAssembled, eva_unit_00: true, eva_unit_01: true, eva_unit_02: true };
+  ws0.campaignSchedule = {
+    ...ws0.campaignSchedule,
+    active: true,
+    nextAngelId: "sachiel",
+    nextAngelDueTick: 10000,
+    daysRemaining: 10
+  };
   saveWorldState(ws0);
 
-  // Angel 1 -> Angel 2 (Shamshel) in random 10..13 Minecraft days
-  const s2Min = scheduleNextCampaignAngel("sachiel", 10000, () => 0.0);
-  assert.equal(s2Min.nextAngelId, "shamshel");
-  assert.equal(s2Min.days, 10);
-  const s2Max = scheduleNextCampaignAngel("sachiel", 10000, () => 0.99);
-  assert.equal(s2Max.nextAngelId, "shamshel");
-  assert.equal(s2Max.days, 13);
+  let currentTick = 10000;
+  for (const [angelId] of expected) {
+    const ws = getWorldState();
+    if (!ws.angelsDefeated.includes(angelId)) ws.angelsDefeated.push(angelId);
+    ws.campaignSchedule.nextAngelId = angelId;
+    ws.campaignSchedule.active = false;
+    saveWorldState(ws);
+    const result = scheduleNextCampaignAngel(angelId, currentTick);
+    if (angelId !== "bardiel_rogue") {
+      const nextIndex = expected.findIndex(row => row[0] === angelId) + 1;
+      assert.equal(result.nextAngelId, expected[nextIndex][0]);
+      assert.equal(result.days, expected[nextIndex][1]);
+      assert.equal(Boolean(result.volcano), Boolean(expected[nextIndex][2]));
+      assert.equal(getWorldState().campaignSchedule.nextAngelDueTick, currentTick + expected[nextIndex][1] * TICKS_PER_CAMPAIGN_DAY);
+    } else {
+      assert.equal(result.nextAngelId, "mp_eva_s2_assault");
+      assert.equal(result.final20DayPrep, true);
+      assert.equal(result.days, 20);
+      assert.equal(getWorldState().campaignSchedule.final20DayPrepActive, true);
+    }
 
-  // Angel 2 -> Angel 3 (Ramiel) in 10 MC days
-  const s3 = scheduleNextCampaignAngel("shamshel", 20000);
-  assert.equal(s3.nextAngelId, "ramiel");
-  assert.equal(s3.days, 10);
+    if (angelId === "israfel") {
+      // Sandalphon is due after its fixed five-day interval, but the timer only raises the radar alert.
+      const due = getWorldState().campaignSchedule.nextAngelDueTick;
+      const dueResult = tickCampaignScheduleSecond(dim, due);
+      assert.equal(dueResult.awaitingVolcanoDeployment, true);
+      assert.equal(getWorldState().campaignSchedule.volcanoRadarAnnounced, true);
+      assert.equal(deployVolcanoMissionEva(p1, "eva_unit_00", due).ok, false, "EVA-00 must not enter the authored Volcano operation!");
+      const vOk = deployVolcanoMissionEva(p1, "eva_unit_01", due);
+      assert.equal(vOk.ok, true, "An assembled EVA-01 with D-Type gear must be accepted.");
+      assert.equal(getPilotState(p1).volcanoProgSuitEquipped, true);
+      const vBlocked = deployVolcanoMissionEva(p2, "eva_unit_02", due + 20);
+      assert.equal(vBlocked.ok, false, "A second EVA must not enter the single-EVA caldera mission.");
+      assert.equal(vBlocked.reason, "volcano_single_eva_limit");
+    }
 
-  // Angel 3 -> 5 MC days rest -> Volcano Whale Monster (Gaghiel)
-  const s4 = scheduleNextCampaignAngel("ramiel", 30000);
-  assert.equal(s4.nextAngelId, "gaghiel");
-  assert.equal(s4.days, 5);
-  assert.equal(s4.volcano, true);
-
-  // Advance clock past 5 MC days -> Volcano Radar Alert fires & spawns Volcano mission
-  let spawnedVolcano = null;
-  tickCampaignScheduleSecond(dim, 30000 + 5 * TICKS_PER_CAMPAIGN_DAY, {
-    onSpawnAngel: (id) => { spawnedVolcano = id; }
-  });
-  assert.equal(spawnedVolcano, "gaghiel");
-  assert.equal(getWorldState().campaignSchedule.volcanoRadarAnnounced, true);
-
-  // Strict 1-EVA Volcano Prog Suit rule: EVA-00 rejected, EVA-01 accepted, 2nd EVA (EVA-02) BLOCKED!
-  assert.equal(deployVolcanoMissionEva(p1, "eva_unit_00", 40000).ok, false, "EVA-00 must not enter Volcano mission!");
-  const vOk = deployVolcanoMissionEva(p1, "eva_unit_01", 40000);
-  assert.equal(vOk.ok, true, "EVA-01 with Volcano Prog Suit must enter Volcano!");
-  assert.equal(getPilotState(p1).volcanoProgSuitEquipped, true);
-  const vBlocked = deployVolcanoMissionEva(p2, "eva_unit_02", 40020);
-  assert.equal(vBlocked.ok, false, "Second EVA must be BLOCKED — strictly 1 EVA inside Volcano!");
-  assert.equal(vBlocked.reason, "volcano_single_eva_limit");
-
-  // Defeating Volcano Leviathan unlocks NERV Firearms (Positron & Pallet Rifles) + schedules 10-MC-day gaps for remaining Angels!
-  const s5 = scheduleNextCampaignAngel("gaghiel", 50000);
-  assert.equal(getWorldState().campaignSchedule.firearmsUnlocked, true, "Volcano victory must unlock NERV Firearms!");
-  assert.equal(s5.nextAngelId, "israfel");
-  assert.equal(s5.days, 10);
-
-  // Verify 10-day gaps through Matarael, Sahaquiel, Bardiel, Kaworu -> 20-Day Final Prep!
-  assert.equal(scheduleNextCampaignAngel("israfel", 60000).nextAngelId, "matarael");
-  assert.equal(scheduleNextCampaignAngel("matarael", 70000).nextAngelId, "sahaquiel");
-  assert.equal(scheduleNextCampaignAngel("sahaquiel", 80000).nextAngelId, "bardiel");
-  assert.equal(scheduleNextCampaignAngel("bardiel", 90000).nextAngelId, "sandalphon");
-
-  const finalPrep = scheduleNextCampaignAngel("sandalphon", 100000);
-  assert.equal(finalPrep.final20DayPrep, true, "After all Angels fall, 20-MC-Day Final Preparation must start!");
-  assert.equal(finalPrep.days, 20);
-  assert.equal(finalPrep.nextAngelId, "mp_eva_s2_assault");
-  assert.equal(getWorldState().campaignSchedule.final20DayPrepActive, true);
+    if (angelId === "sandalphon") {
+      assert.equal(getWorldState().campaignSchedule.firearmsUnlocked, true,
+        "Sandalphon's victory, not Gaghiel's carrier battle, unlocks NERV Heavy Firearms.");
+      assert.ok(getWorldState().unlockedResearch.includes("positron_optics"));
+    }
+    if (angelId !== "bardiel_rogue") currentTick = getWorldState().campaignSchedule.nextAngelDueTick;
+  }
+  assert.equal(getWorldState().campaignSchedule.nextAngelId, "mp_eva_s2_assault");
+  assert.equal(getWorldState().campaignSchedule.nextAngelDueTick, currentTick + 20 * TICKS_PER_CAMPAIGN_DAY);
 });
 
 test("45. 3-S2-MP-EVA Cinematic Finale (Red LCL Realm, EVA-00 Overload, +150-Block Sky Lift, Independent Per-Pilot Custom Endings & 3 Universal Japanese+English Final Cards)", () => {
@@ -2528,7 +2654,7 @@ test("51. Live Playtest Fixes: Pack v2.3.0 Cache-Bust, Zero EVA Kick-Out, Spawna
   assert.equal(getPilotState(p).pilotingEvaId, "eva_unit_01", "Transient riding ticks must NOT kick pilot out!");
 });
 
-test("52. Studio Anime EVA Remodel + Shinji Ikari Identity (Plugsuit 01, SDAT Player, Gendo/Rei/Asuka & 12-Episode Anime Storyline)", () => {
+test("52. Studio Anime EVA Remodel + Shinji Identity, SDAT & Campaign-Locked Chapter Scene Replays", () => {
   // 1. Studio Anime EVA Remodel: heroic wide A-stance arms/legs, clean jaw, & full cast of 9 interactive NPCs!
   const eva01Geo = JSON.parse(fs.readFileSync(path.resolve("bedrock/resource_pack/models/entity/eva_unit_01.geo.json"), "utf-8"))["minecraft:geometry"][0];
   const armL = eva01Geo.bones.find(b => b.name === "arm_l");
@@ -2550,10 +2676,11 @@ test("52. Studio Anime EVA Remodel + Shinji Ikari Identity (Plugsuit 01, SDAT Pl
   assert.ok(fs.existsSync(path.resolve("bedrock/behavior_pack/items/sdat_player.json")), "Shinji SDAT Cassette Player item must exist!");
   assert.ok(fs.existsSync(path.resolve("bedrock/behavior_pack/items/gendo_letter.json")), "Gendo Summons Letter Story Journal item must exist!");
 
-  // 3. Default Pilot Persona = Shinji Ikari (Third Child), SDAT calms trauma & boosts sync, and 12-Episode Anime Storyline works end-to-end!
+  // 3. Default Pilot Persona = Shinji Ikari (Third Child), SDAT calms trauma & boosts sync; chapter scenes are replay-only.
   const { dim, players } = setupFreshWorld(1);
   const shinji = players[0];
   assert.equal(getPilotPersona(shinji).id, "shinji", "Default pilot identity must be Shinji Ikari!");
+  startAntarcticaPrologue(dim, shinji.location);
 
   const ps = getPilotState(shinji);
   ps.traumaTier = 2;
@@ -2563,15 +2690,20 @@ test("52. Studio Anime EVA Remodel + Shinji Ikari Identity (Plugsuit 01, SDAT Pl
   assert.equal(sdat.traumaTier, 1, "SDAT must calm Shinji's trauma!");
   assert.ok(sdat.syncRate >= 50, "SDAT must boost Sync focus!");
 
-  // Play Episode 01: Angel Attack — builds Tokyo-2, spawns EVA-01 ready to board, spawns Sachiel, and shows Japanese + English anime title card!
-  assert.equal(ANIME_EPISODES.length, 12, "All 12 iconic Neon Genesis Evangelion Anime Episodes must be registered!");
+  assert.equal(ANIME_EPISODES.length, 12, "All 12 authored chapter-scene entries must be registered!");
+  const prologueReplay = playAnimeEpisode(shinji, 0);
+  assert.equal(prologueReplay.ok, true);
+  assert.equal(prologueReplay.replayOnly, true);
   let spawnedAngel = null;
-  const ep1 = playAnimeEpisode(shinji, 1, (d, aid, pos) => { spawnedAngel = aid; return spawnAngelEncounter(d, aid, pos); });
-  assert.equal(ep1.episode, 1);
-  assert.equal(ep1.angelId, "sachiel");
-  assert.ok(shinji.titles.some(t => String(t.title).includes("第壱話") && String(t.opts?.subtitle || t.subtitle || "").includes("EPISODE 01")), "Episode 01 must show authentic Japanese + English anime title card!");
-  const evasInDim = dim.getEntities({ type: "ngtimpact:eva_unit_01" });
-  assert.ok(evasInDim.length >= 1, "Playing Episode 01 must have EVA-01 ready in Central Dogma for Shinji to pilot!");
+  const lockedEpisode = playAnimeEpisode(shinji, 1, (d, aid, pos) => { spawnedAngel = aid; return spawnAngelEncounter(aid, d, pos); });
+  assert.equal(lockedEpisode.ok, false);
+  assert.equal(lockedEpisode.reason, "episode_locked", "Episode 01 stays locked until the campaign schedule assigns Sachiel.");
+  assert.equal(spawnedAngel, null, "Episode Select must not bypass campaign launch validation.");
+  assert.equal(dim.getEntities({ type: "ngtimpact:angel_sachiel" }).length, 0, "A locked scene replay must not spawn Sachiel.");
+  assert.equal(dim.getEntities({ type: "ngtimpact:eva_unit_01" }).length, 0, "A scene replay must not grant or create a free EVA.");
+  assert.ok(shinji.titles.some(t => String(t.title).includes("序章・")), "The unlocked prologue scene must show its Japanese title card.");
+  const lockedKaworu = playAnimeEpisode(shinji, 24);
+  assert.equal(lockedKaworu.ok, false, "Kaworu's chapter remains locked until the post-Bardiel interlude.");
 
   // Multiplayer persona switching (Shinji -> Asuka -> Shinji) + Story Journal UI works!
   setPilotPersona(shinji, "asuka");
@@ -2610,25 +2742,38 @@ test("53. Full 3-Pilot Co-Op Auto-Squad Mode (Auto Shinji/Rei/Asuka, Wearable Pl
   assert.equal(r3.id, "asuka");
   assert.equal(r3.plugsuitItem, "ngtimpact:plugsuit_asuka");
 
-  // 3. Launching Episode 01 in 3-player Co-Op spawns ALL 3 EVAs (00, 01, 02) & teleports ALL 3 squad members together!
-  p1.location = { x: 0, y: 70, z: 0 };
-  p2.location = { x: 10, y: 70, z: 5 };
-  p3.location = { x: -12, y: 70, z: -8 };
-  const epRes = playAnimeEpisode(p1, 1, (d, aid, pos) => spawnAngelEncounter(d, aid, pos));
-  assert.equal(epRes.coopSquad, true, "2+ online players must activate Co-Op Squad launch!");
-  assert.ok(dim.getEntities({ type: "ngtimpact:eva_unit_00" }).length >= 1, "Co-Op Episode launch must deploy EVA-00 for Rei!");
-  assert.ok(dim.getEntities({ type: "ngtimpact:eva_unit_01" }).length >= 1, "Co-Op Episode launch must deploy EVA-01 for Shinji!");
-  assert.ok(dim.getEntities({ type: "ngtimpact:eva_unit_02" }).length >= 1, "Co-Op Episode launch must deploy EVA-02 for Asuka!");
-  // All 3 players moved from Antarctica (0,0) to distant Tokyo-2 Central Dogma (+2400, +2400) together!
-  for (const pl of [p1, p2, p3]) {
-    assert.ok(pl.location.x > 1000 && pl.location.z > 1000, `${pl.name} must teleport together with squad to Central Dogma!`);
-    assert.ok(pl.titles.some(t => String(t.title).includes("第壱話")), `${pl.name} must see Episode 01 anime title card!`);
-  }
+  // 3. Episode Select cannot bypass campaign locks; a real co-op deployment uses assembled EVAs + the authored board.
+  const lockedEp = playAnimeEpisode(p1, 1);
+  assert.equal(lockedEp.ok, false);
+  assert.equal(lockedEp.reason, "episode_locked");
+  assert.equal(dim.getEntities({ type: "ngtimpact:eva_unit_00" }).length, 0);
+  assert.equal(dim.getEntities({ type: "ngtimpact:angel_sachiel" }).length, 0);
+  assert.deepEqual(ensureSquadEvasReady(dim, getWorldState(), ["eva_unit_00", "eva_unit_01", "eva_unit_02"]), [],
+    "Squad readiness must not create or mark unmanufactured EVAs as assembled.");
+  assert.equal(getWorldState().evaAssembled.eva_unit_01, false);
 
-  // 4. Rally Co-Op Squad regroups all 3 players cleanly!
-  const rally = rallyCoopSquadToCentralDogma(p2, true);
+  const wsCoop = getWorldState();
+  wsCoop.act = 2;
+  wsCoop.nervHqPowered = true;
+  wsCoop.magiTerminalOnline = true;
+  wsCoop.hqOrigin = { x: 2400, y: 50, z: 2400 };
+  wsCoop.centralDogmaOrigin = { x: 2400, y: 46, z: 2400 };
+  wsCoop.evaAssembled = { ...wsCoop.evaAssembled, eva_unit_00: true, eva_unit_01: true, eva_unit_02: true };
+  wsCoop.campaignSchedule = { ...wsCoop.campaignSchedule, active: false, nextAngelId: "sachiel", nextAngelDueTick: 0, daysRemaining: 0 };
+  saveWorldState(wsCoop);
+  const readyUnits = ensureSquadEvasReady(dim, wsCoop, ["eva_unit_00", "eva_unit_01", "eva_unit_02"]);
+  assert.deepEqual(readyUnits.sort(), ["eva_unit_00", "eva_unit_01", "eva_unit_02"]);
+  const rally = rallyCoopSquadToCentralDogma(p1, false);
   assert.equal(rally.ralliedCount, 3);
-  assert.equal(rally.spawnedEvas.length, 3);
+  for (const pl of [p1, p2, p3]) {
+    assert.ok(pl.location.x > 1000 && pl.location.z > 1000, `${pl.name} must rally to the Central Dogma launch bays.`);
+  }
+  const deployment = launchNextStoryMission(p1, 0, { onSpawnAngel: spawnAngelEncounter });
+  assert.equal(deployment.ok, true, "The campaign board should launch the due Sachiel mission for co-op.");
+  assert.equal(deployment.angelId, "sachiel");
+  assert.ok(dim.getEntities({ type: "ngtimpact:eva_unit_00" }).length >= 1, "Rei's assembled EVA-00 must be present at the launch bay.");
+  assert.ok(dim.getEntities({ type: "ngtimpact:eva_unit_01" }).length >= 1, "Shinji's assembled EVA-01 must be present at the launch bay.");
+  assert.ok(dim.getEntities({ type: "ngtimpact:eva_unit_02" }).length >= 1, "Asuka's assembled EVA-02 must be present at the launch bay.");
 });
 
 test("54. 1-to-3 Player + AI NPC Co-Pilot Auto-Fill, Strict Private Individual EVA Commands, Common Broadcasts & v2.7.0 Showcase/Angels", () => {
@@ -2642,11 +2787,24 @@ test("54. 1-to-3 Player + AI NPC Co-Pilot Auto-Fill, Strict Private Individual E
   assert.equal(s1.roles.asuka.controller, "npc");
   assert.deepEqual(s1.npcUnits.sort(), ["eva_unit_00", "eva_unit_02"]);
 
-  // Launching Episode 01 in SOLO still deploys ALL 3 EVAs (00, 01, 02) so story is 100% identical!
-  playAnimeEpisode(pSolo, 1, (d, aid, pos) => spawnAngelEncounter(aid, d, pos));
-  assert.ok(solo.dim.getEntities({ type: "ngtimpact:eva_unit_00" }).length >= 1, "Solo must still deploy AI NPC Rei in EVA-00!");
-  assert.ok(solo.dim.getEntities({ type: "ngtimpact:eva_unit_01" }).length >= 1, "Solo must deploy Shinji in EVA-01!");
-  assert.ok(solo.dim.getEntities({ type: "ngtimpact:eva_unit_02" }).length >= 1, "Solo must still deploy AI NPC Asuka in EVA-02!");
+  // Locked Episode Select cannot grant EVAs; solo co-pilots deploy only after units are genuinely assembled.
+  const lockedSoloEpisode = playAnimeEpisode(pSolo, 1);
+  assert.equal(lockedSoloEpisode.reason, "episode_locked");
+  const wsSolo = getWorldState();
+  wsSolo.act = 2;
+  wsSolo.nervHqPowered = true;
+  wsSolo.magiTerminalOnline = true;
+  wsSolo.hqOrigin = { x: 0, y: 70, z: 0 };
+  wsSolo.evaAssembled = { ...wsSolo.evaAssembled, eva_unit_00: true, eva_unit_01: true, eva_unit_02: true };
+  wsSolo.campaignSchedule = { ...wsSolo.campaignSchedule, active: false, nextAngelId: "sachiel", nextAngelDueTick: 0, daysRemaining: 0 };
+  saveWorldState(wsSolo);
+  const soloReady = ensureSquadEvasReady(solo.dim, wsSolo, ["eva_unit_00", "eva_unit_01", "eva_unit_02"]);
+  assert.deepEqual(soloReady.sort(), ["eva_unit_00", "eva_unit_01", "eva_unit_02"]);
+  assert.equal(launchNextStoryMission(pSolo, 0, { onSpawnAngel: spawnAngelEncounter }).ok, true,
+    "Solo mode must launch Sachiel through the same authored campaign gate.");
+  assert.ok(solo.dim.getEntities({ type: "ngtimpact:eva_unit_00" }).length >= 1, "Solo Rei co-pilot may use assembled EVA-00.");
+  assert.ok(solo.dim.getEntities({ type: "ngtimpact:eva_unit_01" }).length >= 1, "Solo Shinji must have assembled EVA-01 present.");
+  assert.ok(solo.dim.getEntities({ type: "ngtimpact:eva_unit_02" }).length >= 1, "Solo Asuka co-pilot may use assembled EVA-02.");
 
   // Autonomous AI NPC EVAs actually maneuver & strike the active Angel in Solo mode!
   spawnAngelEncounter("sachiel", solo.dim, { x: 2420, y: 70, z: 2425 });

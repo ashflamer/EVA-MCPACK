@@ -1968,18 +1968,24 @@ export function tickEvaAssemblyJobsSecond(dimension, currentTick = 0) {
         "§a"
       );
 
-      // Survival Campaign Rule: Finishing EVA-00 starts the 10-Minecraft-Day countdown to Angel 1 (Sachiel)!
-      if (evaId === "eva_unit_00" && !(ws.angelsDefeated || []).includes("sachiel") && !ws.campaignSchedule.active) {
-        const delayTicks = 10 * TICKS_PER_CAMPAIGN_DAY;
+      // EVA-00 activation starts the authored, fixed first-arrival window from campaign.json.
+      const initialAngelId = SPEC.campaign?.initial_angel_id || "sachiel";
+      if (evaId === "eva_unit_00" && !ws.campaignSchedule.nextAngelId
+        && !(ws.angelsDefeated || []).includes(initialAngelId)) {
+        const delayDays = Number(SPEC.campaign?.first_angel_delay_days || 10);
+        const now = Math.max(Number(ws.campaignClockTicks || 0), Number(currentTick || 0));
         ws.campaignSchedule.active = true;
-        ws.campaignSchedule.stageIndex = 0;
-        ws.campaignSchedule.nextAngelId = "sachiel";
-        ws.campaignSchedule.nextAngelDueTick = currentTick + delayTicks;
-        ws.campaignSchedule.daysRemaining = 10;
+        ws.campaignSchedule.ready = false;
+        ws.campaignSchedule.readyAnnounced = false;
+        ws.campaignSchedule.stageIndex = Math.max(0, (SPEC.campaign?.angel_order || []).indexOf(initialAngelId));
+        ws.campaignSchedule.nextAngelId = initialAngelId;
+        ws.campaignSchedule.nextAngelDueTick = now + delayDays * TICKS_PER_CAMPAIGN_DAY;
+        ws.campaignSchedule.daysRemaining = delayDays;
+        ws.campaignSchedule.final20DayPrepActive = false;
         broadcastRadioTransmission(
           "maya",
           "Maya Ibuki",
-          "§c[MAGI RADAR ALERT] EVA-00 activation detected! Pattern Blue projected in §e10 Minecraft Days§c — Angel 1 (Sachiel) inbound! Gather supplies and train on the Dummy System!",
+          `§c[MAGI RADAR ALERT] EVA-00 activation detected! Pattern Blue projected in §e${delayDays} Minecraft Days§c — ${initialAngelId} inbound. Gather supplies and train on the Dummy System.`,
           "§c"
         );
       }
@@ -2022,6 +2028,17 @@ export function deployVolcanoMissionEva(player, evaId = null, currentTick = 0) {
   const ws = getWorldState();
   const ps = getPilotState(player);
   const chosenEva = evaId || ps.pilotingEvaId || (ws.evaAssembled.eva_unit_01 ? "eva_unit_01" : (ws.evaAssembled.eva_unit_02 ? "eva_unit_02" : null));
+  const volcanoMissionId = SPEC.campaign?.volcano_mission_id || "sandalphon";
+  const campaignNow = Math.max(Number(ws.campaignClockTicks || 0), Number(currentTick || 0));
+  const volcanoDueTick = Number(ws.campaignSchedule?.nextAngelDueTick || 0);
+
+  if (ws.campaignSchedule?.nextAngelId !== volcanoMissionId) {
+    return { ok: false, reason: "volcano_mission_not_scheduled", message: "§6[HAKONE OPERATION LOCKED] §fNERV has not scheduled Sandalphon's Mount Hakone chapter yet." };
+  }
+  if (campaignNow < volcanoDueTick) {
+    const daysLeft = Math.ceil((volcanoDueTick - campaignNow) / TICKS_PER_CAMPAIGN_DAY);
+    return { ok: false, reason: "volcano_mission_not_due", message: `§6[HAKONE OPERATION] §fMAGI projects the caldera descent in ${daysLeft} Minecraft day(s). Prepare equipment; deployment is not authorized yet.` };
+  }
 
   if (!chosenEva || (chosenEva !== "eva_unit_01" && chosenEva !== "eva_unit_02")) {
     return {
@@ -2029,6 +2046,9 @@ export function deployVolcanoMissionEva(player, evaId = null, currentTick = 0) {
       reason: "eva_01_or_02_required",
       message: "§cOnly EVA-01 or EVA-02 (once built) can equip the Volcano Thermal Prog Suit for the Volcano mission!"
     };
+  }
+  if (!ws.evaAssembled?.[chosenEva]) {
+    return { ok: false, reason: "eva_not_assembled", message: `§c${chosenEva.toUpperCase()} must be assembled before it can enter the Hakone caldera.` };
   }
   if (ws.campaignSchedule.volcanoEvaId && ws.campaignSchedule.volcanoEvaId !== chosenEva) {
     return {
@@ -2041,6 +2061,8 @@ export function deployVolcanoMissionEva(player, evaId = null, currentTick = 0) {
 
   ws.campaignSchedule.volcanoMissionActive = true;
   ws.campaignSchedule.volcanoEvaId = chosenEva;
+  ws.campaignSchedule.ready = true;
+  ws.campaignSchedule.readyAnnounced = false;
   ps.volcanoProgSuitEquipped = true;
   saveWorldState(ws);
   savePilotState(player, ps);

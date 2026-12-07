@@ -1,5 +1,5 @@
 /**
- * Angel System — All 10 Angels (4 Hard Tier), Observation vs Adaptation Learning System,
+ * Angel System — 9 authored Angel encounters (4 hard tiers) plus the separate SEELE MP-EVA finale,
  * Israfel Twin Split, Sahaquiel Orbital Catch, Angel 9 Moral Choice (Dummy vs Manual),
  * and the Canon Finale: Mass-Production S2-Engine EVA Squadron (00 & 02 fall first -> 01 ascends last!).
  */
@@ -21,7 +21,7 @@ import {
 } from "./stateManager.js";
 import { broadcastRadioTransmission, playSpatialAngelCue, playBgmForAll, broadcastSound } from "./audioSystem.js";
 import { triggerCutscene, triggerLilithEmergencyHospitalSlot } from "./cutsceneSystem.js";
-import { scheduleNextCampaignAngel } from "./storySystem.js";
+import { scheduleNextCampaignAngel, completeCampaignMission } from "./storySystem.js";
 import {
   enqueueCityDestruction,
   findGroundY,
@@ -63,6 +63,7 @@ function syncEncounterToWorldState() {
       participatingPilotIds: [...(activeEncounter.participatingPilotIds || [])],
       defeatedEvaIds: [...(activeEncounter.defeatedEvaIds || [])],
       rewardedPilotIds: [...(activeEncounter.rewardedPilotIds || [])],
+      campaignMissionId: activeEncounter.campaignMissionId || null,
       location: activeEncounter.location || { x: 0, y: 80, z: 48 }
     };
     ws.battleState = activeEncounter.battleState || ws.battleState;
@@ -86,6 +87,8 @@ export function getActiveEncounter() {
           participatingPilotIds: [...(ws.activeEncounterSync.participatingPilotIds || [])],
           defeatedEvaIds: [...(ws.activeEncounterSync.defeatedEvaIds || [])],
           rewardedPilotIds: [...(ws.activeEncounterSync.rewardedPilotIds || [])],
+          campaignMissionId: ws.activeEncounterSync.campaignMissionId
+            || (ws.campaignSchedule?.nextAngelId === spec.id ? spec.id : null),
           splitAlphaHp: spec.id === "israfel" ? Math.round(ws.activeEncounterSync.hp / 2) : 0,
           splitBetaHp: spec.id === "israfel" ? Math.round(ws.activeEncounterSync.hp / 2) : 0,
           splitWindowTicks: 240,
@@ -235,6 +238,11 @@ export function ensureActiveEncounterForNearbyAngels(dimension, centerLoc = null
     sahaquielCaught: false,
     location: { x: Math.round(loc.x), y: Math.round(loc.y), z: Math.round(loc.z) },
     entityRef: foundEnt,
+    campaignMissionId: foundSpec.id === "mp_eva_s2_assault"
+      && ws.campaignSchedule?.nextAngelId === "mp_eva_s2_assault"
+      && Number(ws.mpEvaFinalePhase || 0) > 0
+      ? "mp_eva_s2_assault"
+      : null,
     adaptation: computeAngelAdaptation(foundSpec),
     soloSupportActive: world.getAllPlayers().length <= 1 && foundSpec.is_hard_tier,
     halfHpAnnounced: false,
@@ -498,16 +506,34 @@ export function tickActiveAngelAISecond(dimension, currentTick = 0) {
 /**
  * Spawns one of the 10 Angels with solo/duo AI partner scaling & NG+ modifiers.
  */
-export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
+export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation, options = {}) {
   const ws = getWorldState();
   const angelSpec = SPEC.angels.angels.find(
     a => a.number === Number(angelNumberOrId) || a.id === String(angelNumberOrId)
   );
   if (!angelSpec) return null;
 
+  const campaignRequested = Boolean(options?.campaignProgression);
+  let campaignMissionId = null;
+  if (campaignRequested) {
+    const schedule = ws.campaignSchedule;
+    const now = Math.max(Number(ws.campaignClockTicks || 0), Number(options?.currentTick || 0));
+    const expectedId = (SPEC.campaign?.angel_order || []).find(id => !(ws.angelsDefeated || []).includes(id));
+    if (options?.campaignMissionId !== angelSpec.id || schedule?.nextAngelId !== angelSpec.id
+      || angelSpec.id !== expectedId || now < Number(schedule?.nextAngelDueTick || 0)) return null;
+    if (angelSpec.id === SPEC.campaign?.volcano_mission_id
+      && (!schedule.volcanoMissionActive || !schedule.volcanoEvaId)) return null;
+    campaignMissionId = angelSpec.id;
+  }
+
   // Prevent duplicate encounters: if the SAME Angel is already active or preserved in recovery, reuse its exact HP!
   const existing = getActiveEncounter();
+  if (campaignRequested && existing && existing.spec.id !== angelSpec.id) return null;
   if (existing && existing.spec.id === angelSpec.id && existing.hp > 0) {
+    if (campaignMissionId) {
+      existing.campaignMissionId = campaignMissionId;
+      syncEncounterToWorldState();
+    }
     if (existing.battleState === "PAUSED" && world.getAllPlayers().length > 0) {
       existing.battleState = "ACTIVE";
       syncEncounterToWorldState();
@@ -548,6 +574,7 @@ export function spawnAngelEncounter(angelNumberOrId, dimension, spawnLocation) {
     sahaquielCaught: false,
     location: resolvedLoc,
     entityRef: null,
+    campaignMissionId,
     adaptation,
     soloSupportActive: isSolo && angelSpec.is_hard_tier,
     halfHpAnnounced: preserveHp <= maxHp * 0.5,
@@ -787,9 +814,12 @@ export function completeAngelVictory(player, dimension, currentTick = 0) {
   const targetDim = dimension || (player && player.dimension) || (world.getAllPlayers()[0] && world.getAllPlayers()[0].dimension);
   despawnAngelEntities(targetDim, spec.id);
 
-  if (!ws.angelsDefeated.includes(spec.id)) {
+  const campaignMissionId = enc.campaignMissionId === spec.id ? spec.id : null;
+  const isAuthoredAngel = (SPEC.campaign?.angel_order || []).includes(spec.id);
+  if (campaignMissionId && isAuthoredAngel && !ws.angelsDefeated.includes(spec.id)) {
     ws.angelsDefeated.push(spec.id);
   }
+  if (campaignMissionId) completeCampaignMission(campaignMissionId, currentTick);
   ws.activeAngelId = null;
   ws.battleState = "VICTORY";
   // Clear any preserved recovery data for this defeated target
@@ -845,10 +875,13 @@ export function completeAngelVictory(player, dimension, currentTick = 0) {
 
   ws.battleState = "AFTERMATH";
   saveWorldState(ws);
-  appendCampaignEvent("victory", `${spec.name} neutralized (${ws.angelsDefeated.length}/10 complete)`, currentTick);
+  const storyAngelCount = (SPEC.campaign?.angel_order || []).filter(id => ws.angelsDefeated.includes(id)).length;
+  appendCampaignEvent("victory", `${spec.name} neutralized (${storyAngelCount}/${(SPEC.campaign?.angel_order || []).length} authored Angel encounters complete)`, currentTick);
   ritsukoPostBattleAnalysis("victory", spec.id, currentTick);
   // Advance exact Survival Campaign Minecraft-Day Schedule (10-13d Shamshel, 10d Ramiel, 5d Volcano -> Firearms, 10d gaps, 20d Final Prep!)
-  const nextSchedule = scheduleNextCampaignAngel(spec.id, currentTick);
+  const nextSchedule = campaignMissionId && isAuthoredAngel
+    ? scheduleNextCampaignAngel(spec.id, currentTick)
+    : { scheduled: false, reason: "non_campaign_encounter" };
   const defeatedId = spec.id;
   activeEncounter = null;
   syncEncounterToWorldState();
