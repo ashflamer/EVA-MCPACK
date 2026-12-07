@@ -50,6 +50,7 @@ Parallel **Minecraft Java Edition 26.3** (Fabric + NeoForge, Java 25) and **Mine
 - **Disposable Docker Bedrock Dedicated Server:** `docker compose -f docker-compose.bedrock.yml up` (streams live Bedrock Content Log)
 - **In-Engine GameTests:** Import `dist/third-impact-gametest-26.60.mcpack` in a flat test world and run `/gametest runset ngtimpact`
 - **Automated Repo Tests:** `python3 tools/validate_all.py && node --import ./tests/registerMock.mjs tests/run_gameplay_tests.mjs`
+- **Optional Java AI-player MCP bridge:** see [`tools/minecraft-mcp/README.md`](tools/minecraft-mcp/README.md). It requires an external MCP host and a reachable Java server; current bundled Mineflayer protocol data supports through Java 26.1, not this modpack's Java 26.3 target.
 
 ---
 
