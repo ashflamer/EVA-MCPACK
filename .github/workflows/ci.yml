@@ -20,6 +20,13 @@ jobs:
         run: |
           python3 tools/generate_bedrock.py
           python3 tools/generate_java_data.py
+      - name: Verify generated outputs are committed and current
+        run: |
+          if [ -n "$(git status --porcelain --untracked-files=all -- bedrock java)" ]; then
+            git status --short --untracked-files=all -- bedrock java
+            echo "::error::Generated Bedrock/Java outputs drifted. Regenerate and commit the matching outputs."
+            exit 1
+          fi
       - name: Run Strict Spec, Schema, Texture, UV-Bounds, Bone-to-Anim & Audio Validator
         run: python3 tools/validate_all.py
       - name: Run End-to-End Bedrock Gameplay & Aternos Tick-Budget Tests

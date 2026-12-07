@@ -536,12 +536,28 @@ def main():
         "training_drone": 1.8,          # Grounded at eye level so players always reach & interact cleanly!
     }
 
+    # These hand-fitted entity collision boxes are part of the gameplay tuning. The raw
+    # geometry bound ignores rotated cubes/antennae, so do not silently shrink them during
+    # generation; update an override only alongside the corresponding gameplay checks.
+    ENTITY_HITBOX_OVERRIDES = {
+        "eva_unit_00": (1.8, 6.89),
+        "eva_unit_02": (1.8, 6.89),
+        "mp_eva_s2": (6.91, 9.16),
+        "angel_mp_eva_s2_assault": (6.91, 9.16),
+        "angel_israfel": (1.88, 4.72),
+        "angel_sandalphon": (4.89, 1.81),
+        "angel_matarael": (2.48, 3.39),
+    }
+
     def register_entity(eid: str, display: str, hp: int, width: float, height: float, families: list, geo: str, tex: str, rideable: bool = False, anim_ctrl: str = None, anim_map: dict = None, loot_table: str = None):
         lang_lines.append(f"entity.{ns}:{eid}.name={display}")
         is_flying = "flying" in families
         is_angel = "angel" in families or "hostile_eva" in families
         is_npc = "nerv_npc" in families
-        fit_w, fit_h = compute_geo_hitbox(geo, width, height, is_npc=is_npc)
+        if eid in ENTITY_HITBOX_OVERRIDES:
+            fit_w, fit_h = ENTITY_HITBOX_OVERRIDES[eid]
+        else:
+            fit_w, fit_h = compute_geo_hitbox(geo, width, height, is_npc=is_npc)
         # Keep special entities cleanly spawnable & easily tappable in Bedrock mobile/PC (preserving exact height match)!
         if eid == "seele_helicopter":
             fit_w, fit_h = 1.4, 1.8

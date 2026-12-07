@@ -45,6 +45,7 @@ Parallel **Minecraft Java Edition 26.3** (Fabric + NeoForge, Java 25) and **Mine
 ---
 
 ## Local Verification & Testing
+- **Contributor and AI-agent workflow:** see [`AGENTS.md`](AGENTS.md) for source-of-truth, generated-asset, security, and verification-loop guidance.
 - **Official Mojang Creator Tools:** `npx @minecraft/creator-tools validate all --if dist/third-impact-bedrock-26.60.mcaddon --offline`
 - **Disposable Docker Bedrock Dedicated Server:** `docker compose -f docker-compose.bedrock.yml up` (streams live Bedrock Content Log)
 - **In-Engine GameTests:** Import `dist/third-impact-gametest-26.60.mcpack` in a flat test world and run `/gametest runset ngtimpact`
